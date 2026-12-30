@@ -49,8 +49,11 @@ i { flex: none; display: block; width: 14px; height: 14px; border-radius: 50%; b
 .label b { font-weight: 650; font-size: 13px; line-height: 1.22; }
 .label small { font-size: 12px; font-weight: 500; color: var(--mood); white-space: nowrap; }
 .label p { grid-column: 2; margin-top: 4px; max-width: 230px; font-size: 13px; line-height: 1.3; }
+.label p:not(.how) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
 .label:has(.how) { max-width: 270px; }
 .label .how { font-weight: 650; color: var(--quiet); }
+
+.role { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 8px; background: #8d5c3a; color: #fff; font-size: 11px; font-weight: 700; line-height: 16px; vertical-align: 1px; }
 
 /* Only while you're not walking. */
 #how { position: fixed; left: 50%; top: 58%; translate: -50% 0; padding: 16px 22px 18px; border-radius: 8px; background: var(--paper); pointer-events: none; }
@@ -59,7 +62,7 @@ i { flex: none; display: block; width: 14px; height: 14px; border-radius: 50%; b
 #how dt { font-weight: 650; }
 #how dt kbd + kbd { margin-left: 2px; }
 #how dd { margin: 0; color: var(--quiet); }
-.walked #how { top: auto; bottom: 14px; padding: 9px 16px 10px; }
+.walked #how { top: auto; bottom: 70px; padding: 9px 16px 10px; }
 .walked #how h1 { margin: 0; font-size: 15px; }
 .walked #how :is(dl, span) { display: none; }
 body:not([data-mode="paused"]) #how { display: none; }
@@ -71,9 +74,12 @@ body:not([data-mode="paused"]) #how { display: none; }
 #bar .next b { display: block; font-weight: 650; line-height: 1.15; }
 #bar .next small { display: block; font-size: 12px; font-weight: 550; line-height: 1.2; color: var(--mood); }
 
+#bar .voice span { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+#bar .voice.on { background: var(--ink); color: #fff; }
+
 #map { position: fixed; inset: 0; overflow: auto; padding: 22px 22px 76px; background: rgb(228 235 232 / 0.97); display: grid; align-items: center; }
 .plan { display: grid; width: min(1200px, 100%); margin: auto; border-radius: 6px; background: #fff; }
-.elevator { grid-column: 1 / -1; justify-self: center; padding: 3px 14px; border-radius: 4px 4px 0 0; background: #dbe4e0; font-size: 12px; font-weight: 650; color: var(--quiet); }
+.elevator { justify-self: end; padding: 3px 14px; border-radius: 4px 4px 0 0; background: #dbe4e0; font-size: 12px; font-weight: 650; color: var(--quiet); }
 .area { display: flex; flex-direction: column; gap: 1px; min-height: 96px; padding: 6px; border-radius: 4px; background: #edf3f0; }
 .area button { padding: 4px 6px; border-radius: 4px; }
 .area .enter { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: 15px; }
@@ -116,6 +122,12 @@ body:not([data-mode="paused"]) #how { display: none; }
 #panel th { border-top: 0; font-weight: 650; color: var(--quiet); }
 #panel a { color: var(--finished); }
 #panel pre { padding: 7px 9px; border-radius: 5px; background: #e5edea; font-size: 13px; white-space: pre-wrap; }
+#panel .prompt { flex: none; display: flex; flex-direction: column; gap: 6px; max-height: 62%; padding: 13px 20px 14px; overflow-y: auto; background: var(--mood); color: #fff; }
+#panel .prompt p { margin-bottom: 4px; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+#panel .prompt button { flex: none; padding: 8px 12px; border-radius: 6px; background: var(--paper); color: var(--ink); font-weight: 650; }
+#panel .prompt button:hover { background: #fff; }
+#panel .prompt :focus-visible { outline-color: #fff; }
+#panel .prompt button small { display: block; font-size: 13px; font-weight: 500; line-height: 1.35; color: var(--quiet); }
 #panel form { display: grid; gap: 8px; padding: 12px 20px 8px; border-top: 1px solid var(--line); }
 #panel textarea { width: 100%; min-height: 64px; padding: 9px 11px; border: 1px solid #a9bab5; border-radius: 6px; background: #fff; resize: none; field-sizing: content; max-height: 200px; }
 #panel .buttons { display: flex; gap: 8px; }
@@ -123,4 +135,66 @@ body:not([data-mode="paused"]) #how { display: none; }
 #panel .buttons button[type="submit"] { background: var(--ink); color: #fff; }
 #panel .result { min-height: 1.4em; color: var(--quiet); font-size: 13px; }
 
+/* Hire and fire. */
+#menu { position: fixed; z-index: 1; inset: 0 0 60px; margin: auto; width: fit-content; height: fit-content; max-width: calc(100vw - 48px); max-height: calc(100vh - 150px); overflow: auto; padding: 20px 24px 24px; border-radius: 32px; background: var(--paper); box-shadow: 0 18px 50px rgb(23 48 47 / 0.22); }
+#menu header { display: flex; align-items: center; gap: 10px; }
+#menu header img { width: 40px; height: 40px; margin: -4px 0; }
+#menu h1 { font-size: 24px; font-weight: 700; font-stretch: 106%; line-height: 1.15; }
+#menu header span { font-size: 24px; font-stretch: 106%; color: var(--quiet); }
+#menu .close { margin-left: auto; padding: 4px 0 4px 28px; font-weight: 650; color: var(--quiet); white-space: nowrap; }
+#menu .warning { width: 0; min-width: 100%; margin-top: 12px; padding: 9px 16px 10px; border-radius: 16px; background: #fbe6df; color: #8c2810; font-weight: 600; text-wrap: balance; }
+.cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 18px; }
+.card { position: relative; display: flex; flex-direction: column; align-items: center; width: 168px; padding: 14px 14px 16px; border-radius: 24px; background: #e6eeea; text-align: center; }
+.card:hover:not(:disabled), .card:focus-visible { background: #d9e6e0; }
+[data-kind="fire"] .card:hover:not(:disabled) { background: #f8d9cf; }
+.card:disabled { cursor: default; opacity: 0.5; }
+.card img { width: 112px; height: 112px; margin-bottom: 8px; }
+.card b { font-size: 15px; font-weight: 700; line-height: 1.22; text-wrap: balance; overflow-wrap: anywhere; }
+.card small { margin-top: 4px; font-size: 13px; font-weight: 550; line-height: 1.25; color: var(--mood, var(--quiet)); }
+.card kbd { position: absolute; left: 12px; top: 12px; min-width: 26px; border-radius: 8px; font-size: 15px; line-height: 22px; color: var(--ink); }
+[data-kind="hire"] .card { width: 208px; padding: 18px 18px 20px; }
+[data-kind="hire"] .card img { width: 156px; height: 156px; }
+[data-kind="hire"] .card b { font-size: 19px; }
+#menu form { display: grid; grid-template-columns: 330px auto; gap: 10px; margin-top: 18px; }
+#menu input { padding: 12px 18px; border: 1px solid #a9bab5; border-radius: 18px; background: #fff; font: inherit; font-size: 18px; color: inherit; }
+#menu [type="submit"] { padding: 0 24px; border-radius: 18px; background: var(--ink); color: #fff; font-size: 16px; font-weight: 650; }
+#menu [type="submit"]:disabled { cursor: default; opacity: 0.4; }
+#menu .folder { grid-column: 1 / -1; min-height: 1.35em; padding-left: 18px; color: var(--quiet); overflow-wrap: anywhere; }
+
+#settings { position: fixed; z-index: 1; inset: 0 0 60px; margin: auto; width: min(400px, calc(100vw - 48px)); height: fit-content; padding: 20px 24px 24px; border-radius: 32px; background: var(--paper); box-shadow: 0 18px 50px rgb(23 48 47 / 0.22); }
+#settings header { display: flex; align-items: center; }
+#settings h1 { font-size: 24px; font-weight: 700; font-stretch: 106%; line-height: 1.15; }
+#settings .close { margin-left: auto; font-weight: 650; color: var(--quiet); }
+#settings p { margin-top: 8px; color: var(--quiet); }
+#settings label { display: grid; grid-template-columns: 1fr 44px; align-items: center; gap: 6px 12px; margin-top: 16px; }
+#settings label b { grid-column: 1 / -1; font-size: 16px; font-weight: 700; }
+#settings input { width: 100%; margin: 0; accent-color: var(--ink); }
+#settings output { font-weight: 650; text-align: right; }
+
+#status { position: fixed; z-index: 3; left: 50%; top: 16px; translate: -50% 0; max-width: min(620px, 80vw); padding: 9px 18px 10px; border-radius: 20px; background: var(--ink); color: #fff; font-weight: 600; text-align: center; overflow-wrap: anywhere; pointer-events: none; }
+#status:empty { display: none; }
+
 #trouble { position: fixed; left: 50%; top: 50%; translate: -50% -50%; max-width: 420px; padding: 16px 20px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 16px; }
+
+/* Phones and tablets. */
+@media (pointer: fine) { .finger { display: none !important; } }
+@media (pointer: coarse) {
+  .mouse, #aim, #bar kbd, .close kbd, .card kbd { display: none !important; }
+  #world { touch-action: none; }
+  #bar button { padding: 9px 12px; }
+  #bar .next { padding: 6px 12px 6px 8px; }
+  #panel textarea, #menu input { font-size: 16px; } /* any smaller and iOS zooms in */
+}
+@media (max-width: 700px) {
+  #how { width: max-content; padding: 14px 20px 16px; }
+  #bar { left: 8px; right: 8px; bottom: 8px; flex-wrap: wrap-reverse; }
+  [data-mode="talking"] #bar { display: none; }
+  #panel { left: 8px; right: 8px; top: 44%; bottom: 8px; width: auto; }
+  .plan { width: 680px; }
+  #menu { max-width: calc(100vw - 16px); max-height: calc(100% - 90px); padding: 16px 16px 18px; border-radius: 26px; }
+  #menu .close { padding-left: 12px; }
+  .cards { gap: 10px; }
+  .card, [data-kind="hire"] .card { width: calc(50% - 5px); padding: 14px 10px 16px; }
+  [data-kind="hire"] .card img { width: 120px; height: 120px; }
+  #menu form { grid-template-columns: minmax(0, 1fr) auto; }
+}

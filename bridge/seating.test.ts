@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { clear, GIRTH, keepClear } from "../web/walk.ts";
-import { AREAS, areaAt, areaNear, DESKS, ELEVATOR, fromDesk, furniture, hallFor, inside, wallsOf } from "./floor.ts";
+import { AREAS, areaAt, areaNear, besides, DESKS, ELEVATOR, FRONT_DESK, furniture, hallFor, inside, MANAGER, wallsOf } from "./floor.ts";
 import { Seating } from "./seating.ts";
+import { OFFICE } from "./types.ts";
 
 const herd = (sections: Record<string, string[]>) =>
   [Object.keys(sections), new Map(Object.entries(sections).flatMap(([id, panes]) => panes.map((pane) => [pane, id] as const)))] as const;
@@ -34,13 +35,31 @@ test("a section that outgrows its area gets a second one, not somebody else's", 
   expect(areas("a")).not.toContain(areas("b")[0]);
 });
 
+test("a manager sits at the head of their area, and the office manager by the elevator", () => {
+  const seating = new Seating();
+  const sections = { a: ["a1", "a2"], b: ["b1"], [OFFICE]: ["boss"] };
+  seating.update(...herd(sections), new Set(["a2", "boss"]));
+  expect(seating.seats).toMatchObject({ a1: { area: 0, desk: 0 }, a2: { area: 0, desk: MANAGER }, b1: { area: 1, desk: 0 }, boss: { area: FRONT_DESK, desk: MANAGER } });
+  // Promoted, and back again. Everyone else stays put.
+  seating.update(...herd(sections), new Set(["b1", "boss"]));
+  expect(seating.seats).toMatchObject({ a1: { area: 0, desk: 0 }, a2: { area: 0, desk: 1 }, b1: { area: 1, desk: MANAGER } });
+  // One head of the table: a second manager takes an ordinary desk, and nothing moves on the next look.
+  seating.update(...herd(sections), new Set(["a1", "a2", "b1", "boss"]));
+  const settled = structuredClone(seating.toJSON());
+  expect(seating.update(...herd(sections), new Set(["a1", "a2", "b1", "boss"]))).toBe(false);
+  expect(seating.toJSON()).toEqual(settled);
+  expect([seating.seats.a1!.desk, seating.seats.a2!.desk].sort()).toEqual([1, MANAGER]);
+});
+
 test("you can walk from the elevator to everyone, and the walls hold", () => {
   let seed = 7;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let round = 0; round < 12; round++) {
     const seating = new Seating();
     const sizes = Array.from({ length: 1 + Math.floor(random() * 18) }, () => 1 + Math.floor(random() * 7));
-    seating.update(...herd(Object.fromEntries(sizes.map((size, i) => [`s${i}`, team(`s${i}`, size)]))));
+    const sections = { ...Object.fromEntries(sizes.map((size, i) => [`s${i}`, team(`s${i}`, size)])), [OFFICE]: ["office-0"] };
+    // About half the areas have a manager.
+    seating.update(...herd(sections), new Set(["office-0", ...sizes.flatMap((_, i) => (random() < 0.5 ? [`s${i}-0`] : []))]));
     const seats = Object.values(seating.seats);
     const areas = [...new Set([...Object.values(seating.homes), ...seats].map((held) => held.area))];
     const hall = hallFor(areas);
@@ -63,7 +82,7 @@ test("you can walk from the elevator to everyone, and the walls hold", () => {
       }
     }
     for (const seat of seats) {
-      const visit = fromDesk(seat, 0.05, -2.7);
+      const visit = besides(seat);
       expect(reached.has(key(Math.round(visit.x / step), Math.round(visit.z / step)))).toBe(true);
       expect(areaNear(visit.x, visit.z, areas)).toBe(seat.area);
     }
@@ -71,11 +90,11 @@ test("you can walk from the elevator to everyone, and the walls hold", () => {
 });
 
 test("you're at one area at most, and at none in the middle of an aisle", () => {
-  const all = AREAS.map((_, area) => area);
+  const all = [FRONT_DESK, ...AREAS.map((_, area) => area)];
   expect(areaNear(ELEVATOR.x, ELEVATOR.z - 1, all)).toBeNull();
-  for (const a of all) for (const b of all) {
+  for (const a of all.slice(1)) for (const b of all.slice(1)) {
     const [from, to] = [areaAt(a), areaAt(b)];
-    if (a === b || Math.abs(from.row - to.row) + Math.abs(from.x - to.x) / 12.3 > 1) continue;
+    if (a === b || Math.abs(from.row - to.row) + Math.abs(from.x - to.x) / 14.1 > 1) continue;
     expect(areaNear((from.x + to.x) / 2, (from.z + to.z) / 2, all)).toBeNull();
   }
 });

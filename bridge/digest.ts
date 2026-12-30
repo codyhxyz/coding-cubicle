@@ -1,3 +1,4 @@
+import { askHaiku } from "./haiku.ts";
 import type { Turn } from "./transcript.ts";
 import type { Digest } from "./types.ts";
 
@@ -30,38 +31,16 @@ tasks: the concrete steps toward the goal, 2 to 6 of them, each at most 8 words,
 const clip = (text: string, max: number) =>
   text.length <= max ? text : `${text.slice(0, max / 3)}\n[…]\n${text.slice(-(max * 2) / 3)}`;
 
-export async function writeDigest(input: { title: string; recap: string; turns: Turn[]; working: boolean }): Promise<Digest> {
-  const conversation = input.turns
-    .map((turn) => `<${turn.who}>\n${clip(turn.text, turn.who === "user" ? 1200 : 1800)}\n</${turn.who}>`)
-    .join("\n");
-  const prompt = [
-    `Original session title (may be out of date): ${input.title}`,
-    `The agent is ${input.working ? "working right now" : "stopped"}.`,
-    conversation,
-    input.recap && `<recap>\n${input.recap}\n</recap>`,
-  ].join("\n\n");
+/** The end of a conversation, short enough to hand to Haiku. */
+export const retell = ({ turns, recap }: { turns: Turn[]; recap: string }) =>
+  [
+    ...turns.map((turn) => `<${turn.who}>\n${clip(turn.text, turn.who === "user" ? 1200 : 1800)}\n</${turn.who}>`),
+    ...(recap ? [`\n<recap>\n${recap}\n</recap>`] : []),
+  ].join("\n");
 
-  // Without this the child would report itself to herdr as the agent in whichever pane started the bridge.
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("HERDR_")));
-  const child = Bun.spawn(
-    [
-      "claude", "-p",
-      "--model", "claude-haiku-5-5",
-      "--safe-mode", "--strict-mcp-config", "--no-session-persistence",
-      "--tools", "",
-      "--output-format", "json",
-      "--system-prompt", SYSTEM,
-      "--json-schema", JSON.stringify(SCHEMA),
-    ],
-    { stdin: new Blob([prompt]), stdout: "pipe", stderr: "pipe", env, timeout: 60_000 },
-  );
-  const [out, err, code] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  if (code !== 0) throw new Error(err.trim() || out.trim().slice(0, 200) || `claude exited with ${code}`);
-  const reply = JSON.parse(out);
-  if (reply.is_error || !reply.structured_output) throw new Error(String(reply.result).slice(0, 200));
-  return reply.structured_output;
-}
+export const writeDigest = (input: { title: string; recap: string; turns: Turn[]; working: boolean }) =>
+  askHaiku<Digest>({
+    system: SYSTEM,
+    schema: SCHEMA,
+    prompt: [`Original session title (may be out of date): ${input.title}`, `The agent is ${input.working ? "working right now" : "stopped"}.`, retell(input)].join("\n\n"),
+  });

@@ -1,5 +1,5 @@
-import { AREAS, DESKS, type Spot } from "./floor.ts";
-import type { Section } from "./types.ts";
+import { AREAS, DESKS, FRONT_DESK, MANAGER, type Spot } from "./floor.ts";
+import { OFFICE, type Section } from "./types.ts";
 
 /** How many the page can draw: twelve species in three coats, and the shapes in emblems.ts. */
 const LOOKS = 36;
@@ -16,16 +16,23 @@ export class Seating {
   ) {}
 
   /**
-   * `workers` maps pane id to section id, in display order. Returns true if anything changed.
+   * `workers` maps pane id to section id, in display order; `managers` are the pane ids of those who manage theirs.
+   * Returns true if anything changed.
    * herdr issues a new pane id when a pane changes workspace, so a pane's section never changes here.
    */
-  update(sectionIds: string[], workers: Map<string, string>): boolean {
+  update(sectionIds: string[], workers: Map<string, string>, managers = new Set<string>()): boolean {
     const before = JSON.stringify(this);
     for (const id of Object.keys(this.homes)) if (!sectionIds.includes(id)) delete this.homes[id];
     for (const id of Object.keys(this.seats)) if (!workers.has(id)) delete this.seats[id];
-    for (const id of sectionIds) this.homes[id] ??= { area: this.emptyArea(), emblem: leastUsed(EMBLEMS, Object.values(this.homes).map((home) => home.emblem)) };
+    for (const id of sectionIds) this.homes[id] ??= { area: id === OFFICE ? FRONT_DESK : this.emptyArea(), emblem: leastUsed(EMBLEMS, Object.values(this.homes).map((home) => home.emblem)) };
     for (const [id, sectionId] of workers) {
-      this.seats[id] ??= { ...this.freeDesk(sectionId), sectionId, look: leastUsed(LOOKS, Object.values(this.seats).map((seat) => seat.look)) };
+      const seat = this.seats[id];
+      const { area } = this.homes[sectionId]!;
+      const vacant = !Object.values(this.seats).some((s) => s.area === area && s.desk === MANAGER);
+      // The one reason to change desks: becoming the manager, or stopping.
+      if (seat && managers.has(id) && vacant) Object.assign(seat, { area, desk: MANAGER });
+      if (seat && !managers.has(id) && seat.desk === MANAGER) Object.assign(seat, this.freeDesk(sectionId));
+      this.seats[id] ??= { ...(managers.has(id) && vacant ? { area, desk: MANAGER } : this.freeDesk(sectionId)), sectionId, look: leastUsed(LOOKS, Object.values(this.seats).map((seat) => seat.look)) };
     }
     return JSON.stringify(this) !== before;
   }

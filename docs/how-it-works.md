@@ -1,6 +1,6 @@
 # How it works
 
-`bridge/` polls herdr's socket and follows each session's transcript, then streams one snapshot per change to `web/`. herdr owns sessions, sections and state; the only things stored here, in `data/`, are seats and the last goal per session.
+`bridge/` polls herdr's socket and follows each session's transcript, then streams one snapshot per change to `web/`. herdr owns sessions, sections and state; the only things stored here, in `data/`, are seats, the last goal per session and post-mortems.
 
 In `web/`, `building.ts` builds the floor, `signage.ts` letters it, `office.ts` the furniture and monitors, `villager.ts` the people, and `player.ts` is you. `kit.ts` holds the shared material and textures. Every model is made in code.
 
@@ -10,10 +10,28 @@ Goals, asks and task lists are written by `claude -p` with Haiku when a turn sta
 
 The server refuses requests from other sites, because the page can type into your agents.
 
+## Prompts
+
+When an agent stops at a menu in its terminal (a question, an approval, a plan), the session file says nothing about it until it's answered. So `bridge/prompt.ts` reads the menu off the screen, and answers by moving the terminal's own cursor and pressing Enter. An answer is refused if the menu has changed since you saw it.
+
+An agent with a menu open counts as blocked, even when herdr calls it idle, as it does for questions with checkboxes.
+
+## Hiring and firing
+
+`bridge/staff.ts` does both through herdr. A hire is a `claude` session in a new tab of the area's workspace. A new branch is a new workspace, in the folder of that name beside this project or one level up, or a new folder if there is none.
+
+Jobs are herdr agent names: `employee-2`, `manager-1`, `office-manager`. Managers start with the instructions in `bridge/roles/` added to their system prompt, which let them read, prompt and hire, and tell them never to fire anyone or answer for you. That is an instruction, not a lock.
+
+Firing closes the pane. The transcript stays on disk, and Haiku writes a post-mortem from it into `data/post-mortems/`, with the command that brings the session back. The area's manager and the office manager are then asked to review it, once they can be typed to.
+
+## Voice
+
+While you hold `V`, `web/microphone.ts` records; when you let go, `bridge/voice.ts` hands the recording to whisper.cpp and the words go to the agent like a typed message. The recording is never saved. If the agent's terminal is waiting on a choice that takes no words of yours, nothing is sent. The hearing range is kept in the browser.
+
 ## Seats
 
-A new section takes the free area nearest the elevator, a hire takes the first free desk in their section's area, and a section with more than six people gets a second area. The floor grows away from the elevator as areas are needed. The rules are in `bridge/seating.ts` and the floor plan in `bridge/floor.ts`.
+A new section takes the free area nearest the elevator, a hire takes the first free desk in their section's area, and a section with more than six people gets a second area. Its manager sits at the end of the table, and the office manager by the elevator. The floor grows away from the elevator as areas are needed. The rules are in `bridge/seating.ts` and the floor plan in `bridge/floor.ts`.
 
 ## The demo and the film
 
-`demo/office.ts` is the invented office behind `bun demo`. `bun film` walks through it with a clock of its own, one picture per frame, and writes `docs/demo.gif`, `docs/social.png` and a `promo/` folder. It needs ffmpeg and `bunx playwright install chromium`.
+`demo/office.ts` is the invented office, and `demo/town.ts` is what happens in it. `bun demo` serves it. `bun site` builds the public one into `site/` with the office inside the page, so it needs no server and every visitor has their own; `bunx wrangler deploy` puts that online. `bun film` walks through it with a clock of its own, one picture per frame, and writes `docs/demo.gif`, `docs/social.png` and a `promo/` folder. It needs ffmpeg and `bunx playwright install chromium`.

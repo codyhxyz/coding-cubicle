@@ -1,15 +1,15 @@
 import * as THREE from "three";
-import { AREA, areaAt, areaNear, deskAt, fromDesk, furniture, hallFor, wallsOf, type Rect } from "../bridge/floor.ts";
+import { areaAt, areaNear, besides, deskAt, fromDesk, FRONT_DESK, furniture, hallFor, MANAGER, wallsOf, type Rect } from "../bridge/floor.ts";
 import type { Town, Worker } from "../bridge/types.ts";
 import { areasOf } from "./areas.ts";
 import { Building, trimOf } from "./building.ts";
-import { portrait } from "./emblems.ts";
-import { Cast, HAZE, picture, solid } from "./kit.ts";
-import type { Sighting } from "./labels.ts";
-import { drawScreen, SCREEN } from "./office.ts";
-import { FOV, type View } from "./player.ts";
+import { emblemShape } from "./emblems.ts";
+import { Cast, HAZE, merge, picture, snap, solid } from "./kit.ts";
+import type { Box, Sighting } from "./labels.ts";
+import { chair, desk, drawScreen, SCREEN } from "./office.ts";
+import { EYE, focalOf, type View } from "./player.ts";
 import { Signage } from "./signage.ts";
-import { SEAT, TALL, Villager } from "./villager.ts";
+import { bust, SEAT, TALL, Villager } from "./villager.ts";
 import { clear } from "./walk.ts";
 
 /** Sharp enough to read a goal board, soft enough to look like a console. */
@@ -27,7 +27,7 @@ export class World {
   private readonly cast = new Cast();
   private readonly desks = new Map<string, Desk>();
   private readonly signs = new Map<number, Signage>();
-  private readonly portraits = new Map<number, { canvas: HTMLCanvasElement; url: string }>();
+  private readonly pictures = new Map<string, { canvas: HTMLCanvasElement; url: string }>();
   private areas: number[] = [];
   private plan = "";
 
@@ -55,7 +55,7 @@ export class World {
       this.solids = [...wallsOf(hallFor(this.areas)), ...furniture(this.areas, workers)];
       this.settle(town);
     }
-    for (const area of areas) this.signs.get(area.area)!.update(area, this.portraitFor(area.section.emblem).canvas);
+    for (const area of areas) this.signs.get(area.area)!.update(area, this.emblem(area.section.emblem).canvas);
     for (const worker of workers) {
       const desk = this.desks.get(worker.paneId)!;
       desk.worker = worker;
@@ -70,7 +70,8 @@ export class World {
 
   private settle({ sections, workers }: Town) {
     for (const [id, desk] of this.desks) {
-      if (workers.some((w) => w.paneId === id)) continue;
+      const { area, desk: at } = desk.worker;
+      if (workers.some((w) => w.paneId === id && w.area === area && w.desk === at)) continue;
       desk.villager.leave();
       desk.map.dispose();
       this.desks.delete(id);
@@ -93,7 +94,7 @@ export class World {
 
   private sit(worker: Worker, trim: string): Desk {
     const { x, z, angle } = deskAt(worker);
-    const villager = new Villager(this.cast, worker.look, trim);
+    const villager = new Villager(this.cast, worker.look, trim, worker.desk === MANAGER);
     villager.root.position.set(x, 0, z);
     villager.root.rotation.y = angle;
     const screen = document.createElement("canvas");
@@ -107,15 +108,23 @@ export class World {
     return { worker, villager, screen, screenKey: "", map: material.uniforms.map!.value, head: new THREE.Vector3(head.x, TALL, head.z) };
   }
 
-  private portraitFor(emblem: number) {
-    let known = this.portraits.get(emblem);
+  private pictureOf(key: string, take: () => HTMLCanvasElement) {
+    let known = this.pictures.get(key);
     if (!known) {
-      const canvas = portrait(this.renderer, solid, emblem);
-      this.portraits.set(emblem, (known = { canvas, url: canvas.toDataURL() }));
+      const canvas = take();
+      this.pictures.set(key, (known = { canvas, url: canvas.toDataURL() }));
     }
     return known;
   }
-  portraitOf = (emblem: number) => this.portraitFor(emblem).url;
+  private emblem = (index: number) => this.pictureOf(`emblem${index}`, () => snap(this.renderer, new THREE.Mesh(emblemShape(index), solid), { at: [0, 0, 0], from: [2, 1.4, 8], reach: 1.65 }));
+
+  portraitOf = (emblem: number) => this.emblem(emblem).url;
+  faceOf = (look: number) => this.pictureOf(`face${look}`, () => snap(this.renderer, bust(look), { at: [0, 1.42, 0], from: [1.2, 0.5, 8], reach: 0.86, px: 192 })).url;
+  deskOf = (manager: boolean) =>
+    this.pictureOf(`desk${manager}`, () => {
+      const seat = chair(manager ? "#7a3b34" : "#46607e", manager).translate(...([SEAT[0], 0, SEAT[2]] as const));
+      return snap(this.renderer, new THREE.Mesh(merge([desk(manager ? 5 : 0, "#46607e", manager), seat]), solid), { at: [0, 0.6, 0.55], from: manager ? [4, 3.4, 7] : [5, 4, -6], reach: 1.22, px: 256 });
+    }).url;
 
   draw(seconds: number, dt: number, camera: THREE.PerspectiveCamera, engaged: string | null) {
     for (const [paneId, { villager }] of this.desks) villager.animate(seconds, dt, camera.position, paneId === engaged);
@@ -127,7 +136,7 @@ export class World {
   /** Everyone in plain view: in front of you, near enough, and not across a divider. */
   inView(camera: THREE.PerspectiveCamera): Sighting[] {
     const [w, h] = [this.canvas.clientWidth, this.canvas.clientHeight];
-    const focal = h / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    const focal = focalOf(this.canvas);
     const { x: cx, z: cz } = camera.position;
     const seen = new THREE.Vector3();
     return [...this.desks].flatMap(([paneId, { worker, head }]) => {
@@ -139,10 +148,24 @@ export class World {
     });
   }
 
-  /** Whoever you're looking straight at. */
-  aimedAt(camera: THREE.PerspectiveCamera, seen: Sighting[]): string | null {
+  private rayTo(camera: THREE.PerspectiveCamera, { x, y }: { x: number; y: number }) {
     const ray = new THREE.Raycaster();
-    ray.setFromCamera(new THREE.Vector2(), camera);
+    ray.setFromCamera(new THREE.Vector2((x / this.canvas.clientWidth) * 2 - 1, 1 - (y / this.canvas.clientHeight) * 2), camera);
+    return ray;
+  }
+
+  /** The floor at a point on the screen, or as far towards it as you'd walk in one go. */
+  floorAt(camera: THREE.PerspectiveCamera, point: { x: number; y: number }, furthest: number) {
+    const { origin, direction } = this.rayTo(camera, point).ray;
+    if (direction.y > -0.01) return null;
+    const flat = Math.hypot(direction.x, direction.z);
+    const far = Math.min(furthest, (-origin.y / direction.y) * flat);
+    return { x: origin.x + (direction.x / flat) * far, z: origin.z + (direction.z / flat) * far };
+  }
+
+  /** Whoever is at a point on the screen: the middle, unless you say otherwise. */
+  aimedAt(camera: THREE.PerspectiveCamera, seen: Sighting[], point = { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight / 2 }): string | null {
+    const ray = this.rayTo(camera, point);
     const middle = new THREE.Vector3();
     return seen
       .filter(({ paneId }) => {
@@ -159,21 +182,31 @@ export class World {
     return Math.hypot(head.x - camera.position.x, head.z - camera.position.z);
   }
 
-  /** Beside someone's chair, with them and their monitor together in the part of the screen from 0 to `right`. */
-  meet(paneId: string, right: number): View {
+  /** Whoever is closest, whichever way you're looking. */
+  nearest(camera: THREE.PerspectiveCamera, within: number): string | null {
+    const near = [...this.desks.keys()].map((paneId) => ({ paneId, away: this.distanceTo(paneId, camera) })).filter(({ away }) => away <= within);
+    return near.sort((a, b) => a.away - b.away)[0]?.paneId ?? null;
+  }
+
+  /** Beside someone's chair, with them and their monitor together in what `panel` leaves of the screen: its left, or on a phone its top. */
+  meet(paneId: string, panel: Box): View {
     const { worker, head } = this.desks.get(paneId)!;
-    const { x, z } = fromDesk(worker, 0.05, -2.7);
-    const focal = this.canvas.clientHeight / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    const { x, z } = besides(worker);
     const bearing = Math.atan2(head.x - x, -(head.z - z));
-    return { x, z, pitch: -0.13, yaw: bearing + Math.atan((this.canvas.clientWidth / 2 - right * 0.44) / focal) };
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    const focal = focalOf(this.canvas);
+    if (panel.w > w / 2) return { x, z, yaw: bearing, pitch: Math.atan2(head.y - EYE, Math.hypot(head.x - x, head.z - z)) - Math.atan((h / 2 - panel.y * 0.22) / focal) };
+    return { x, z, pitch: -0.13, yaw: bearing + Math.atan((w / 2 - panel.x * 0.44) / focal) };
   }
 
   /** The area you're standing at. */
   areaBy = ({ x, z }: { x: number; z: number }) => areaNear(x, z, this.areas);
 
-  /** In front of an area, looking in. */
+  /** In front of an area, looking in; a little to the right if there's a manager to fit in. */
   front(area: number): View {
-    const { x, z } = areaAt(area);
-    return { x, z: z + AREA.d / 2 + 0.7, yaw: 0, pitch: -0.05 };
+    const { x, floor } = areaAt(area);
+    if (area === FRONT_DESK) return { x, z: floor.z1 - 0.4, yaw: 0, pitch: -0.05 };
+    const managed = [...this.desks.values()].some(({ worker }) => worker.area === area && worker.desk === MANAGER);
+    return { x: x + (managed ? 1 : 0), z: floor.z1 + 0.7, yaw: 0, pitch: -0.05 };
   }
 }

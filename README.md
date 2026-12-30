@@ -1,12 +1,12 @@
 # Coding Cubicle
 
-A first-person office where every coding agent you run in [herdr](https://herdr.dev) has a desk.
+A first-person office where every coding agent you run in [herdr](https://herdr.dev) has a desk. **[Walk around one in your browser](https://codingcubicle.codyh.xyz)**
 
 ![Walking out of the elevator to a cat holding up a letter, answering its question, and opening the map](docs/demo.gif)
 
 Raised hands are questions. Click someone to talk to them, and what you type goes to that agent.
 
-## Try it
+## Run it
 
 ```bash
 git clone https://github.com/codyhxyz/coding-cubicle.git
@@ -24,32 +24,39 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 |---|---|
 | `W` `A` `S` `D` and the mouse | Walk and look. Hold `Shift` to run. |
 | Click someone | Go to them and talk |
+| Hold `V` | Talk out loud to the nearest agent within 5 metres. It's sent when you let go. |
+| `,` | Settings, where you can change how far your voice carries |
 | `N` | Go to whoever has waited longest |
 | `M` | Open the map |
+| `H` | Hire a manager or an employee for the area you're in. Anywhere else, a manager for the entire office or a new branch. |
+| `F` | Fire someone. This ends their session at once. |
 | `Esc` | Walk away, or get your mouse back |
+
+To talk with `V`, run `brew install whisper-cpp` and `bun run voice` once. The second one downloads a 574 MB speech model.
 
 ## Who's doing what
 
 | At a desk | Means |
 |---|---|
 | Hand up with a letter, red monitor | Asking you something |
-| Stop sign, magenta monitor | Needs your approval |
+| Stop sign, magenta monitor | Stopped at a question, approval or plan. Talk to them to answer it. |
 | Parcel by the chair, blue monitor | Finished, and you haven't looked yet |
 | Hammer, book, spyglass, megaphone, thought bubbles | Editing or running, reading, browsing, delegating, thinking |
 | Chicks | Subagents at work |
 | Asleep | Nothing needed |
 | Lost in grey cloud | herdr can't tell |
 
-Every herdr workspace has its own patch of carpet, and nobody ever changes desks. [How it works](docs/how-it-works.md).
+Every herdr workspace has its own patch of carpet, and nobody ever changes desks. Managers sit at the wooden ones. Talk to them to get a report or hand out work; when someone is fired they get a post-mortem to review. [How it works](docs/how-it-works.md).
 
 ## Limits
 
 - Goals and questions are read from Claude Code and Pi sessions. Other agents show only what herdr knows about them.
+- Everyone you hire is a Claude Code session with your own settings.
 - "Open in herdr" opens Ghostty, on a Mac.
 
 ## Privacy
 
-The server listens on your machine only. To write each goal, it sends the end of that agent's conversation to Anthropic through your own Claude Code. `bun demo` sends nothing.
+The server listens on your machine only. To write each goal and post-mortem, it sends the end of that agent's conversation to Anthropic through your own Claude Code. `bun demo` sends nothing. The microphone is on only while you hold `V`, and your speech is turned into text on your machine.
 
 ## License
 

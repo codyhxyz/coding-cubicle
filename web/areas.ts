@@ -10,5 +10,6 @@ export function areasOf({ sections, workers }: Town): Area[] {
     here.members.push(worker);
     areas.set(worker.area, here);
   }
+  for (const { members } of areas.values()) members.sort((a, b) => Number(b.role === "manager") - Number(a.role === "manager"));
   return [...areas.values()];
 }

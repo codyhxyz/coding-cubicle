@@ -5,6 +5,8 @@
   "scripts": {
     "start": "bun bridge/server.ts",
     "demo": "bun demo/server.ts",
+    "site": "bun demo/site.ts",
+    "voice": "bun bridge/voice.ts",
     "film": "bun demo/film.ts",
     "check": "tsc --noEmit",
     "test": "bun test"

@@ -1,8 +1,8 @@
-import type { Mood, Worker } from "../bridge/types.ts";
+import type { Mood, Prompt, Worker } from "../bridge/types.ts";
 
 /** Most urgent first; also the order of the queue. */
 export const MOODS: Record<Mood, { count: string; state: string; mark: string }> = {
-  blocked: { count: "need approval", state: "Waiting for your approval", mark: "!" },
+  blocked: { count: "need a decision", state: "Waiting for your decision", mark: "!" },
   asking: { count: "asking", state: "Waiting for your answer", mark: "?" },
   finished: { count: "finished", state: "Finished, not looked at yet", mark: "✓" },
   working: { count: "working", state: "Working", mark: "" },
@@ -12,8 +12,30 @@ export const MOODS: Record<Mood, { count: string; state: string; mark: string }>
 
 export const needsYou = (worker: Worker) => worker.mood === "blocked" || worker.mood === "asking";
 
+export const stateOf = ({ mood, lastPrompt }: Worker) => (mood === "resting" && !lastPrompt ? "Waiting for their first task" : MOODS[mood].state);
+
 export const goalOf = (worker: Worker) =>
   worker.digest?.goal ?? (worker.digestError ? "Couldn't read their goal" : worker.lastPrompt ? "Reading their goal…" : "No goal yet");
+
+/** Goes beside a goal, wherever goals are listed. */
+export const roleTag = (worker: Worker) => (worker.role === "manager" ? [el("span", { className: "role" }, "Manager")] : []);
+
+export const typing = () => document.activeElement?.matches("input, textarea") ?? false;
+
+/** Ask the bridge to do something. Throws what went wrong, in words. */
+export async function post<Reply = object>(path: string, body: object): Promise<Reply> {
+  const response = await fetch(path, { method: "POST", body: body instanceof Blob ? body : JSON.stringify(body) });
+  const reply = await response.json();
+  if (reply.error) throw new Error(reply.error);
+  return reply;
+}
+
+/** Where your words go: into the answer they're waiting for, if it takes your own words. */
+export const own = (prompt: Prompt | null) => prompt?.options.find((option) => option.typed);
+export const letter = (paneId: string, prompt: Prompt | null, text: string): [path: string, body: object] => {
+  const option = own(prompt);
+  return option ? ["/answer", { paneId, text: prompt!.text, label: option.label, typed: text }] : ["/tell", { paneId, text }];
+};
 
 export function span(since: number) {
   const minutes = Math.round((Date.now() - since) / 60_000);
@@ -28,7 +50,7 @@ const QUIET_MS = 5 * 60_000;
 
 export function lineFor(worker: Worker) {
   if (worker.mood === "working") return worker.since && Date.now() - worker.since > QUIET_MS ? `Quiet for ${span(worker.since)}` : worker.now;
-  if (worker.mood === "blocked") return "Needs your approval in herdr";
+  if (worker.mood === "blocked") return worker.prompt!.text;
   if (worker.mood === "unknown") return "herdr can't tell";
   return worker.mood === "resting" ? "" : (worker.digest?.ask ?? "");
 }

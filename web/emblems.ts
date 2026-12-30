@@ -118,31 +118,3 @@ export const EMBLEMS: Emblem[] = [
 ];
 
 export const emblemShape = (index: number) => merge(EMBLEMS[index]!.build());
-
-/** A small portrait of each shape for signs, the map and the conversation, drawn once by the scene's own renderer. */
-export function portrait(renderer: THREE.WebGLRenderer, material: THREE.Material, index: number): HTMLCanvasElement {
-  const px = 96;
-  const target = new THREE.WebGLRenderTarget(px, px, { samples: 4 });
-  const scene = new THREE.Scene();
-  scene.add(new THREE.Mesh(emblemShape(index), material));
-  const camera = new THREE.OrthographicCamera(-1.65, 1.65, 1.65, -1.65, 0.1, 20);
-  camera.position.set(2, 1.4, 8);
-  camera.lookAt(0, 0, 0);
-  const clear = renderer.getClearAlpha();
-  renderer.setClearAlpha(0);
-  renderer.setRenderTarget(target);
-  renderer.clear();
-  renderer.render(scene, camera);
-  const pixels = new Uint8Array(px * px * 4);
-  renderer.readRenderTargetPixels(target, 0, 0, px, px, pixels);
-  renderer.setRenderTarget(null);
-  renderer.setClearAlpha(clear);
-  target.dispose();
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = px;
-  const g = canvas.getContext("2d")!;
-  const image = g.createImageData(px, px);
-  for (let y = 0; y < px; y++) image.data.set(pixels.subarray((px - 1 - y) * px * 4, (px - y) * px * 4), y * px * 4);
-  g.putImageData(image, 0, 0);
-  return canvas;
-}

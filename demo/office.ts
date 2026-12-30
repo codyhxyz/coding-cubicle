@@ -1,4 +1,4 @@
-import type { Activity, Digest, Mood, Task } from "../bridge/types.ts";
+import type { Activity, Digest, Mood, Prompt, Task } from "../bridge/types.ts";
 
 /** An invented office, so the place can be tried and filmed without showing anyone's work. */
 
@@ -9,6 +9,8 @@ export type Hire = {
   /** Minutes since they last did anything. */
   quiet: number;
   ask?: string;
+  /** What a blocked one is stopped at. */
+  prompt?: Prompt;
   said?: string;
   asked?: string;
   activity?: Activity;
@@ -55,7 +57,14 @@ export const OFFICE: { name: string; hires: Hire[] }[] = [
   {
     name: "rocket-mail",
     hires: [
-      { agent: "claude", mood: "blocked", quiet: 3, goal: "Move the inbox to a new database", tasks: tasks("x Copy the old mail", "> Run the migration", "- Switch over") },
+      {
+        agent: "claude", mood: "blocked", quiet: 3, goal: "Move the inbox to a new database",
+        prompt: {
+          text: "Bash command\nMove 12,000 letters to the new database\n\nbun migrate --live\n\nDo you want to proceed?",
+          options: ["Yes", "Yes, and don't ask again for bun migrate commands", "No"].map((label) => ({ label, detail: "", checked: null, typed: false })),
+        },
+        tasks: tasks("x Copy the old mail", "> Run the migration", "- Switch over"),
+      },
       { agent: "claude", mood: "working", quiet: 0, goal: "Undo send for ten seconds", activity: "build", now: "Running the send tests", tasks: tasks("x Hold mail for ten seconds", "> Add the undo button") },
       { agent: "claude", mood: "working", quiet: 0, goal: "Group mail by conversation", activity: "read", now: "Reading threads.ts", tasks: tasks("> Read how threads are stored", "- Group by subject and people") },
     ],

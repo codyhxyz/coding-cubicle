@@ -7,8 +7,12 @@ import type { Rect } from "../bridge/floor.ts";
  * Arrow keys walk and turn, for a trackpad that goes dead while keys are down.
  */
 
-const EYE = 1.62;
-export const FOV = 62;
+export const EYE = 1.62;
+const FOV = 62;
+/** Degrees, top to bottom. More on a tall screen, or you'd be looking through a slit. */
+export const fovOf = ({ clientWidth: w, clientHeight: h }: HTMLElement) => Math.min(84, 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * Math.max(1, h / w))));
+/** How far away the screen is, in pixels: what turns an angle into a place on it. */
+export const focalOf = (screen: HTMLElement) => screen.clientHeight / 2 / Math.tan(THREE.MathUtils.degToRad(fovOf(screen) / 2));
 const WALK = 4.4, RUN = 8;
 const PER_PIXEL = 0.0021;
 /** Being carried further than this makes you dizzy. */
@@ -60,6 +64,18 @@ export class Player {
     this.pace.set(0, 0);
     this.turning = 0;
     if (this.locked) document.exitPointerLock();
+  }
+
+  /** Where you are, or will be once you've walked there. */
+  get bound(): View {
+    return this.trip?.to ?? this;
+  }
+
+  /** Turn your head, by angles. */
+  look(right: number, up: number) {
+    if (this.trip) return;
+    this.yaw += right;
+    this.pitch = THREE.MathUtils.clamp(this.pitch + up, -1.3, 1.3);
   }
 
   /** Be somewhere else at once. */
@@ -150,9 +166,7 @@ export class Player {
       this.held.clear();
     });
     document.addEventListener("mousemove", (event) => {
-      if (!this.locked || this.trip) return;
-      this.yaw += event.movementX * PER_PIXEL;
-      this.pitch = THREE.MathUtils.clamp(this.pitch - event.movementY * PER_PIXEL, -1.3, 1.3);
+      if (this.locked) this.look(event.movementX * PER_PIXEL, -event.movementY * PER_PIXEL);
     });
   }
 }

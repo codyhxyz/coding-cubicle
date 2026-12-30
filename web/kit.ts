@@ -216,6 +216,33 @@ export function piece(
   return g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn, "YXZ")), scale));
 }
 
+/** A square picture of a model with nothing behind it, for signs, cards and the map. Drawn once, by the scene's own renderer. */
+export function snap(renderer: THREE.WebGLRenderer, model: THREE.Object3D, { at, from, reach, px = 96 }: { at: Vec; from: Vec; reach: number; px?: number }): HTMLCanvasElement {
+  const target = new THREE.WebGLRenderTarget(px, px, { samples: 4 });
+  const scene = new THREE.Scene();
+  scene.add(model);
+  const camera = new THREE.OrthographicCamera(-reach, reach, reach, -reach, 0.1, 20);
+  camera.position.set(at[0] + from[0], at[1] + from[1], at[2] + from[2]);
+  camera.lookAt(...at);
+  const clear = renderer.getClearAlpha();
+  renderer.setClearAlpha(0);
+  renderer.setRenderTarget(target);
+  renderer.clear();
+  renderer.render(scene, camera);
+  const pixels = new Uint8Array(px * px * 4);
+  renderer.readRenderTargetPixels(target, 0, 0, px, px, pixels);
+  renderer.setRenderTarget(null);
+  renderer.setClearAlpha(clear);
+  target.dispose();
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = px;
+  const g = canvas.getContext("2d")!;
+  const image = g.createImageData(px, px);
+  for (let y = 0; y < px; y++) image.data.set(pixels.subarray((px - 1 - y) * px * 4, (px - y) * px * 4), y * px * 4);
+  g.putImageData(image, 0, 0);
+  return canvas;
+}
+
 export type Piece = ReturnType<typeof piece>;
 
 export function merge(pieces: THREE.BufferGeometry[]): THREE.BufferGeometry {
@@ -268,6 +295,7 @@ export class Cast {
 
   constructor() {
     this.mesh.sortObjects = false;
+    this.mesh.frustumCulled = false; // its bounds are measured once, so people hired later would fall outside them
   }
 
   /** `key` names the shape, so villagers who share a look share its geometry. */

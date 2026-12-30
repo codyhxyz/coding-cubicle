@@ -1,11 +1,14 @@
-import type { Section, Task, Worker } from "../bridge/types.ts";
-import { ago, el, goalOf, MOODS } from "./words.ts";
+import type { Prompt, Section, Task, Worker } from "../bridge/types.ts";
+import { fingers } from "./touch.ts";
+import { ago, el, goalOf, letter, post, roleTag, stateOf } from "./words.ts";
 
 /** One conversation, beside the villager you're talking to. */
 export class Panel {
   /** Half-written messages, kept per villager until they're sent. */
   private readonly drafts = new Map<string, string>();
   private paneId: string | null = null;
+  private prompt: Prompt | null = null;
+  private readonly result = el("p", { className: "result", role: "status" });
 
   constructor(readonly el: HTMLElement, private readonly close: () => void) {}
 
@@ -26,11 +29,14 @@ export class Panel {
       const top = this.el.firstElementChild!.scrollTop;
       this.el.firstElementChild!.replaceWith(details);
       details.scrollTop = top;
+      // Left alone until it changes, or a click could land on a button that was just replaced.
+      if (JSON.stringify(worker.prompt) !== JSON.stringify(this.prompt)) this.el.children[1]!.replaceWith(this.question(worker));
     } else {
       this.paneId = worker.paneId;
-      const { form, text } = this.form(worker.paneId);
-      this.el.replaceChildren(details, form);
-      text.focus({ preventScroll: true });
+      this.result.textContent = "";
+      const { form, text } = this.form(worker);
+      this.el.replaceChildren(details, this.question(worker), form);
+      if (!fingers) text.focus({ preventScroll: true }); // or a keyboard covers them
     }
     this.el.dataset.mood = worker.mood;
   }
@@ -47,9 +53,9 @@ export class Panel {
     const said = worker.lastSaid ? [part("They last said", el("p", { className: "said" }, ...marked(worker.lastSaid)))] : [];
     const waiting = mood === "asking" || mood === "blocked" || mood === "finished";
     return el("div", { className: "details" },
-      el("header", {}, el("img", { src: portrait, alt: "" }), el("span", {}, section.name), el("button", { className: "close", onclick: this.close }, "Walk away ", el("kbd", {}, "Esc"))),
+      el("header", {}, el("img", { src: portrait, alt: "" }), el("span", {}, section.name), ...roleTag(worker), el("button", { className: "close", onclick: this.close }, "Walk away ", el("kbd", {}, "Esc"))),
       el("h1", {}, goalOf(worker)),
-      el("p", { className: "state" }, MOODS[mood].state + (worker.since ? `, last active ${ago(worker.since)}` : "")),
+      el("p", { className: "state" }, stateOf(worker) + (worker.since ? `, last active ${ago(worker.since)}` : "")),
       ...(worker.digestError ? [el("p", {}, worker.digestError)] : []),
       ...(digest?.ask && (mood === "asking" || mood === "finished") ? [el("p", { className: "ask" }, digest.ask)] : []),
       ...(worker.now ? [part("Right now", el("p", {}, worker.now))] : []),
@@ -61,26 +67,41 @@ export class Panel {
       ...(worker.lastPrompt ? [part("You last said", el("p", { className: "said" }, worker.lastPrompt))] : []));
   }
 
-  private form(paneId: string) {
-    const text = el("textarea", { placeholder: "Tell them something", ariaLabel: "Message", value: this.drafts.get(paneId) ?? "" });
-    const result = el("p", { className: "result", role: "status" });
-    const send = async (path: string, body: object, success: string) => {
-      result.textContent = "Sending…";
-      const response = await fetch(path, { method: "POST", body: JSON.stringify(body) });
-      const reply = await response.json();
-      result.textContent = reply.error ? `Not sent: ${reply.error}` : success;
-      return !reply.error;
-    };
+  private async send(path: string, body: object, success: string) {
+    this.result.textContent = "Sending…";
+    const problem = await post(path, body).then(() => "", (error: Error) => error.message);
+    this.result.textContent = problem ? `Not sent: ${problem}` : success;
+    return !problem;
+  }
+
+  /** What their terminal is asking, with its options as buttons. The one you fill in is the message box. */
+  private question({ paneId, prompt }: Worker) {
+    this.prompt = prompt;
+    if (!prompt) return el("div", { hidden: true });
+    const { text, options } = prompt;
+    return el("div", { className: "prompt" },
+      el("p", {}, text),
+      ...options.filter((option) => !option.typed).map(({ label, detail, checked }) =>
+        el("button", { type: "button", onclick: () => this.send("/answer", { paneId, text, label }, "They got it") },
+          ...(checked === null ? [] : [checked ? "☑ " : "☐ "]), label, ...(detail ? [el("small", {}, detail)] : []))),
+      ...(options.some((option) => option.typed) ? [el("small", {}, "Or answer in your own words below.")] : []),
+      ...(options.length ? [] : [el("small", {}, "This one can only be answered in herdr.")]));
+  }
+
+  private form({ paneId, role, lastPrompt }: Worker) {
+    const invite = lastPrompt ? "Tell them something" : role === "manager" ? "What should they take care of?" : "What should they work on?";
+    const text = el("textarea", { placeholder: invite, ariaLabel: "Message", value: this.drafts.get(paneId) ?? "" });
     const form = el("form", {}, text,
       el("div", { className: "buttons" },
-        el("button", { type: "button", onclick: () => send("/open", { paneId }, "Opened in herdr") }, "Open in herdr"),
+        el("button", { type: "button", onclick: () => this.send("/open", { paneId }, "Opened in herdr") }, "Open in herdr"),
         el("button", { type: "submit" }, "Tell them")),
-      result);
+      this.result);
     text.oninput = () => this.drafts.set(paneId, text.value);
     form.onsubmit = async (event: SubmitEvent) => {
       event.preventDefault();
       const message = text.value.trim();
-      if (!message || !(await send("/tell", { paneId, text: message }, "They got it"))) return;
+      if (!message) return;
+      if (!(await this.send(...letter(paneId, this.prompt, message), "They got it"))) return;
       // Anything typed while it was sending is the next message.
       text.value = text.value.trim() === message ? "" : text.value;
       this.drafts.set(paneId, text.value);

@@ -6,7 +6,7 @@ import { goalOf } from "./words.ts";
 /** Office furniture. Desks are in their own frame: chair at the origin, sitter facing +z, their right hand at -x. */
 
 const { ball, block, box, cone, lathe, ring, rod } = shapes;
-const PUTTY = "#dcdccf", PUTTY_DARK = "#a3a69b", SOOT = "#1d2a30", LAMINATE = "#eef0ea";
+const PUTTY = "#dcdccf", PUTTY_DARK = "#a3a69b", SOOT = "#1d2a30", LAMINATE = "#eef0ea", WALNUT = "#8d5c3a";
 
 export const DESK_TOP = 0.62;
 /** Centre and facing of the monitor glass: turned enough to read over the sitter's shoulder. */
@@ -54,8 +54,9 @@ const KEEPSAKES: (() => Piece[])[] = [
   ],
 ];
 
-export function desk(look: number, trim: string) {
-  const top: Paint = { color: LAMINATE };
+/** A manager's is wooden, closed at the front, with a brass plate on it. */
+export function desk(look: number, trim: string, manager = false) {
+  const top: Paint = manager ? { color: WALNUT, on: "wood", tile: [2, 1], gloss: 0.5 } : { color: LAMINATE };
   const monitor = merge([
     piece(block, { color: [PUTTY_DARK, PUTTY] }, { at: [0, 0.37, -0.1], size: [0.74, 0.6, 0.2] }),
     piece(block, { color: [PUTTY_DARK, PUTTY] }, { at: [0, 0.36, -0.3], size: [0.54, 0.44, 0.3] }),
@@ -64,7 +65,11 @@ export function desk(look: number, trim: string) {
   ]);
   return merge([
     piece(block, top, { at: [0, DESK_TOP - 0.03, 0.93], size: [1.84, 0.06, 0.82] }),
-    ...both((s) => piece(block, { color: "#c3cac5" }, { at: [0.86 * s, DESK_TOP / 2 - 0.03, 0.95], size: [0.05, DESK_TOP - 0.06, 0.7] })),
+    ...(manager ? [
+      piece(block, { color: [shade(WALNUT, 0.7), WALNUT], on: "wood", tile: [2, 1] }, { at: [0, DESK_TOP / 2 - 0.02, 1.28], size: [1.78, DESK_TOP - 0.04, 0.07] }),
+      piece(block, { color: "#d9a441", gloss: 1 }, { at: [0, 0.4, 1.325], size: [0.62, 0.16, 0.03] }),
+    ] : []),
+    ...both((s) => piece(block, { color: manager ? shade(WALNUT, 0.75) : "#c3cac5" }, { at: [0.86 * s, DESK_TOP / 2 - 0.03, 0.95], size: [0.05, DESK_TOP - 0.06, 0.7] })),
     placed(monitor, [SCREEN.at[0], DESK_TOP, SCREEN.at[2]], SCREEN.turn, 1.12),
     piece(block, { color: [PUTTY_DARK, "#e9eadf"], on: "check", tile: [8, 4] }, { at: [0.22, DESK_TOP + 0.02, 0.68], size: [0.52, 0.04, 0.2], turn: [0, 0.12, 0] }),
     piece(rod, { color: trim }, { at: [0.8, DESK_TOP + 0.07, 0.72], size: [0.05, 0.13, 0.05] }),
@@ -73,12 +78,16 @@ export function desk(look: number, trim: string) {
   ]);
 }
 
-/** Turns with whoever is in it. */
-export const chair = (trim: string) => {
+/** Turns with whoever is in it. A manager's has a high back and arms. */
+export const chair = (trim: string, manager = false) => {
   const cloth: Paint = { color: [shade(trim, 0.6), shade(trim, 0.85)], on: "weave", tile: 3 };
   return merge([
     piece(block, cloth, { at: [0, 0.27, 0], size: [0.56, 0.09, 0.52] }),
-    piece(block, cloth, { at: [0, 0.6, -0.33], size: [0.46, 0.4, 0.07], turn: [-0.12, 0, 0] }),
+    piece(block, cloth, { at: [0, manager ? 0.76 : 0.6, manager ? -0.37 : -0.33], size: [manager ? 0.62 : 0.46, manager ? 0.86 : 0.4, 0.09], turn: [-0.12, 0, 0] }),
+    ...(manager ? both((s) => [
+      piece(block, { color: WALNUT, on: "wood" }, { at: [0.33 * s, 0.5, -0.06], size: [0.07, 0.05, 0.42] }),
+      piece(rod, { color: SOOT }, { at: [0.33 * s, 0.38, -0.1], size: [0.02, 0.22, 0.02] }),
+    ]) : []),
     piece(rod, { color: SOOT }, { at: [0, 0.14, 0], size: [0.035, 0.2, 0.035] }),
     ...[0, 1, 2, 3, 4].map((i) => piece(block, { color: SOOT }, { at: [Math.sin(i * 1.257) * 0.14, 0.04, Math.cos(i * 1.257) * 0.14], size: [0.05, 0.04, 0.28], turn: [0, i * 1.257, 0] })),
   ]);
@@ -136,7 +145,7 @@ export function drawScreen(canvas: HTMLCanvasElement, worker: Worker) {
     wrap(g, text, w - 34).slice(0, 5).forEach((line, i) => g.fillText(line, 18, 72 + i * 33));
   };
   if (mood === "asking") say("Question for you", digest!.ask);
-  else if (mood === "blocked") say("Needs your approval", now || goalOf(worker));
+  else if (mood === "blocked") say("Needs your decision", worker.prompt!.text);
   else if (mood === "finished") say("Finished", digest?.ask || goalOf(worker));
   else if (mood === "resting") say("Nothing needed", goalOf(worker));
   else if (mood === "unknown") {

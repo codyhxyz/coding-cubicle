@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { areaAt, clusterAt, cornersOf, deskAt, DESK_WIDTH, ELEVATOR, frontOf, hallFor, wallsOf, type Rect } from "../bridge/floor.ts";
+import { areaAt, clusterAt, cornersOf, deskAt, DESK_WIDTH, ELEVATOR, frontOf, FRONT_DESK, hallFor, MANAGER, wallsOf, type Rect } from "../bridge/floor.ts";
 import type { Area } from "./areas.ts";
 import { emblemShape, EMBLEMS } from "./emblems.ts";
 import { merge, piece, picture, placed, shapes, solid, type Paint, type Piece } from "./kit.ts";
@@ -75,7 +75,7 @@ export function signsAt(index: number) {
   const { x, z } = areaAt(index);
   const { board } = frontOf(index);
   return {
-    hanging: { x, y: 2.95, z, w: 2.3, h: 0.5 },
+    hanging: { x, y: 2.95, z: index === FRONT_DESK ? z - 1 : z, w: 2.3, h: 0.5 },
     board: { ...board, y: 0.88, h: 1.02, tilt: -0.22 },
   };
 }
@@ -108,7 +108,9 @@ export class Building {
 
   rebuild(areas: Area[]) {
     const hall = hallFor(areas.map(({ area }) => area));
-    const clusters = areas.filter(({ members }) => members.length).map(({ area, section, members }) => ({ area, desks: members.map((m) => m.desk), trim: trimOf(section.emblem) }));
+    const clusters = areas
+      .map(({ area, section, members }) => ({ area, desks: members.map((m) => m.desk).filter((d) => d !== MANAGER), trim: trimOf(section.emblem) }))
+      .filter(({ desks }) => desks.length);
     this.dividers = clusters.map(({ area, desks }) => {
       const { x0, x1, z } = clusterAt(area, desks);
       return { x0, x1, z0: z - 0.04, z1: z + 0.04 };
@@ -128,8 +130,8 @@ export class Building {
         const { emblem } = frontOf(area);
         return [
           flat(areaAt(area).floor, 0.012, { color: trim, on: "carpet" }, 1.5),
-          ...cornersOf(area).map(({ x, z }, i) => placed(corner(area * 2 + i + (area % 4 > 1 ? 1 : 0), trim), [x, 0, z], Math.PI)),
-          ...members.map((w) => { const { x, z, angle } = deskAt(w); return placed(desk(w.look, trim), [x, 0, z], angle); }),
+          ...cornersOf(area).map(({ x, z }, i) => placed(corner(Math.abs(area) * 2 + i + (area % 4 > 1 ? 1 : 0), trim), [x, 0, z], Math.PI)),
+          ...members.map((w) => { const { x, z, angle } = deskAt(w); return placed(desk(w.look, trim, w.desk === MANAGER), [x, 0, z], angle); }),
           piece(block, { color: ["#d5dcd9", "#ffffff"] }, { at: [emblem.x, 0.35, emblem.z], size: [0.6, 0.7, 0.6] }),
           piece(rod, { color: "#b9c3bf" }, { at: [emblem.x, 0.74, emblem.z], size: [0.05, 0.1, 0.05] }),
           placed(emblemShape(section.emblem), [emblem.x, 1.18, emblem.z], 0, 0.36),

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Activity, Mood } from "../bridge/types.ts";
 import { armShape, bodyShape, FACE_GRID, FACES, faceShape, headShape, lookOf, paintFace, tailShape, type Face } from "./animals.ts";
 import { chair, DESK_TOP } from "./office.ts";
-import { both, merge, piece, picture, shapes, type Cast, type Part, type Vec } from "./kit.ts";
+import { both, merge, piece, picture, shapes, solid, type Cast, type Part, type Vec } from "./kit.ts";
 
 /**
  * One villager at their desk. Shape says who they are and never changes;
@@ -114,7 +114,7 @@ export class Villager {
   private readonly phase: number;
   private readonly toYou = new THREE.Vector3();
 
-  constructor(cast: Cast, look: number, trim: string) {
+  constructor(cast: Cast, look: number, trim: string, manager: boolean) {
     this.phase = look * 1.7;
     const who = lookOf(look);
     const put = (key: string, make: () => THREE.BufferGeometry, parent: THREE.Object3D, at: Vec = [0, 0, 0], turn: Vec = [0, 0, 0]) => {
@@ -125,7 +125,7 @@ export class Villager {
       return part;
     };
     this.root.add(this.body);
-    this.chair = put(`chair${trim}`, () => chair(trim), this.root, [SEAT[0], 0, SEAT[2]]);
+    this.chair = put(`chair${trim}${manager}`, () => chair(trim, manager), this.root, [SEAT[0], 0, SEAT[2]]);
     this.body.add(this.head, this.right, this.left, this.tail);
     this.head.position.y = 1.1;
     this.right.position.set(-0.23, 0.63, 0.03);
@@ -280,4 +280,15 @@ export class Villager {
     this.face.uniforms.map!.value.dispose();
     this.face.dispose();
   }
+}
+
+/** Head and shoulders, for their card. */
+export function bust(look: number) {
+  const who = lookOf(look);
+  const face = picture(paintFace(who), { frames: FACE_GRID });
+  (face.uniforms.frame!.value as THREE.Vector2).set(0, FACE_GRID[1] - 1);
+  const head = new THREE.Group();
+  head.position.y = 1.1;
+  head.add(new THREE.Mesh(headShape(who), solid), new THREE.Mesh(faceShape(who), face));
+  return new THREE.Group().add(new THREE.Mesh(bodyShape(who), solid), head);
 }

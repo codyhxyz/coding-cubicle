@@ -1,22 +1,30 @@
+import type { Opening } from "../bridge/staff.ts";
 import type { Town, Worker } from "../bridge/types.ts";
 import { ELEVATOR } from "../bridge/floor.ts";
 import { Labels } from "./labels.ts";
+import { areasOf } from "./areas.ts";
 import { FloorMap } from "./map.ts";
+import { Menu } from "./menu.ts";
+import { record } from "./microphone.ts";
 import { Panel } from "./panel.ts";
-import { Player, type View } from "./player.ts";
-import { el, needsYou, span } from "./words.ts";
+import { focalOf, fovOf, Player, type View } from "./player.ts";
+import { Settings } from "./settings.ts";
+import { fingers, touch } from "./touch.ts";
+import { el, goalOf, letter, needsYou, own, post, span, typing } from "./words.ts";
 import { World } from "./world.ts";
 
 /**
- * Walking: the mouse is your head. Talking and map: it's a pointer. Paused: you pressed Esc, or haven't started.
+ * Walking: the mouse is your head. Talking, map, menu and settings: it's a pointer. Paused: you pressed Esc, or haven't started.
+ * With fingers there's no mouse to give away, so you're never paused again once you've started.
  */
-type Mode = "paused" | "walking" | "talking" | "map";
+type Mode = "paused" | "walking" | "talking" | "map" | "menu" | "settings";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("world");
 const bar = $("bar");
 const fade = $("fade");
 const trouble = $("trouble");
+const status = $("status");
 
 const START: View = { x: ELEVATOR.x, z: ELEVATOR.z - 1, yaw: 0, pitch: -0.03 };
 /** This close, someone you look straight at looks up. */
@@ -43,9 +51,18 @@ const map = new FloorMap($("map"), {
     resume();
   },
 });
+const menu = new Menu($("menu"), {
+  portraitOf: world.portraitOf,
+  faceOf: world.faceOf,
+  deskOf: world.deskOf,
+  hire,
+  fire,
+  close: resume,
+});
+const settings = new Settings($("settings"), resume);
 const player = new Player(canvas, {
   solids: () => world.solids,
-  typing: () => document.activeElement instanceof HTMLTextAreaElement,
+  typing,
   step: () => mode !== "walking" && resume(),
 });
 
@@ -54,26 +71,134 @@ function enter(next: Mode) {
   document.body.dataset.mode = next;
   if (next !== "talking") picked = null;
   if (next !== "map") map.close();
+  if (next !== "menu") menu.close();
+  if (next !== "settings") settings.hide();
   redraw();
 }
 
 /** Back on your feet, from anywhere. */
 function resume() {
   enter("walking");
-  player.lock().catch(() => enter("paused")); // refused: the card stays up and says to click
+  if (!fingers) player.lock().catch(() => enter("paused")); // refused: the card stays up and says to click
 }
 
 function visit(paneId: string) {
   player.stop();
   picked = paneId;
   enter("talking");
-  travel(world.meet(paneId, panel.box.x));
+  travel(world.meet(paneId, panel.box));
 }
 
 function openMap() {
   player.stop();
   enter("map");
   map.show(town, player);
+}
+
+function openSettings() {
+  player.stop();
+  enter("settings");
+  settings.show();
+}
+
+/** Whose area you're at, or on your way to. None is the general office. */
+const zone = () => {
+  const area = world.areaBy(destination ?? player.bound);
+  return areasOf(town).find((a) => a.area === area)?.section ?? null;
+};
+
+function openMenu(kind: "hire" | "fire") {
+  if (menu.kind === kind) return resume();
+  const here = zone();
+  player.stop();
+  enter("menu");
+  menu[kind](town, here);
+}
+
+/** Hired a moment ago, and where you stood when you did it. */
+let newcomer: { paneId: string; where: string; x: number; z: number } | null = null;
+
+async function hire(opening: Opening, where: string) {
+  const { x, z } = destination ?? player.bound;
+  resume();
+  say(`Hiring ${opening.role === "manager" ? "a manager" : "someone"} for ${where}…`, true);
+  try {
+    const { paneId } = await post<{ paneId: string }>("/hire", opening);
+    newcomer = { paneId, where, x, z };
+    greet();
+  } catch (error) {
+    say(`Nobody was hired: ${(error as Error).message}`);
+  }
+}
+
+/** Once they have a desk: over to them for their first task, unless you've gone off to do something else. */
+function greet() {
+  if (!newcomer || !town.workers.some((w) => w.paneId === newcomer!.paneId)) return;
+  const { paneId, where, x, z } = newcomer;
+  newcomer = null;
+  const waited = (mode === "walking" || mode === "paused") && Math.hypot(player.x - x, player.z - z) < 3;
+  say(waited ? "" : `They're at their desk in ${where}`);
+  if (waited) visit(paneId);
+}
+
+async function fire(worker: Worker) {
+  resume();
+  try {
+    await post("/fire", { paneId: worker.paneId });
+    say(`Fired: ${goalOf(worker)}`);
+  } catch (error) {
+    say(`Nobody was fired: ${(error as Error).message}`);
+  }
+}
+
+const onFoot = () => mode === "walking" || mode === "paused";
+/** Whoever would hear you if you spoke now. */
+let near: string | null = null;
+/** Whoever you're speaking to out loud, until they have it. They keep listening even if you walk off. */
+let speech: { paneId: string; release: AbortController } | null = null;
+
+async function speak() {
+  const worker = town.workers.find((w) => w.paneId === near);
+  if (speech || !onFoot()) return;
+  if (!worker) return say("No agent is close enough to hear you");
+  const { paneId } = worker;
+  const release = new AbortController();
+  speech = { paneId, release };
+  drawBar();
+  try {
+    pickable(worker);
+    say("Turning the microphone on…", true);
+    const sound = await record(release.signal, () => say(`Listening: ${goalOf(worker)}`, true));
+    if (!sound) return say("Hold V for as long as you talk");
+    say("Writing down what you said…", true);
+    const { text } = await post<{ text: string }>("/hear", sound);
+    if (!text) return say("Nothing was sent: no words in that");
+    const now = town.workers.find((w) => w.paneId === paneId);
+    if (!now) throw new Error("they left");
+    pickable(now);
+    await post(...letter(paneId, now.prompt, text));
+    say(`They heard: ${text}`);
+  } catch (error) {
+    say(`Nothing was sent: ${(error as Error).message}`);
+  } finally {
+    speech = null;
+    drawBar();
+  }
+}
+
+/** Words typed at a menu that takes none would press its keys. */
+function pickable({ prompt }: Worker) {
+  if (prompt && !own(prompt)) throw new Error("they need you to pick an option. Click them to see it");
+}
+
+const hush = () => speech?.release.abort();
+
+let quiet: Timer | undefined;
+/** One line at the top. It goes away by itself, unless something is still going on. */
+function say(text: string, ongoing = false) {
+  clearTimeout(quiet);
+  status.textContent = text;
+  if (!ongoing) quiet = setTimeout(() => (status.textContent = ""), 7000);
 }
 
 let destination: View | null = null;
@@ -98,6 +223,7 @@ function next(): Worker | undefined {
 function drawBar() {
   const worker = next();
   const section = town.sections.find((s) => s.id === worker?.sectionId);
+  const listener = town.workers.find((w) => w.paneId === (speech?.paneId ?? (onFoot() ? near : null)));
   const focused = [...bar.children].indexOf(document.activeElement!);
   const buttons = [
     ...(worker && section ? [el("button", { className: "next", onclick: () => visit(worker.paneId) },
@@ -105,6 +231,10 @@ function drawBar() {
       el("img", { src: world.portraitOf(section.emblem), alt: "" }),
       el("span", {}, el("b", {}, section.name), el("small", {}, `${needsYou(worker) ? "waiting" : "finished"}${worker.since ? ` ${span(worker.since)}` : ""}`)))] : []),
     el("button", { onclick: () => (map.open ? resume() : openMap()) }, el("kbd", {}, "M"), "Map"),
+    el("button", { onclick: () => openMenu("hire") }, el("kbd", {}, "H"), "Hire"),
+    el("button", { onclick: () => openMenu("fire") }, el("kbd", {}, "F"), "Fire"),
+    el("button", { className: "settings", onclick: () => (settings.open ? resume() : openSettings()) }, el("kbd", {}, ","), "Settings"),
+    ...(listener ? [el("button", { className: `voice${speech ? " on" : ""}`, onpointerdown: speak }, el("kbd", {}, "V"), el("span", {}, `Hold to talk: ${goalOf(listener)}`))] : []),
   ];
   if (worker) buttons[0]!.dataset.mood = worker.mood;
   bar.replaceChildren(...buttons);
@@ -116,13 +246,24 @@ function redraw() {
   const section = town.sections.find((s) => s.id === worker?.sectionId) ?? null;
   panel.show(worker, section, section ? world.portraitOf(section.emblem) : "");
   if (map.open) map.show(town, player);
+  menu.update(town);
   drawBar();
 }
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && (mode === "talking" || mode === "map")) return resume();
-  if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || document.activeElement instanceof HTMLTextAreaElement) return;
+  if (event.key === "Escape" && mode === "menu" && menu.back()) return;
+  if (event.key === "Escape" && (mode === "talking" || mode === "map" || mode === "menu" || mode === "settings")) return resume();
+  if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || typing()) return;
   if (event.code === "KeyM") map.open ? resume() : openMap();
+  if (event.code === "KeyV") speak();
+  if (event.code === "Comma") settings.open ? resume() : openSettings();
+  if (event.code === "KeyH") openMenu("hire");
+  if (event.code === "KeyF") openMenu("fire");
+  const digit = Number(event.code.match(/^(?:Digit|Numpad)([1-9])$/)?.[1]);
+  if (digit && mode === "menu") {
+    event.preventDefault(); // or the 2 lands in the name box
+    menu.press(digit);
+  }
   if (event.code === "KeyN") {
     const worker = next();
     if (!worker) return;
@@ -131,14 +272,35 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-canvas.addEventListener("pointerdown", (event) => {
-  event.preventDefault();
-  if (!player.locked) resume();
-  else if (aimed) visit(aimed);
-});
+document.addEventListener("keyup", (event) => event.code === "KeyV" && hush());
+addEventListener("pointerup", hush);
+addEventListener("blur", hush);
+
+if (fingers) {
+  touch(canvas, {
+    down: () => mode !== "walking" && resume(),
+    drag: (dx, dy) => player.look(-dx / focalOf(canvas), dy / focalOf(canvas)),
+    tap: (x, y) => {
+      const who = world.aimedAt(player.camera, world.inView(player.camera), { x, y });
+      if (who) return visit(who);
+      // Straight there, or as far as the furniture lets you.
+      for (const far of [9, 6, 4, 2.5, 1.5]) {
+        const spot = world.floorAt(player.camera, { x, y }, far);
+        if (!spot || player.stroll({ yaw: player.yaw, pitch: player.pitch, ...spot })) return;
+      }
+    },
+  });
+} else {
+  canvas.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    if (!player.locked) resume();
+    else if (aimed) visit(aimed);
+  });
+}
 
 new ResizeObserver(() => {
   world.resize(canvas.clientWidth, canvas.clientHeight);
+  player.camera.fov = fovOf(canvas);
   player.camera.aspect = canvas.clientWidth / canvas.clientHeight;
   player.camera.updateProjectionMatrix();
 }).observe(canvas);
@@ -152,7 +314,8 @@ function followLock() {
   if (player.locked === locked) return;
   locked = player.locked;
   if (locked) document.body.classList.add("walked"); // they know how now, so the card gets short
-  if (locked && mode !== "walking") enter("walking");
+  if (locked && mode === "paused") enter("walking");
+  if (locked && mode !== "walking") player.stop(); // you opened something before the browser was done
   if (!locked && mode === "walking") enter("paused");
 }
 /** The browser stops calling this when the page is hidden, so nothing is drawn then. */
@@ -164,12 +327,17 @@ function frame(ms: number) {
   followLock();
   moving = player.update(dt);
   const seen = world.inView(player.camera);
-  aimed = mode === "walking" ? world.aimedAt(player.camera, seen) : null;
-  // The goals of the area you're at, and of whoever you look straight at. None while you talk to someone or read the map.
+  const nearest = world.nearest(player.camera, settings.hearing);
+  if (nearest !== near) {
+    near = nearest;
+    drawBar();
+  }
+  aimed = mode === "walking" && !fingers ? world.aimedAt(player.camera, seen) : null;
+  // The goals of the area you're at, and of whoever you look straight at. None while you talk to someone, read the map or have something open.
   const here = world.areaBy(player);
-  const shown = mode === "talking" || mode === "map" ? [] : seen.filter((s) => s.area === here || s.paneId === aimed);
+  const shown = !onFoot() ? [] : seen.filter((s) => s.area === here || s.paneId === aimed || s.paneId === speech?.paneId);
   labels.frame(dt, shown, town.workers, aimed, canvas.clientWidth);
-  const engaged = picked ?? (aimed && world.distanceTo(aimed, player.camera) < HELLO ? aimed : null);
+  const engaged = picked ?? speech?.paneId ?? (aimed && world.distanceTo(aimed, player.camera) < HELLO ? aimed : null);
   // With reduced motion everyone holds one pose, already settled.
   world.draw(still.matches ? 1 : ms / 1000, still.matches ? 9 : dt, player.camera, engaged);
 }
@@ -191,5 +359,7 @@ events.onmessage = ({ data }) => {
   else redraw();
   if (!arrived) player.jump(START);
   arrived = true;
+  greet();
 };
+events.addEventListener("news", ({ data }) => say(JSON.parse(data)));
 events.onerror = () => complain("The bridge stopped, so this place is out of date. Run bun start in coding-cubicle.");

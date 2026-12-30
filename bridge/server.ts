@@ -2,10 +2,13 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import page from "../web/index.html";
 import { writeDigest } from "./digest.ts";
-import { herdr, snapshot, type HerdrAgent } from "./herdr.ts";
+import { herdr, nameOf, snapshot, type HerdrAgent } from "./herdr.ts";
+import { answer, promptOf } from "./prompt.ts";
 import { Seating } from "./seating.ts";
+import { branchFor, hire, reviewRequest, roleOf, runsOffice, short, writePostMortem } from "./staff.ts";
 import { Transcript } from "./transcript.ts";
-import type { Digest, Mood, Town, Worker } from "./types.ts";
+import { transcribe } from "./voice.ts";
+import { OFFICE, type Digest, type Mood, type Prompt, type Town, type Worker } from "./types.ts";
 
 const PORT = Number(process.env.PORT ?? 4747);
 const HOSTS = [`localhost:${PORT}`, `127.0.0.1:${PORT}`];
@@ -36,6 +39,8 @@ const savedDigests: Record<string, { key: string; digest: Digest }> = await load
 const desks = new Map<string, Desk>();
 const listeners = new Set<ReadableStreamDefaultController<string>>();
 let latest = "";
+/** What managers still have to be told. Kept until they can be typed to, so an approval prompt never swallows it. */
+let mail: { to: string; text: string }[] = [];
 let digestsRunning = 0;
 
 async function deskFor(session: NonNullable<HerdrAgent["agent_session"]>): Promise<Desk | null> {
@@ -93,23 +98,43 @@ function moodOf(status: HerdrAgent["agent_status"], digest: Digest | null): Mood
   return "resting";
 }
 
-async function workerFor(agent: HerdrAgent): Promise<Worker> {
+const sectionOf = (agent: HerdrAgent) => (runsOffice(agent) ? OFFICE : agent.workspace_id);
+
+/** Whatever each stopped agent has on screen to answer. herdr calls some of them idle, like a question with checkboxes, so this corrects it. */
+async function findPrompts(agents: HerdrAgent[]) {
+  const prompts = new Map<string, Prompt>();
+  await Promise.all(agents.map(async (agent) => {
+    if (agent.agent_status === "working" || agent.agent_status === "unknown") return;
+    const prompt = await promptOf(agent.pane_id);
+    if (agent.agent_status !== "blocked" && !prompt.options.length) return;
+    agent.agent_status = "blocked";
+    prompts.set(agent.pane_id, prompt);
+  }));
+  return prompts;
+}
+
+async function workerFor(agent: HerdrAgent, prompt: Prompt | null): Promise<Worker> {
   const seat = seating.seats[agent.pane_id]!;
   const desk = agent.agent_session ? await deskFor(agent.agent_session) : null;
   const transcript = desk?.transcript;
   await transcript?.poll();
   if (desk) refreshDigest(desk, agent);
   const working = agent.agent_status === "working";
+  // herdr has nothing to go on for the first seconds after a hire.
+  const settlingIn = agent.agent_status === "unknown" && agent.name && !transcript?.turns.length;
   return {
     paneId: agent.pane_id,
-    sectionId: agent.workspace_id,
+    sectionId: sectionOf(agent),
+    role: roleOf(agent),
+    hostsOffice: agent.pane_id === process.env.HERDR_PANE_ID,
     area: seat.area,
     desk: seat.desk,
     look: seat.look,
     agent: agent.agent,
-    mood: moodOf(agent.agent_status, desk?.digest ?? null),
+    mood: settlingIn ? "resting" : moodOf(agent.agent_status, desk?.digest ?? null),
     activity: transcript?.activity ?? "think",
     now: working ? (transcript?.now ?? "") : "",
+    prompt,
     digest: desk?.digest ?? null,
     digestError: desk?.digestError ?? null,
     lastPrompt: transcript?.last("user") ?? "",
@@ -121,20 +146,62 @@ async function workerFor(agent: HerdrAgent): Promise<Worker> {
 
 async function look(): Promise<Town> {
   const { agents, workspaces } = await snapshot();
-  const occupied = workspaces.filter((w) => agents.some((a) => a.workspace_id === w.workspace_id));
+  const prompts = await findPrompts(agents);
+  await deliverMail(agents);
+  const sections = [
+    ...workspaces.map((w) => ({ id: w.workspace_id, name: nameOf(w) })),
+    { id: OFFICE, name: "General office" },
+  ].filter(({ id }) => agents.some((agent) => sectionOf(agent) === id));
   const moved = seating.update(
-    occupied.map((w) => w.workspace_id),
-    new Map(agents.map((a) => [a.pane_id, a.workspace_id])),
+    sections.map(({ id }) => id),
+    new Map(agents.map((agent) => [agent.pane_id, sectionOf(agent)])),
+    new Set(agents.filter((agent) => roleOf(agent) === "manager").map((agent) => agent.pane_id)),
   );
   if (moved) await Bun.write(SEATING_FILE, JSON.stringify(seating, null, 1));
   return {
     error: null,
-    sections: occupied.map((w) =>
-      // The automatic-rename plugin prefixes labels with "[3] ", and those numbers shift as workspaces close.
-      seating.section({ id: w.workspace_id, name: w.label.replace(/^\[\d+\] /, "") }),
-    ),
-    workers: await Promise.all(agents.map(workerFor)),
+    sections: sections.map((section) => seating.section(section)),
+    workers: await Promise.all(agents.map((agent) => workerFor(agent, prompts.get(agent.pane_id) ?? null))),
   };
+}
+
+async function deliverMail(agents: HerdrAgent[]) {
+  mail = mail.filter(({ to }) => agents.some((agent) => agent.pane_id === to));
+  for (const letter of mail) {
+    const { agent_status } = agents.find((agent) => agent.pane_id === letter.to)!;
+    if (agent_status === "blocked" || agent_status === "unknown") continue;
+    mail = mail.filter((other) => other !== letter);
+    await herdr("agent.prompt", { target: letter.to, text: letter.text }).catch((error: Error) => announce(`A manager didn't get their post-mortem: ${error.message}`));
+  }
+}
+
+/** A line for whoever has the page open. */
+function announce(text: string) {
+  for (const listener of listeners) listener.enqueue(`event: news\ndata: ${JSON.stringify(text)}\n\n`);
+}
+
+/** Ends the session at once. The post-mortem comes after, from the transcript, which stays. */
+async function fire(paneId: string) {
+  const { agents, workspaces } = await snapshot();
+  const agent = agents.find((a) => a.pane_id === paneId);
+  if (!agent) throw new Error("They already left");
+  const desk = agent.agent_session ? await deskFor(agent.agent_session) : null;
+  await desk?.transcript.poll();
+  await herdr("pane.close", { pane_id: paneId });
+  if (!desk?.transcript.turns.length) return; // they never did anything
+
+  const goal = desk.digest?.goal ?? agent.terminal_title_stripped ?? "No goal";
+  const section = runsOffice(agent) ? "the general office" : nameOf(workspaces.find((w) => w.workspace_id === agent.workspace_id)!);
+  const managers = agents.filter((a) => a.pane_id !== paneId && roleOf(a) === "manager" && (runsOffice(a) || a.workspace_id === agent.workspace_id));
+  writePostMortem({ agent, transcript: desk.transcript, goal, section })
+    .then((path) => {
+      mail.push(...managers.map(({ pane_id }) => ({ to: pane_id, text: reviewRequest(goal, section, path) })));
+      announce(`Post-mortem ${managers.length ? "sent to " + (managers.length > 1 ? "both managers" : "the manager") : "written"}: ${short(path)}`);
+    })
+    .catch((error: Error) => {
+      console.error(error);
+      announce(`Couldn't write the post-mortem for “${goal}”: ${error.message}`);
+    });
 }
 
 async function tick() {
@@ -158,16 +225,16 @@ function guard(request: Request): Response | null {
   return ok ? null : new Response("Forbidden", { status: 403 });
 }
 
-const act = (run: (body: { paneId: string; text: string }) => Promise<unknown>) => async (request: Request) => {
+const act = <Body>(run: (body: Body) => Promise<object | void>, read = (request: Request): Promise<any> => request.json()) => async (request: Request) => {
   const refused = guard(request);
   if (refused) return refused;
   try {
-    await run(await request.json());
-    return Response.json({ ok: true });
+    return Response.json((await run(await read(request))) ?? {});
   } catch (error) {
     return Response.json({ error: (error as Error).message }, { status: 502 });
   }
 };
+type Who = { paneId: string };
 
 Bun.serve({
   hostname: "127.0.0.1",
@@ -191,9 +258,19 @@ Bun.serve({
       });
       return new Response(stream, { headers: { "content-type": "text/event-stream", "cache-control": "no-store" } });
     },
-    "/tell": { POST: act(({ paneId, text }) => herdr("agent.prompt", { target: paneId, text })) },
+    "/tell": { POST: act(({ paneId, text }: Who & { text: string }) => herdr("agent.prompt", { target: paneId, text })) },
+    "/hear": { POST: act(async (wav: ArrayBuffer) => ({ text: await transcribe(wav) }), (request) => request.arrayBuffer()) },
+    "/answer": { POST: act(answer) },
+    "/hire": { POST: act(hire) },
+    "/fire": { POST: act(({ paneId }: Who) => fire(paneId)) },
+    "/branch": {
+      POST: act(async ({ name }: { name: string }) => {
+        const branch = await branchFor(name);
+        return { ...branch, path: short(branch.path) };
+      }),
+    },
     "/open": {
-      POST: act(async ({ paneId }) => {
+      POST: act(async ({ paneId }: Who) => {
         await herdr("agent.focus", { target: paneId });
         await Bun.$`open -a Ghostty`.quiet();
       }),

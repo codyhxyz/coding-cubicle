@@ -1,5 +1,5 @@
 import type { Worker } from "../bridge/types.ts";
-import { el, goalOf, lineFor, MOODS, needsYou, span } from "./words.ts";
+import { el, goalOf, lineFor, MOODS, needsYou, roleTag, span } from "./words.ts";
 
 /** Someone in plain view, and where the top of their head is on screen. */
 export type Sighting = { paneId: string; area: number; x: number; y: number; away: number };
@@ -62,14 +62,14 @@ export class Labels {
       this.layer.append(label.el);
     }
     const waited = needsYou(worker) && worker.since ? `waiting ${span(worker.since)}` : "";
-    const key = JSON.stringify([goalOf(worker), worker.mood, waited, open && lineFor(worker)]);
+    const key = JSON.stringify([goalOf(worker), worker.role, worker.mood, waited, open && lineFor(worker)]);
     if (key === label.key) return label;
     label.key = key;
     label.el.dataset.mood = worker.mood;
     const line = open ? lineFor(worker) : "";
     label.el.replaceChildren(
       el("i", { ariaLabel: MOODS[worker.mood].state }, MOODS[worker.mood].mark),
-      el("b", {}, goalOf(worker), ...(waited ? [" ", el("small", {}, waited)] : [])),
+      el("b", {}, ...roleTag(worker), goalOf(worker), ...(waited ? [" ", el("small", {}, waited)] : [])),
       ...(line ? [el("p", {}, line)] : []),
       ...(open ? [el("p", { className: "how" }, "Click to talk")] : []),
     );
