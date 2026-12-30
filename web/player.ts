@@ -3,7 +3,7 @@ import { clear, GIRTH, keepClear } from "./walk.ts";
 import { groundAt, type Rect } from "../bridge/floor.ts";
 
 /**
- * You. The mouse is your head for as long as you're walking around, and W A S D are your feet.
+ * You. The mouse is your head for as long as you're walking around, and W A S D are your feet. Space jumps.
  * Arrow keys walk and turn, for a trackpad that goes dead while keys are down. Hold C or Z to look closer.
  */
 
@@ -14,6 +14,11 @@ export const fovOf = ({ clientWidth: w, clientHeight: h }: HTMLElement) => Math.
 /** How far away the screen is, in pixels, before any zoom: what turns an angle into a place on it. */
 export const focalOf = (screen: HTMLElement) => screen.clientHeight / 2 / Math.tan(THREE.MathUtils.degToRad(fovOf(screen) / 2));
 const WALK = 4.4, RUN = 8;
+/**
+ * How high you jump, in metres: your eyes stay just under the ceiling, even on the podium. Then what pulls on you on the way up, and harder on the way down,
+ * so it's all over in under half a second and never floats.
+ */
+const LEAP = 1.3, UP = 38, DOWN = 62;
 const PER_PIXEL = 0.0021;
 /** How much closer things look while you hold a zoom key, and the seconds it takes to get there. */
 const CLOSER = 2.8, ZOOM_SECONDS = 0.26;
@@ -52,6 +57,9 @@ export class Player {
   private stride = 0;
   /** What you're standing on. */
   private ground = 0;
+  /** How far your feet are above that, and how fast they're going up. */
+  private air = 0;
+  private rise = 0;
   private readonly still = matchMedia("(prefers-reduced-motion: reduce)");
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly world: Surroundings) {
@@ -92,6 +100,7 @@ export class Player {
     this.trip = null;
     Object.assign(this, view);
     this.ground = groundAt(this.x, this.z);
+    this.air = this.rise = 0;
   }
 
   /** Out of the way of anything that has just turned up where you are. */
@@ -113,8 +122,9 @@ export class Player {
 
   /** Returns true while the view is changing. */
   update(dt: number): boolean {
-    const before = [this.x, this.z, this.yaw, this.pitch, this.stride, this.zoom.at, this.ground].join();
+    const before = [this.x, this.z, this.yaw, this.pitch, this.stride, this.zoom.at, this.ground, this.air].join();
     this.focus(dt);
+    this.fall(dt);
     if (this.trip) {
       const { from, to, seconds } = this.trip;
       const t = Math.min(1, this.trip.t + dt / seconds);
@@ -126,10 +136,28 @@ export class Player {
     const drop = groundAt(this.x, this.z) - this.ground;
     this.ground += Math.abs(drop) < 0.002 ? drop : drop * (1 - Math.exp(-dt * 14));
     const bob = this.still.matches ? 0 : Math.sin(this.stride * 3.1) * 0.014 * Math.min(1, this.pace.length() / WALK);
-    this.camera.position.set(this.x, EYE + this.ground + bob, this.z);
+    this.camera.position.set(this.x, EYE + this.ground + this.air + bob, this.z);
     this.camera.rotation.set(this.pitch, -this.yaw, 0);
     this.camera.updateMatrixWorld();
-    return before !== [this.x, this.z, this.yaw, this.pitch, this.stride, this.zoom.at, this.ground].join();
+    return before !== [this.x, this.z, this.yaw, this.pitch, this.stride, this.zoom.at, this.ground, this.air].join();
+  }
+
+  /** Up, down, and up again for as long as you keep the key down. */
+  private fall(dt: number) {
+    if (!this.air && !this.rise) return;
+    // Up to the top first, then down, so a slow frame doesn't change how high you get.
+    const up = Math.min(dt, Math.max(0, this.rise / UP)), down = dt - up;
+    this.air += this.rise * up - (UP * up * up) / 2;
+    this.rise -= UP * up;
+    this.air += this.rise * down - (DOWN * down * down) / 2;
+    this.rise -= DOWN * down;
+    if (this.air > 0) return;
+    this.air = this.rise = 0;
+    if (this.held.has("Space") && this.locked) this.leap();
+  }
+
+  private leap() {
+    if (!this.air) this.rise = Math.sqrt(2 * UP * LEAP);
   }
 
   /** In or out from wherever the last one got to, so a tap turns round halfway. */
@@ -179,6 +207,11 @@ export class Player {
         return;
       }
       this.held.add(event.code);
+      // Only on your feet: anywhere else it presses the button you're on. Keep it down and you keep jumping.
+      if (event.code === "Space" && this.locked) {
+        event.preventDefault();
+        this.leap();
+      }
       const zoom = ZOOM_KEYS.includes(event.code);
       const known = STEPS[event.code] || zoom || event.code.startsWith("Shift");
       if (!known || event.metaKey || event.ctrlKey || event.altKey) return;

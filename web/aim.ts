@@ -1,35 +1,41 @@
-import type { Sighting } from "./labels.ts";
+import type { Box, Bubble, Sighting } from "./labels.ts";
 
 /**
- * Who you mean. You don't have to be right on someone, only near them. Between two people it's nobody,
- * until you're clearly nearer to one of them.
+ * Who you mean: whoever you point at, or whose bubble you point at. What you see is what you can hit,
+ * and where that is doesn't depend on who else is around.
  */
 
-/** Metres: half as wide as they are, and how far below the top of their head they go, or show over a divider. */
-const HALF = 0.55, BODY = 1.75, HEAD = 0.25;
-/** How far off you can be: this many metres at their distance, but never more than this share of the screen's height. */
-const SLACK = 1, SHARE = 0.17;
-/** With only a head to go by, and one that others are in front of. */
-const PEEKING = 0.35;
-/** How much further off you can be before you lose someone. */
-const HOLD = 1.3;
-/** You're clearly nearer to someone if you miss them by at most this share of what you miss the next one by. A bit more keeps whoever you already had, so it doesn't flicker. */
-const CLEARLY = 0.25, STILL = 0.35;
+/** Metres, from where their bubble hangs down: past the ears to the chin, then the rest of them down to the chair. */
+const CHIN = 1.27, SEATED = 2;
+const HEAD = 0.52, SHOULDERS = 0.4;
 
-/** `held` is whoever it was a moment ago. `share` is less for a finger, which also has to be able to tap the floor between people. */
-export function whoIsMeant(seen: Sighting[], point: { x: number; y: number }, height: number, held: string | null = null, share = SHARE): string | null {
-  const [best, next] = seen
-    .flatMap(({ paneId, x, y, metre, away, behind }) => {
-      const aside = Math.max(0, Math.abs(point.x - x) - HALF * metre);
-      const above = Math.max(0, y - HEAD * metre - point.y, point.y - (y + (behind ? HEAD : BODY) * metre));
-      const miss = Math.hypot(aside, above);
-      const slack = Math.min(SLACK * metre, share * height) * (behind ? PEEKING : 1);
-      return miss <= slack * (paneId === held ? HOLD : 1) ? [{ paneId, away, miss }] : [];
-    })
-    .sort((a, b) => a.miss - b.miss || a.away - b.away);
-  if (!best || (next && best.miss > next.miss * (best.paneId === held ? STILL : CLEARLY))) return null;
-  return best.paneId;
-}
-
-/** For a tap: about the width of a fingertip. */
+/** How far off you can be, as a share of the screen's height: an unsteady hand, or a fingertip. */
+const MOUSE = 0.012;
 export const FINGERTIP = 0.03;
+/** How much further off you can be before you lose someone, so an edge doesn't flicker. */
+const HOLD = 2;
+
+type Point = { x: number; y: number };
+
+const missOf = ({ x, y, w, h }: Box, point: Point) => Math.hypot(Math.max(0, x - point.x, point.x - x - w), Math.max(0, y - point.y, point.y - y - h));
+
+const bodyOf = ({ x, y, metre }: Sighting): Box[] => [
+  { x: x - HEAD * metre, y, w: 2 * HEAD * metre, h: CHIN * metre },
+  { x: x - SHOULDERS * metre, y: y + CHIN * metre, w: 2 * SHOULDERS * metre, h: (SEATED - CHIN) * metre },
+];
+
+/** `seen` is everyone with nothing in front of them at this point. `held` is whoever it was a moment ago. */
+export function whoIsMeant(seen: Sighting[], bubbles: Bubble[], point: Point, height: number, held: string | null = null, slack = MOUSE): string | null {
+  const onBubble = bubbles.flatMap(({ paneId, small }) => (small ? [{ paneId, miss: missOf(small, point) }] : []));
+  const onBody = seen.toSorted((a, b) => a.away - b.away).map((s) => ({ paneId: s.paneId, miss: Math.min(...bodyOf(s).map((box) => missOf(box, point))) }));
+  // Bubbles are drawn over people, and nearer people over those further away.
+  const all = [...onBubble, ...onBody];
+  const on = all.find(({ miss }) => miss === 0);
+  if (on) return on.paneId;
+  // An open bubble is bigger. Nobody has to hit that, but you can look around in it.
+  const open = bubbles.find(({ paneId }) => paneId === held)?.open;
+  if (open && missOf(open, point) === 0) return held;
+  if (all.some(({ paneId, miss }) => paneId === held && miss <= slack * HOLD * height)) return held;
+  const [near] = all.toSorted((a, b) => a.miss - b.miss);
+  return near && near.miss <= slack * height ? near.paneId : null;
+}
