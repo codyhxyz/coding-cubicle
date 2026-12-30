@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { areaAt, areaNear, besides, deskAt, fromDesk, FRONT_DESK, furniture, hallFor, MANAGER, wallsOf, type Rect } from "../bridge/floor.ts";
+import { areaAt, areaNear, besides, deskAt, fromDesk, FRONT_DESK, furniture, hallFor, MANAGER, RADIO, wallsOf, type Rect } from "../bridge/floor.ts";
 import type { Town, Vitals, Worker } from "../bridge/types.ts";
 import { areasOf } from "./areas.ts";
 import { Building, trimOf } from "./building.ts";
@@ -9,6 +9,7 @@ import type { Box, Sighting } from "./labels.ts";
 import type { Trend } from "./load.ts";
 import { chair, desk, drawScreen, SCREEN } from "./office.ts";
 import { EYE, focalOf, type View } from "./player.ts";
+import { Dial } from "./radio.ts";
 import { Signage } from "./signage.ts";
 import { bust, SEAT, TALL, Villager } from "./villager.ts";
 import { clear } from "./walk.ts";
@@ -17,6 +18,8 @@ import { clear } from "./walk.ts";
 const MOST_PIXELS = 1.5;
 /** You can pick out one person from about two areas away. */
 const EYESIGHT = 18;
+/** As far as you can stand from the radio and still turn its dial. */
+const ARM = 3;
 
 type Desk = { worker: Worker; villager: Villager; screen: HTMLCanvasElement; screenKey: string; map: THREE.Texture; head: THREE.Vector3 };
 
@@ -24,6 +27,7 @@ export class World {
   readonly scene = new THREE.Scene();
   readonly renderer: THREE.WebGLRenderer;
   solids: Rect[] = [];
+  readonly dial = new Dial();
   private readonly building = new Building();
   private readonly cast = new Cast();
   private readonly desks = new Map<string, Desk>();
@@ -38,7 +42,7 @@ export class World {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, MOST_PIXELS));
     this.renderer.setClearColor(HAZE);
     this.scene.matrixWorldAutoUpdate = false;
-    this.scene.add(this.building.root, this.cast.mesh);
+    this.scene.add(this.building.root, this.cast.mesh, this.dial.mesh);
   }
 
   resize(width: number, height: number) {
@@ -181,6 +185,14 @@ export class World {
         return ray.ray.distanceToPoint(middle.copy(head).setY(height)) < 0.55;
       })
       .sort((a, b) => a.away - b.away)[0]?.paneId ?? null;
+  }
+
+  /** Where the top of the radio is on screen, if it's in reach and at a point on the screen: the middle, unless you say otherwise. */
+  radioAt(camera: THREE.PerspectiveCamera, point = { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight / 2 }): { x: number; y: number } | null {
+    if (Math.hypot(RADIO.x - camera.position.x, RADIO.z - camera.position.z) > ARM) return null;
+    if (this.rayTo(camera, point).ray.distanceToPoint(new THREE.Vector3(RADIO.x, 1, RADIO.z)) > 0.6) return null;
+    const { x, y } = new THREE.Vector3(RADIO.x, 1.36, RADIO.z).project(camera);
+    return { x: ((x + 1) / 2) * this.canvas.clientWidth, y: ((1 - y) / 2) * this.canvas.clientHeight };
   }
 
   distanceTo(paneId: string, camera: THREE.PerspectiveCamera) {

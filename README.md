@@ -30,6 +30,7 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | Hold `V` | Talk out loud to the agent you're with or looking at, or else the nearest one within 5 metres. It's sent when you let go. |
 | Hold `Shift` + `V` | Talk to every agent within 5 metres. You can add or let go of `Shift` while you talk. Whoever will get it lights up. |
 | `1` | Hold up your clipboard, or put it away. While you hold it, CPU and memory hang under every workspace's sign and over every agent in the area you're in. Look at an agent to see its processes. |
+| `E` at the radio | Next channel: Elevator, Bossa, On hold, Quiet, off. The radio is on your left as you come out of the elevator, and it plays all over the office. You can click it too. |
 | `,` | Settings, where you can change the hearing range |
 | `N` | Go to whoever has waited longest |
 | `M` | Open the map |
@@ -84,3 +85,5 @@ The server listens on your machine only. To write each goal and post-mortem, it 
 ## License
 
 [AGPL-3.0](LICENSE). Not affiliated with herdr or Anthropic.
+
+The muzak in `web/music` is by [Kevin MacLeod](https://incompetech.com), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), compressed and mixed down to mono. The titles are in [`web/muzak.ts`](web/muzak.ts).

@@ -32,6 +32,10 @@ Firing closes the pane. The transcript stays on disk, and Haiku writes a post-mo
 
 While you hold `V`, `web/microphone.ts` records; when you let go, `bridge/voice.ts` hands the recording to whisper.cpp and the words go to the agent like a typed message. The recording is never saved. If the agent's terminal is waiting on a choice that takes no words of yours, nothing is sent. With `Shift`, everyone in range gets the same message, except agents that are waiting at a prompt: what you tell everyone isn't an answer to it. The hearing range is kept in the browser.
 
+## The radio
+
+`web/muzak.ts` has the channels and plays them the same everywhere, through a filter that makes them sound like ceiling speakers. It starts once you walk in, because browsers allow no sound before that, and goes silent while the microphone is on. `web/radio.ts` is the radio. The channel is kept in the browser.
+
 ## The clipboard
 
 While you hold the clipboard, `bridge/vitals.ts` reads CPU and memory every 2 seconds. While you don't, it reads nothing. An agent's share is the shell in their herdr pane and every process started from it: Claude, its tools, builds and servers. An area's share also counts the workspace's terminals that have no agent in them. Something that detached itself from its terminal is only in the total for the whole Mac.
