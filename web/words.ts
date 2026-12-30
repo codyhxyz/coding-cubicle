@@ -53,14 +53,25 @@ export function span(since: number) {
 }
 export const ago = (since: number) => (Date.now() - since < 60_000 ? "just now" : `${span(since)} ago`);
 
+/** What someone who has stopped wants from you: the one thing to do, what waits for it, and what you have to know. All empty while they're busy. */
+export function briefOf(worker: Worker): { ask: string; heldUp: string; facts: string[] } {
+  const { mood, prompt, digest, digestError, reading } = worker;
+  if (!needsYou(worker) && mood !== "finished") return { ask: "", heldUp: "", facts: [] };
+  if (reading) return { ask: "Reading what they need…", heldUp: "", facts: [] };
+  // Terminals end with the question itself. It's all there is for agents whose sessions can't be read.
+  const question = prompt?.text.split("\n").at(-1) ?? "";
+  if (!digest || digestError) return { ask: question, heldUp: "", facts: [] };
+  return { ask: digest.ask || question, heldUp: digest.heldUp, facts: digest.facts };
+}
+
 /** A worker that herdr calls working but whose transcript hasn't moved may be stuck, so say so. */
 const QUIET_MS = 5 * 60_000;
 
+export const goneQuiet = ({ mood, since }: Worker) => mood === "working" && since !== null && Date.now() - since > QUIET_MS;
+
 export function lineFor(worker: Worker) {
-  if (worker.mood === "working") return worker.since && Date.now() - worker.since > QUIET_MS ? `Quiet for ${span(worker.since)}` : worker.now;
-  if (worker.mood === "blocked") return worker.prompt!.text;
-  if (worker.mood === "unknown") return "herdr can't tell";
-  return worker.mood === "resting" ? "" : (worker.digest?.ask ?? "");
+  if (worker.mood === "working") return goneQuiet(worker) ? `Quiet for ${span(worker.since!)}` : worker.now;
+  return worker.mood === "unknown" ? "herdr can't tell" : briefOf(worker).ask;
 }
 
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: (Node | string)[]) {

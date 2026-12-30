@@ -61,7 +61,7 @@ export class World {
       const desk = this.desks.get(worker.paneId)!;
       desk.worker = worker;
       desk.villager.set(worker.mood, worker.activity, worker.helpers.length);
-      const key = JSON.stringify([worker.mood, worker.now, worker.digest]);
+      const key = JSON.stringify([worker.mood, worker.now, worker.digest, worker.reading, worker.prompt]);
       if (key === desk.screenKey) continue;
       desk.screenKey = key;
       drawScreen(desk.screen, worker);

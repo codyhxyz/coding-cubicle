@@ -99,6 +99,16 @@ export class Clipboard {
     return { w: h * this.camera.aspect, h };
   }
 
+  /** How much higher you hold it on a tall screen, to clear the buttons, which take two rows on a phone. */
+  private get lift() {
+    return this.camera.aspect < 0.8 ? this.reach.h * 0.3 : 0;
+  }
+
+  /** Where its top edge is on screen, or the bottom of the screen while it's put away. */
+  get top() {
+    return this.held ? this.size.h - ((BOARD.h + 0.02 + this.lift) * this.size.h) / 2 / this.reach.h : this.size.h;
+  }
+
   /** Whether something on screen would be written across the board. */
   covers({ x, y }: { x: number; y: number }) {
     if (!this.held) return false;
@@ -112,7 +122,7 @@ export class Clipboard {
     this.raised += (to - this.raised) * (1 - Math.exp(-dt * 14));
     if (this.raised < 0.01) return;
     const { w, h } = this.reach;
-    const lift = this.camera.aspect < 0.8 ? h * 0.3 : 0; // clear of the buttons, which take two rows on a phone
+    const { lift } = this;
     this.hand.position.set(w - BOARD.w / 2 - 0.02, -h + BOARD.h / 2 + 0.012 + lift - (1 - this.raised) * (BOARD.h + 0.1 + lift), -REACH);
     this.renderer.autoClear = false;
     this.renderer.clearDepth();

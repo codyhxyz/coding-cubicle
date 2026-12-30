@@ -4,22 +4,26 @@ import { ELEVATOR } from "../bridge/floor.ts";
 import { Labels } from "./labels.ts";
 import { areasOf } from "./areas.ts";
 import { Clipboard } from "./clipboard.ts";
+import { Hands } from "./hands.ts";
 import { FloorMap } from "./map.ts";
 import { hear, load, loading } from "./ears.ts";
 import { Menu } from "./menu.ts";
 import { record } from "./microphone.ts";
 import { Panel } from "./panel.ts";
 import { focalOf, fovOf, Player, type View } from "./player.ts";
+import { lineUp, Queue } from "./queue.ts";
+import { carry, type Reaction } from "./reactions.ts";
 import { Settings } from "./settings.ts";
 import { fingers, touch } from "./touch.ts";
+import { Wheel } from "./wheel.ts";
 import { agents, audience, el, goalOf, letter, needsYou, own, post, span, typing } from "./words.ts";
 import { World } from "./world.ts";
 
 /**
- * Walking: the mouse is your head. Talking, map, menu and settings: it's a pointer. Paused: you pressed Esc, or haven't started.
+ * Walking: the mouse is your head. Talking, queue, map, menu and settings: it's a pointer. Paused: you pressed Esc, or haven't started.
  * With fingers there's no mouse to give away, so you're never paused again once you've started.
  */
-type Mode = "paused" | "walking" | "talking" | "map" | "menu" | "settings";
+type Mode = "paused" | "walking" | "talking" | "queue" | "map" | "menu" | "settings";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("world");
@@ -45,7 +49,8 @@ let arrived = false;
 
 const world = new World(canvas);
 const labels = new Labels($("labels"));
-const panel = new Panel($("panel"), resume);
+const panel = new Panel($("panel"), { close: resume, word: haveWord });
+const queue = new Queue($("queue"), { portraitOf: world.portraitOf, visit, close: resume });
 const map = new FloorMap($("map"), {
   portraitOf: world.portraitOf,
   visit,
@@ -69,12 +74,24 @@ const player = new Player(canvas, {
   typing,
   speaking: () => speech !== null && !speech.release.signal.aborted,
   step: () => mode !== "walking" && resume(),
+  looking: () => !wheel.open,
+});
+const hands = new Hands(world.renderer);
+const wheel = new Wheel($("wheel"), {
+  pictureOf: (gesture) => hands.pictureOf(gesture),
+  audience() {
+    const worker = watching();
+    return worker && { goal: goalOf(worker), wordsOf: (reaction) => carry(reaction, worker)?.words ?? null };
+  },
+  pick: react,
 });
 
 function enter(next: Mode) {
   mode = next;
+  wheel.hide();
   document.body.dataset.mode = next;
   if (next !== "talking") picked = null;
+  if (next !== "queue") queue.hide();
   if (next !== "map") map.close();
   if (next !== "menu") menu.close();
   if (next !== "settings") settings.hide();
@@ -93,6 +110,49 @@ function visit(paneId: string) {
   picked = paneId;
   enter("talking");
   travel(world.meet(paneId, panel.box));
+}
+
+/** They have your attention, and now you want theirs. */
+function haveWord() {
+  panel.chat();
+  placeWheel();
+  travel(world.meet(picked!, panel.box)); // the panel just grew
+}
+
+/** Whoever would see what your paws do: who you're with, or who you're looking straight at. */
+const watching = () => town.workers.find((w) => w.paneId === (picked ?? aimed)) ?? null;
+
+async function react(reaction: Reaction) {
+  hands.make(reaction.id);
+  const worker = watching();
+  if (!worker) return;
+  try {
+    await post(...carry(reaction, worker)!.send);
+    say(`${reaction.label}: they got it`);
+  } catch (error) {
+    say(`Not sent: ${(error as Error).message}`);
+  }
+}
+
+/** The part of the screen the panel leaves open. */
+function free() {
+  const [w, h] = [canvas.clientWidth, canvas.clientHeight];
+  const { box } = panel;
+  if (mode !== "talking") return { x: 0, y: 0, w, h };
+  return box.w > w / 2 ? { x: 0, y: 0, w, h: box.y } : { x: 0, y: 0, w: box.x, h };
+}
+
+/** In the bottom right corner of whatever is open, or above the bar or the clipboard where one is in the way. */
+function placeWheel() {
+  const space = free();
+  const x = space.w - 50;
+  const floor = bar.offsetLeft + bar.offsetWidth > x - 40 ? bar.offsetTop : space.h;
+  wheel.place({ x, y: Math.min(floor, space.h, onFoot() ? clipboard.top : space.h) - 50 }, space);
+}
+
+function openQueue() {
+  player.stop();
+  enter("queue");
 }
 
 function openMap() {
@@ -305,8 +365,8 @@ async function travel(to: View) {
 
 /** The next person who needs you, longest wait first; then whoever has finished. */
 function next(): Worker | undefined {
-  const line = (list: Worker[]) => list.filter((w) => w.paneId !== picked).sort((a, b) => (a.since ?? 0) - (b.since ?? 0));
-  return line(town.workers.filter(needsYou))[0] ?? line(town.workers.filter((w) => w.mood === "finished"))[0];
+  const { blocked, finished } = lineUp(town);
+  return [...blocked, ...finished].find((w) => w.paneId !== picked);
 }
 
 function drawBar() {
@@ -314,11 +374,13 @@ function drawBar() {
   const section = town.sections.find((s) => s.id === worker?.sectionId);
   const listener = town.workers.find((w) => w.paneId === (speech?.to ?? near));
   const focused = [...bar.children].indexOf(document.activeElement!);
+  const waiting = town.workers.filter(needsYou).length;
   const buttons = [
     ...(worker && section ? [el("button", { className: "next", onclick: () => visit(worker.paneId) },
       el("kbd", {}, "N"),
       el("img", { src: world.portraitOf(section.emblem), alt: "" }),
       el("span", {}, el("b", {}, section.name), el("small", {}, `${needsYou(worker) ? "waiting" : "finished"}${worker.since ? ` ${span(worker.since)}` : ""}`)))] : []),
+    el("button", { onclick: () => (queue.open ? resume() : openQueue()) }, el("kbd", {}, "B"), waiting ? `${waiting} blocked` : "Blocked"),
     el("button", { onclick: () => (map.open ? resume() : openMap()) }, el("kbd", {}, "M"), "Map"),
     el("button", { onclick: () => openMenu("hire") }, el("kbd", {}, "H"), "Hire"),
     el("button", { onclick: () => openMenu("fire") }, el("kbd", {}, "F"), "Fire"),
@@ -330,12 +392,14 @@ function drawBar() {
   if (worker) buttons[0]!.dataset.mood = worker.mood;
   bar.replaceChildren(...buttons);
   buttons[focused]?.focus();
+  placeWheel();
 }
 
 function redraw() {
   const worker = town.workers.find((w) => w.paneId === picked) ?? null;
   const section = town.sections.find((s) => s.id === worker?.sectionId) ?? null;
   panel.show(worker, section, section ? world.portraitOf(section.emblem) : "");
+  if (mode === "queue") queue.show(town);
   if (map.open) map.show(town, player);
   menu.update(town);
   drawBar();
@@ -346,8 +410,14 @@ document.addEventListener("keydown", (event) => {
   if (event.code === "KeyV" && speech) event.preventDefault(); // or it types itself while you talk
   holdToTalk(event);
   if (event.key === "Escape" && mode === "menu" && menu.back()) return;
-  if (event.key === "Escape" && (mode === "talking" || mode === "map" || mode === "menu" || mode === "settings")) return resume();
+  if (event.key === "Escape" && (mode === "talking" || mode === "queue" || mode === "map" || mode === "menu" || mode === "settings")) return resume();
   if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || typing()) return;
+  if (event.code === "KeyR" && (onFoot() || mode === "talking")) wheel.press();
+  if (event.code === "Enter" && mode === "talking" && !panel.chatting && document.activeElement?.tagName !== "BUTTON") {
+    event.preventDefault(); // or it sends an empty line
+    haveWord();
+  }
+  if (event.code === "KeyB") queue.open ? resume() : openQueue();
   if (event.code === "KeyM") map.open ? resume() : openMap();
   if (event.code === "KeyV") speak(event.shiftKey);
   if (event.code === "Comma") settings.open ? resume() : openSettings();
@@ -357,6 +427,8 @@ document.addEventListener("keydown", (event) => {
   if (digit && mode === "menu") {
     event.preventDefault(); // or the 2 lands in the name box
     menu.press(digit);
+  } else if (digit && mode === "queue") {
+    queue.press(digit);
   } else if (digit === 1) {
     event.preventDefault();
     toggleClipboard();
@@ -405,6 +477,7 @@ new ResizeObserver(() => {
   player.camera.aspect = canvas.clientWidth / canvas.clientHeight;
   player.camera.updateProjectionMatrix();
   clipboard.resize(canvas.clientWidth, canvas.clientHeight);
+  placeWheel();
 }).observe(canvas);
 
 const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -423,13 +496,14 @@ function followLock() {
 /** The browser stops calling this when the page is hidden, so nothing is drawn then. */
 function frame(ms: number) {
   requestAnimationFrame(frame);
-  if (!arrived || (!moving && mode !== "walking" && ms - last < 1000 / CALM_FPS - 3)) return;
+  if (!arrived || (!moving && !hands.busy && mode !== "walking" && ms - last < 1000 / CALM_FPS - 3)) return;
   const dt = Math.min(0.1, (ms - last) / 1000);
   last = ms;
   followLock();
   moving = player.update(dt);
   const seen = world.inView(player.camera);
-  aimed = mode === "walking" && !fingers ? world.aimedAt(player.camera, seen) : null;
+  // Whoever you opened the wheel at stays the one it's for.
+  if (!wheel.open) aimed = mode === "walking" && !fingers ? world.aimedAt(player.camera, seen) : null;
   const nearest = picked ?? (onFoot() ? (aimed ?? world.within(settings.hearing, player.camera)[0] ?? null) : null);
   if (nearest !== near) {
     near = nearest;
@@ -448,7 +522,8 @@ function frame(ms: number) {
   const engaged = picked ?? (speech && !speech.crowd ? speech.to : null) ?? (aimed && world.distanceTo(aimed, player.camera) < HELLO ? aimed : null);
   // With reduced motion everyone holds one pose, already settled.
   world.draw(still.matches ? 1 : ms / 1000, still.matches ? 9 : dt, player.camera, engaged);
-  clipboard.draw(still.matches ? 9 : dt, onFoot());
+  clipboard.draw(still.matches ? 9 : dt, onFoot() && !hands.busy); // you need that paw
+  hands.draw(dt, still.matches, { w: canvas.clientWidth, h: canvas.clientHeight }, free());
 }
 requestAnimationFrame(frame);
 

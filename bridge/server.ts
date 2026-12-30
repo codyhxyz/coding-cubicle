@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import page from "../web/index.html";
-import { writeDigest } from "./digest.ts";
+import { digestKey, writeDigest } from "./digest.ts";
 import { herdr, nameOf, snapshot, type HerdrAgent } from "./herdr.ts";
 import { answer, promptOf } from "./prompt.ts";
 import { Seating } from "./seating.ts";
@@ -37,7 +37,9 @@ await mkdir(DATA, { recursive: true });
 const load = async (path: string) => ((await Bun.file(path).exists()) ? Bun.file(path).json() : {});
 const savedSeating = await load(SEATING_FILE);
 const seating = new Seating(savedSeating.homes, savedSeating.seats);
-const savedDigests: Record<string, { key: string; digest: Digest }> = await load(DIGEST_FILE);
+/** Without the ones from before digests had facts in them. */
+const savedDigests: Record<string, { key: string; digest: Digest }> = Object.fromEntries(
+  Object.entries<{ key: string; digest: Digest }>(await load(DIGEST_FILE)).filter(([, { digest }]) => digest.facts));
 
 const desks = new Map<string, Desk>();
 type Listeners = Set<ReadableStreamDefaultController<string>>;
@@ -67,18 +69,25 @@ async function deskFor(session: NonNullable<HerdrAgent["agent_session"]>): Promi
   return desk;
 }
 
-function refreshDigest(desk: Desk, agent: HerdrAgent) {
-  const { turns, recap } = desk.transcript;
-  if (!turns.length || desk.busy || digestsRunning >= DIGESTS_AT_ONCE) return;
+/** Returns whether they've stopped on something the digest doesn't know about yet. */
+function refreshDigest(desk: Desk, agent: HerdrAgent, prompt: string): boolean {
+  const { turns } = desk.transcript;
   const working = agent.agent_status === "working";
-  const key = String(Bun.hash(JSON.stringify([working, turns])));
-  if (key === desk.digestKey) return;
+  const key = digestKey({ turns, working, prompt });
+  if (!turns.length || key === desk.digestKey) return false;
+  startDigest(desk, agent, { key, working, prompt });
+  return !working;
+}
+
+function startDigest(desk: Desk, agent: HerdrAgent, { key, working, prompt }: { key: string; working: boolean; prompt: string }) {
+  const { turns, recap } = desk.transcript;
+  if (desk.busy || digestsRunning >= DIGESTS_AT_ONCE) return;
   const youJustSpoke = turns.at(-1)!.who === "user";
   if (working && desk.digest && !youJustSpoke && Date.now() - desk.digestAt < WORKING_REFRESH_MS) return;
 
   desk.busy = true;
   digestsRunning++;
-  writeDigest({ title: agent.terminal_title_stripped ?? "", recap, turns, working })
+  writeDigest({ title: agent.terminal_title_stripped ?? "", recap, turns, working, prompt })
     .then(async (digest) => {
       desk.digest = digest;
       desk.digestError = null;
@@ -122,7 +131,7 @@ async function workerFor(agent: HerdrAgent, prompt: Prompt | null): Promise<Work
   const desk = agent.agent_session ? await deskFor(agent.agent_session) : null;
   const transcript = desk?.transcript;
   await transcript?.poll();
-  if (desk) refreshDigest(desk, agent);
+  const reading = desk ? refreshDigest(desk, agent, prompt?.text ?? "") : false;
   const working = agent.agent_status === "working";
   // herdr has nothing to go on for the first seconds after a hire.
   const settlingIn = agent.agent_status === "unknown" && agent.name && !transcript?.turns.length;
@@ -141,6 +150,7 @@ async function workerFor(agent: HerdrAgent, prompt: Prompt | null): Promise<Work
     prompt,
     digest: desk?.digest ?? null,
     digestError: desk?.digestError ?? null,
+    reading,
     lastPrompt: transcript?.last("user") ?? "",
     lastSaid: transcript?.last("agent") ?? "",
     since: transcript?.since ?? null,

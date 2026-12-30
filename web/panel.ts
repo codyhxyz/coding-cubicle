@@ -1,16 +1,25 @@
-import type { Prompt, Section, Task, Worker } from "../bridge/types.ts";
+import type { Prompt, Section, Worker } from "../bridge/types.ts";
 import { fingers } from "./touch.ts";
-import { ago, el, goalOf, letter, post, roleTag, stateOf } from "./words.ts";
+import { ago, briefOf, el, goalOf, letter, lineFor, needsYou, own, post, roleTag, span, stateOf } from "./words.ts";
 
-/** One conversation, beside the villager you're talking to. */
+/**
+ * Beside whoever you're talking to. First a card: what they're after, what's in the way, how far along they are.
+ * Their words and a box for yours only come once you have a word with them.
+ */
 export class Panel {
   /** Half-written messages, kept per villager until they're sent. */
   private readonly drafts = new Map<string, string>();
-  private paneId: string | null = null;
+  private worker: Worker | null = null;
   private prompt: Prompt | null = null;
+  private body = el("div");
+  private asked = el("div");
+  /** Whether their whole message is folded out. */
+  private unfolded = false;
   private readonly result = el("p", { className: "result", role: "status" });
+  /** Having a word, instead of only looking at their card. */
+  chatting = false;
 
-  constructor(readonly el: HTMLElement, private readonly close: () => void) {}
+  constructor(readonly el: HTMLElement, private readonly on: { close: () => void; word: () => void }) {}
 
   get box() {
     const { offsetLeft: x, offsetTop: y, offsetWidth: w, offsetHeight: h } = this.el;
@@ -19,52 +28,89 @@ export class Panel {
 
   show(worker: Worker | null, section: Section | null, portrait: string) {
     this.el.hidden = !worker;
-    if (!worker) {
-      this.paneId = null;
+    const same = this.worker?.paneId === worker?.paneId;
+    this.worker = worker;
+    if (!same) this.chatting = this.unfolded = false;
+    if (!worker) return;
+    this.el.dataset.mood = worker.mood;
+    if (!same) {
+      this.build(worker, section!, portrait);
+      this.el.focus({ preventScroll: true });
       return;
     }
-    const details = this.details(worker, section!, portrait);
-    if (this.paneId === worker.paneId) {
-      // Only the details are replaced on live updates, so a half-written message is never touched.
-      const top = this.el.firstElementChild!.scrollTop;
-      this.el.firstElementChild!.replaceWith(details);
-      details.scrollTop = top;
-      // Left alone until it changes, or a click could land on a button that was just replaced.
-      if (JSON.stringify(worker.prompt) !== JSON.stringify(this.prompt)) this.el.children[1]!.replaceWith(this.question(worker));
-    } else {
-      this.paneId = worker.paneId;
-      this.result.textContent = "";
-      const { form, text } = this.form(worker);
-      this.el.replaceChildren(details, this.question(worker), form);
-      if (!fingers) text.focus({ preventScroll: true }); // or a keyboard covers them
-    }
-    this.el.dataset.mood = worker.mood;
+    // Only what they say is replaced on live updates, so a half-written message is never touched.
+    const body = this.bodyOf(worker);
+    const top = this.body.scrollTop;
+    this.body.replaceWith(body);
+    this.body = body;
+    body.scrollTop = top;
+    // Left alone until it changes, or a click could land on a button that was just replaced.
+    if (!this.chatting || JSON.stringify(worker.prompt) === JSON.stringify(this.prompt)) return;
+    const asked = this.question(worker);
+    this.asked.replaceWith(asked);
+    this.asked = asked;
   }
 
-  private details(worker: Worker, section: Section, portrait: string) {
-    const { digest, mood } = worker;
-    const part = (title: string, ...body: Node[]) => el("section", {}, el("h2", {}, title), ...body);
-    const list = (items: { text: string; state: Task["state"] }[]) =>
-      el("ul", {}, ...items.map(({ text, state }) => {
+  /** From their card to a conversation. */
+  chat() {
+    const worker = this.worker!;
+    this.chatting = true;
+    const { form, text } = this.form(worker);
+    const [body, asked] = [this.bodyOf(worker), this.question(worker)];
+    this.body.replaceWith(body, asked);
+    this.el.lastElementChild!.replaceWith(form);
+    Object.assign(this, { body, asked });
+    this.el.dataset.view = "chat";
+    this.result.textContent = "";
+    if (!fingers) text.focus({ preventScroll: true }); // or a keyboard covers them
+  }
+
+  private build(worker: Worker, section: Section, portrait: string) {
+    this.body = this.bodyOf(worker);
+    this.el.dataset.view = "card";
+    this.el.replaceChildren(
+      el("header", {}, el("img", { src: portrait, alt: "" }), el("span", {}, section.name), ...roleTag(worker), el("button", { className: "close", onclick: this.on.close }, "Walk away ", el("kbd", {}, "Esc"))),
+      this.body,
+      el("button", { className: "word", onclick: this.on.word }, "Have a word ", el("kbd", {}, "Enter")));
+  }
+
+  private bodyOf = (worker: Worker) => el("div", { className: "body" }, ...(this.chatting ? this.theirWords(worker) : this.card(worker)));
+
+  /** Enough to decide whether they're worth your time now, and nothing to read. */
+  private card(worker: Worker) {
+    const { digest, digestError, mood, helpers } = worker;
+    const { ask, heldUp } = briefOf(worker);
+    const waited = worker.since ? `, ${needsYou(worker) ? span(worker.since) : `last active ${ago(worker.since)}`}` : "";
+    const now = mood === "working" ? lineFor(worker) : "";
+    return [
+      el("h1", {}, goalOf(worker)),
+      el("p", { className: "state" }, stateOf(worker) + waited),
+      ...(digestError ? [el("p", {}, digestError)] : []),
+      ...(ask ? [el("div", { className: "ask" }, el("p", {}, ask), ...(heldUp ? [el("small", {}, "Holding up"), el("b", {}, heldUp)] : []))] : []),
+      ...(now ? [el("p", {}, now)] : []),
+      ...(helpers.length ? [el("p", {}, `${helpers.length} ${helpers.length > 1 ? "helpers" : "helper"} at work`)] : []),
+      ...(digest?.tasks.length ? [el("ul", { className: "tasks" }, ...digest.tasks.map(({ text, state }) => {
         const item = el("li", {}, text);
         item.dataset.state = state;
         return item;
-      }));
-    const said = worker.lastSaid ? [part("They last said", el("p", { className: "said" }, ...marked(worker.lastSaid)))] : [];
-    const waiting = mood === "asking" || mood === "blocked" || mood === "finished";
-    return el("div", { className: "details" },
-      el("header", {}, el("img", { src: portrait, alt: "" }), el("span", {}, section.name), ...roleTag(worker), el("button", { className: "close", onclick: this.close }, "Walk away ", el("kbd", {}, "Esc"))),
-      el("h1", {}, goalOf(worker)),
-      el("p", { className: "state" }, stateOf(worker) + (worker.since ? `, last active ${ago(worker.since)}` : "")),
-      ...(worker.digestError ? [el("p", {}, worker.digestError)] : []),
-      ...(digest?.ask && (mood === "asking" || mood === "finished") ? [el("p", { className: "ask" }, digest.ask)] : []),
-      ...(worker.now ? [part("Right now", el("p", {}, worker.now))] : []),
-      // To answer someone you need their words; to check on them you need their list.
-      ...(waiting ? said : []),
-      ...(worker.helpers.length ? [part("Helpers", list(worker.helpers.map((text) => ({ text, state: "doing" }))))] : []),
-      ...(digest?.tasks.length ? [part("Tasks", list(digest.tasks))] : []),
-      ...(waiting ? [] : said),
-      ...(worker.lastPrompt ? [part("You last said", el("p", { className: "said" }, worker.lastPrompt))] : []));
+      }))] : []),
+    ];
+  }
+
+  /** What you need to answer them. The rest of what they said stays folded away. */
+  private theirWords(worker: Worker) {
+    const { lastSaid, lastPrompt } = worker;
+    const { ask, facts } = briefOf(worker);
+    const whole = el("details", { open: this.unfolded },
+      el("summary", {}, "Everything they said"),
+      el("p", { className: "said" }, ...marked(lastSaid)),
+      ...(lastPrompt ? [el("p", { className: "yours" }, el("b", {}, "You said "), lastPrompt)] : []));
+    whole.ontoggle = () => (this.unfolded = whole.open);
+    return [
+      el("h1", {}, ask || goalOf(worker)),
+      ...(facts.length ? [el("ul", { className: "facts" }, ...facts.map((fact) => el("li", {}, fact)))] : []),
+      ...(lastSaid ? [whole] : []),
+    ];
   }
 
   private async send(path: string, body: object, success: string) {
@@ -77,6 +123,8 @@ export class Panel {
   /** What their terminal is asking, with its options as buttons. The one you fill in is the message box. */
   private question({ paneId, prompt }: Worker) {
     this.prompt = prompt;
+    // Words typed at a menu that takes none would press its keys.
+    this.el.classList.toggle("wordless", prompt !== null && !own(prompt));
     if (!prompt) return el("div", { hidden: true });
     const { text, options } = prompt;
     return el("div", { className: "prompt" },
@@ -84,18 +132,17 @@ export class Panel {
       ...options.filter((option) => !option.typed).map(({ label, detail, checked }) =>
         el("button", { type: "button", onclick: () => this.send("/answer", { paneId, text, label }, "They got it") },
           ...(checked === null ? [] : [checked ? "☑ " : "☐ "]), label, ...(detail ? [el("small", {}, detail)] : []))),
-      ...(options.some((option) => option.typed) ? [el("small", {}, "Or answer in your own words below.")] : []),
       ...(options.length ? [] : [el("small", {}, "This one can only be answered in herdr.")]));
   }
 
   private form({ paneId, role, lastPrompt }: Worker) {
     const invite = lastPrompt ? "Tell them something" : role === "manager" ? "What should they take care of?" : "What should they work on?";
-    const text = el("textarea", { placeholder: invite, ariaLabel: "Message", value: this.drafts.get(paneId) ?? "" });
+    const text = el("textarea", { placeholder: invite, ariaLabel: "Message", value: this.drafts.get(paneId) ?? "", rows: 2 });
     const form = el("form", {}, text,
       el("div", { className: "buttons" },
         el("button", { type: "button", onclick: () => this.send("/open", { paneId }, "Opened in herdr") }, "Open in herdr"),
-        el("button", { type: "submit" }, "Tell them")),
-      this.result);
+        this.result,
+        el("button", { type: "submit" }, "Send")));
     text.oninput = () => this.drafts.set(paneId, text.value);
     form.onsubmit = async (event: SubmitEvent) => {
       event.preventDefault();
