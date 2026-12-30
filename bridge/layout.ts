@@ -139,10 +139,10 @@ function nearest(plan: Plan, thing: string, place: Place, reach: number, step: n
   return null;
 }
 
-/** A quarter turn, moved over a little if it has to be. Null if there's no room for it. */
-export function turn(plan: Plan, thing: string): Place | null {
+/** A quarter turn, 1 to the left and -1 to the right, moved over a little if it has to be. Null if there's no room for it. */
+export function turn(plan: Plan, thing: string, by: 1 | -1): Place | null {
   const place = placeOf(plan.layout, plan.area, thing);
-  const next = { ...place, turn: (place.turn + 1) % 4 };
+  const next = { ...place, turn: (place.turn + by + 4) % 4 };
   return onDesk(thing) ? nearest(plan, thing, next, 0.3, 0.02) : nearest(plan, thing, next, 1, 0.05);
 }
 

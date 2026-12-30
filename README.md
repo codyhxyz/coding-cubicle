@@ -30,7 +30,7 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | `E` or click, pointing at an agent or their bubble | Go to them, see what they need from you and what that holds up, and start typing. `Enter` sends it. |
 | `R` | Open the reaction wheel. Hold it, flick the mouse and let go, or tap it and click. |
 | `Tab` | See everyone, whoever needs you on top, and go to any of them: `Tab` or the arrows to choose and `Enter` to go, a number, or a click. Works in a conversation too, and `Esc` takes you back to it. |
-| `G` | Grab the furniture you're looking at, and put it down again. It goes where you go, and `R` turns it. A mug or a keepsake goes where you look. |
+| `G` | Grab the furniture you're looking at, and put it down again. It goes where you go, and `Q` and `E` turn it. A mug or a keepsake goes where you look. |
 | Hold `V` | Talk out loud to the agent you're with or looking at, or else the nearest one within 5 metres. It's sent when you let go. |
 | Hold `Shift` + `V` | Talk to every agent within 5 metres, and the one you're looking at. You can add or let go of `Shift` while you talk. Whoever will get it lights up. |
 | `E` on the podium | Turn on the microphone. Every agent in the office is within earshot until you step down, so hold `V` to talk to all of them. |

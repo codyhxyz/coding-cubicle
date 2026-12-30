@@ -527,8 +527,8 @@ document.addEventListener("keydown", (event) => {
   if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || typing()) return;
   if (event.code === "KeyG" && grab.busy) grab.drop();
   else if (event.code === "KeyG" && within) grab.take(within);
-  if (event.code === "KeyR" && grab.busy) grab.turn();
-  else if (event.code === "KeyR" && (onFoot() || mode === "talking")) wheel.press();
+  if (grab.busy && (event.code === "KeyQ" || event.code === "KeyE")) return grab.turn(event.code === "KeyQ" ? 1 : -1);
+  if (event.code === "KeyR" && !grab.busy && (onFoot() || mode === "talking")) wheel.press();
   if (event.code === "KeyM") map.open ? resume() : openMap();
   if (event.code === "KeyV") speak(event.shiftKey);
   if (event.code === "KeyE") {
@@ -626,11 +626,11 @@ function followLock() {
 /** What you can press, for whatever you're looking at or holding. On the podium E is the microphone. */
 let pressable = "";
 function showKeys() {
-  const hints = grab.busy ? [["R", "Turn"], ["G", "Put down"]] : [...(aimed ? [[onStage ? "Click" : "E", "Talk"], ["R", "React"]] : chair ? [["E", "Sit"]] : []), ...(within ? [["G", "Grab"]] : [])];
+  const hints = grab.busy ? [["Q E", "Turn"], ["G", "Put down"]] : [...(aimed ? [[onStage ? "Click" : "E", "Talk"], ["R", "React"]] : chair ? [["E", "Sit"]] : []), ...(within ? [["G", "Grab"]] : [])];
   keys.hidden = !hints.length;
   if (String(hints) === pressable) return;
   pressable = String(hints);
-  keys.replaceChildren(...hints.map(([key, what]) => el("span", {}, el("kbd", {}, key!), what!)));
+  keys.replaceChildren(...hints.map(([key, what]) => el("span", {}, ...key!.split(" ").map((one) => el("kbd", {}, one)), what!)));
 }
 /** The browser stops calling this when the page is hidden, so nothing is drawn then. */
 function frame(ms: number) {
