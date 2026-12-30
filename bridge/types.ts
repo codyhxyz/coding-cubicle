@@ -21,6 +21,10 @@ export type Digest = {
   goal: string;
   needs: "answer" | "check" | "nothing";
   ask: string;
+  /** What can't exist until you reply: a page, a release, a file. */
+  heldUp: string;
+  /** What you have to know to reply, and nothing else. */
+  facts: string[];
   tasks: Task[];
 };
 
@@ -55,6 +59,8 @@ export type Worker = {
   prompt: Prompt | null;
   digest: Digest | null;
   digestError: string | null;
+  /** They have stopped, and the digest is still from before that. */
+  reading: boolean;
   lastPrompt: string;
   lastSaid: string;
   /** When the transcript last moved, epoch ms. */

@@ -26,6 +26,22 @@ async function arrive(s: Stage) {
 /** Chrome drops the focus of a box that has gone only when it really paints. */
 const settle = (s: Stage) => s.page.waitForTimeout(100);
 
+/** Opens the wheel, looks round it, and says yes. */
+async function thumbUp(s: Stage) {
+  const { page } = s;
+  await page.keyboard.press("KeyR");
+  await s.frames(40);
+  const middle = (await page.locator("#wheel .hole").boundingBox())!;
+  const [x, y] = [middle.x + middle.width / 2, middle.y + middle.height / 2];
+  for (const angle of [2, 1, 0]) {
+    const a = (angle * Math.PI) / 4;
+    await page.mouse.move(x + Math.sin(a) * 160, y - Math.cos(a) * 160);
+    await s.frames(16);
+  }
+  await page.mouse.down();
+  await page.mouse.up();
+}
+
 async function film() {
   const dir = await mkdtemp(join(tmpdir(), "cubicle-film-"));
   const s = await open(HD, FPS);
@@ -48,7 +64,9 @@ async function film() {
   const aimed = await page.locator(".label:has(.how) b").textContent({ timeout: 1000 });
   if (!aimed?.startsWith(OFFICE[0]!.hires[0]!.goal)) throw new Error(`Looking at the wrong person: ${aimed}`);
   await click(s);
-  await s.frames(105);
+  await s.frames(95);
+  await page.keyboard.press("Enter");
+  await s.frames(50);
   for (const letter of "keep 1.5, bakers own scales") {
     await page.keyboard.type(letter);
     await s.frames(3);
@@ -56,11 +74,16 @@ async function film() {
   await s.frames(20);
   await page.keyboard.press("Enter");
   await page.getByText("They got it").waitFor();
-  await s.frames(130);
+  await s.frames(70);
   await page.keyboard.press("Escape");
   await settle(s);
-  await s.frames(25);
-  await page.keyboard.press("KeyM");
+  await s.frames(15);
+  await page.keyboard.press("KeyB");
+  await s.frames(75);
+  await page.keyboard.press("Digit1");
+  await s.frames(95);
+  await thumbUp(s);
+  await page.getByText("they got it").waitFor();
   await s.frames(110);
   await s.close();
 
@@ -80,9 +103,17 @@ async function stills() {
   await s.page.keyboard.press("KeyN");
   await s.frames(60);
   await save("talking");
+  await s.page.keyboard.press("KeyR");
+  await s.frames(30);
+  await save("wheel");
+  await s.page.keyboard.press("Escape");
+  await s.frames(15);
   await s.page.keyboard.press("Escape");
   await settle(s);
   await s.frames(10);
+  await s.page.keyboard.press("KeyB");
+  await s.frames(5);
+  await save("blocked");
   await s.page.keyboard.press("KeyM");
   await s.frames(5);
   await save("map");
@@ -93,7 +124,7 @@ async function stills() {
 async function social() {
   const s = await open({ width: 1280, height: 640 }, 30, 2);
   await s.page.addStyleTag({ content: `
-    #bar { display: none; }
+    #bar, #wheel { display: none; }
     #panel { left: 2090px; right: auto; } /* they stand left of it, so this puts them on the right */
     #title { position: fixed; left: 64px; top: 0; width: 600px; padding: 40px 44px 42px; background: #f8fbf9; border-bottom: 12px solid #d9674f; }
     #title::before, #title::after { content: ""; position: absolute; }

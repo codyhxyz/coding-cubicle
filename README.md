@@ -2,7 +2,7 @@
 
 A first-person office where every coding agent you run in [herdr](https://herdr.dev) has a desk. **[Walk around one in your browser](https://codingcubicle.codyh.xyz)**
 
-![Walking out of the elevator to a cat holding up a letter, answering its question, and opening the map](docs/demo.gif)
+![Walking out of the elevator to a cat holding up a letter, answering its question, and giving a penguin a thumbs up from the reaction wheel](docs/demo.gif)
 
 Raised hands are questions. Click an agent to talk to it, and what you type goes straight there.
 
@@ -23,7 +23,10 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | Do this | To |
 |---|---|
 | `W` `A` `S` `D` and the mouse | Walk and look. Hold `Shift` to run. |
-| Click an agent | Go to them and talk |
+| Click an agent | Go to them and see their goal, what they need from you and what that holds up |
+| `Enter` | Have a word: the question, the facts you need to answer it, and a box to type in |
+| `R` | Open the reaction wheel. Hold it, flick the mouse and let go, or tap it and click. |
+| `B` | See who's blocked and what it holds up, longest wait first |
 | Hold `V` | Talk out loud to the nearest agent within 5 metres. It's sent when you let go. |
 | `1` | Hold up your clipboard, or put it away. While you hold it, CPU and memory hang under every workspace's sign and over every agent in the area you're in. Look at an agent to see its processes. |
 | `,` | Settings, where you can change the hearing range |
@@ -34,6 +37,23 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | `Esc` | Walk away, or get your mouse back |
 
 To talk with `V`, run `brew install whisper-cpp` and `bun run voice` once. The second one downloads a 574 MB speech model.
+
+## Reactions
+
+Your paws make the gesture, and the agent you're with or looking at gets the message.
+
+| Gesture | Tells them |
+|---|---|
+| Thumb up | Yes, go ahead |
+| Clap | Nice work |
+| Point | Keep going |
+| Shrug | Your call |
+| Thumb down | No, don't do that |
+| Pinch | Too long, say it shorter |
+| Flat hand | Hold on |
+| Wave | How's it going, in one line? |
+
+If an agent is stopped at an approval, a thumb picks its plain "Yes" or its "No". It never picks a "Yes" that allows more than that.
 
 ## Who's doing what
 
@@ -58,7 +78,7 @@ Every herdr workspace has its own patch of carpet, and nobody ever changes desks
 
 ## Privacy
 
-The server listens on your machine only. To write each goal and post-mortem, it sends the end of that agent's conversation to Anthropic through your own Claude Code. `bun demo` sends nothing. The microphone is on only while you hold `V`, and your speech is turned into text on your machine.
+The server listens on your machine only. To write each goal and post-mortem, it sends the end of that agent's conversation, and any prompt it's stopped at, to Anthropic through your own Claude Code. `bun demo` sends nothing. The microphone is on only while you hold `V`, and your speech is turned into text on your machine.
 
 ## License
 

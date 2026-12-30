@@ -82,7 +82,7 @@ export class Labels {
       el("b", {}, ...roleTag(worker), goalOf(worker), ...(waited ? [" ", el("small", {}, waited)] : [])),
       ...load.map(({ name, cpu, memory, busy, heavy }) => el("div", { className: "load" }, el("span", {}, name || "CPU"), el("em", { className: busy ? "hog" : "" }, cpu), ...(name ? [] : [el("span", {}, "Memory")]), el("em", { className: heavy ? "hog" : "" }, memory))),
       ...(line ? [el("p", {}, line)] : []),
-      ...(open ? [el("p", { className: "how" }, "Click to talk")] : []),
+      ...(open ? [el("p", { className: "how" }, "Click to talk, R to react")] : []),
     );
     return label;
   }

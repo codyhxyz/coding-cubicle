@@ -6,7 +6,7 @@ In `web/`, `building.ts` builds the floor, `signage.ts` letters it, `office.ts` 
 
 ## Goals
 
-Goals, asks and task lists are written by `claude -p` with Haiku when a turn starts or ends, and at most every 2 minutes while an agent works. That sends the end of each conversation, Pi sessions included, to Anthropic.
+Goals, asks, what each ask holds up, the facts behind it and task lists are written by `claude -p` with Haiku when a turn starts or ends, and at most every 2 minutes while an agent works. That sends the end of each conversation, Pi sessions included, and any prompt on screen, to Anthropic. The page shows those first; an agent's full message stays folded until you open it.
 
 The server refuses requests from other sites, because the page can type into your agents.
 
@@ -15,6 +15,10 @@ The server refuses requests from other sites, because the page can type into you
 When an agent stops at a menu in its terminal (a question, an approval, a plan), the session file says nothing about it until it's answered. So `bridge/prompt.ts` reads the menu off the screen, and answers by moving the terminal's own cursor and pressing Enter. An answer is refused if the menu has changed since you saw it.
 
 An agent with a menu open counts as blocked, even when herdr calls it idle, as it does for questions with checkboxes.
+
+## Reactions
+
+`web/reactions.ts` says what each one tells an agent, `web/wheel.ts` is the wheel, and `web/hands.ts` is your paws, drawn over the room from their own camera. The pictures on the wheel are the same paws. A reaction is sent like a typed message, except at a menu, where a thumb can only pick an option that is exactly "Yes" or starts with "No".
 
 ## Hiring and firing
 

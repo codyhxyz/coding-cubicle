@@ -18,6 +18,7 @@
         <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Walk, and hold Shift to run</dd>
         <dt>Mouse</dt><dd>Look around, or turn with <kbd>←</kbd> <kbd>→</kbd></dd>
         <dt>Click an agent</dt><dd>Talk to them</dd>
+        <dt>Hold <kbd>R</kbd></dt><dd>React with your paws: flick the mouse and let go</dd>
         <dt class="speaking">Hold <kbd>V</kbd></dt><dd class="speaking">Talk out loud to the nearest agent</dd>
         <dt><kbd>Esc</kbd></dt><dd>Get your mouse back</dd>
       </dl>
@@ -28,11 +29,13 @@
       </dl>
     </section>
     <nav id="bar" aria-label="Go somewhere"></nav>
+    <div id="wheel"></div>
+    <div id="queue" role="dialog" aria-label="Who needs you" hidden></div>
     <div id="map" role="dialog" aria-label="Map" hidden></div>
     <div id="menu" role="dialog" aria-label="Hire or fire" hidden></div>
     <div id="settings" role="dialog" aria-label="Settings" hidden></div>
     <p id="status" role="status"></p>
-    <aside id="panel" aria-label="Conversation" hidden></aside>
+    <aside id="panel" aria-label="Conversation" tabindex="-1" hidden></aside>
     <p id="trouble" role="alert" hidden></p>
     <script type="module" src="./main.ts"></script>
   </body>

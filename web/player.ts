@@ -20,7 +20,7 @@ const STROLL = 12;
 
 export type View = { x: number; z: number; yaw: number; pitch: number };
 type Trip = { from: View; to: View; seconds: number; t: number };
-type Surroundings = { solids: () => Rect[]; typing: () => boolean; step: () => void };
+type Surroundings = { solids: () => Rect[]; typing: () => boolean; step: () => void; /** Whether the mouse is your head right now. */ looking: () => boolean };
 
 const STEPS: Record<string, [side: number, ahead: number, turn: number]> = {
   KeyW: [0, 1, 0], KeyS: [0, -1, 0], KeyA: [-1, 0, 0], KeyD: [1, 0, 0],
@@ -166,7 +166,7 @@ export class Player {
       this.held.clear();
     });
     document.addEventListener("mousemove", (event) => {
-      if (this.locked) this.look(event.movementX * PER_PIXEL, -event.movementY * PER_PIXEL);
+      if (this.locked && this.world.looking()) this.look(event.movementX * PER_PIXEL, -event.movementY * PER_PIXEL);
     });
   }
 }
