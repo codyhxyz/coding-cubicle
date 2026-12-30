@@ -18,7 +18,7 @@ An agent with a menu open counts as blocked, even when herdr calls it idle, as i
 
 ## Reactions
 
-`web/reactions.ts` says what each one tells an agent, `web/wheel.ts` is the wheel, and `web/hands.ts` is your paws, drawn over the room from their own camera. The pictures on the wheel are the same paws. A reaction is sent like a typed message, except at a menu, where a thumb can only pick an option that is exactly "Yes" or starts with "No".
+`web/reactions.ts` says what each one tells an agent, `web/wheel.ts` is the wheel, and `web/hands.ts` is your paws, drawn over the room from their own camera. The pictures on the wheel and on the cards are the same paws. A card has the few that fit the agent's mood, right under its question, and the closed wheel rests at the end of that row. When the question changes while you're looking at it, those paws do nothing for 0.6 seconds, so a click meant for the old question never answers the new one. A reaction is sent like a typed message, except at a menu, where a thumb can only pick an option that is exactly "Yes" or starts with "No".
 
 ## Hiring and firing
 

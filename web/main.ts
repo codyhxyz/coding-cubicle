@@ -12,7 +12,7 @@ import { CREDIT, Muzak } from "./muzak.ts";
 import { Panel } from "./panel.ts";
 import { focalOf, fovOf, Player, type View } from "./player.ts";
 import { lineUp, Queue } from "./queue.ts";
-import { carry, type Reaction } from "./reactions.ts";
+import { carry, REACTIONS, type Gesture, type Reaction } from "./reactions.ts";
 import { Settings } from "./settings.ts";
 import { fingers, touch } from "./touch.ts";
 import { Wheel } from "./wheel.ts";
@@ -50,7 +50,9 @@ let arrived = false;
 
 const world = new World(canvas);
 const labels = new Labels($("labels"));
-const panel = new Panel($("panel"), { close: resume, word: haveWord });
+const hands = new Hands(world.renderer);
+const pictures = Object.fromEntries(REACTIONS.map(({ id }) => [id, hands.pictureOf(id)])) as Record<Gesture, string>;
+const panel = new Panel($("panel"), { pictures, close: resume, word: haveWord, react, more: () => wheel.show() });
 const queue = new Queue($("queue"), { portraitOf: world.portraitOf, visit, close: resume });
 const map = new FloorMap($("map"), {
   portraitOf: world.portraitOf,
@@ -81,11 +83,10 @@ const player = new Player(canvas, {
   step: () => mode !== "walking" && resume(),
   looking: () => !wheel.open,
 });
-const hands = new Hands(world.renderer);
 const muzak = new Muzak({ changed: showChannel, trouble: say });
 showChannel();
 const wheel = new Wheel($("wheel"), {
-  pictureOf: (gesture) => hands.pictureOf(gesture),
+  pictures,
   audience() {
     const worker = watching();
     return worker && { goal: goalOf(worker), wordsOf: (reaction) => carry(reaction, worker)?.words ?? null };
@@ -148,12 +149,13 @@ function free() {
   return box.w > w / 2 ? { x: 0, y: 0, w, h: box.y } : { x: 0, y: 0, w: box.x, h };
 }
 
-/** In the bottom right corner of whatever is open, or above the bar or the clipboard where one is in the way. */
+/** On the card of whoever you're with. On foot it's in the bottom right corner, or above the bar or the clipboard where one is in the way. */
 function placeWheel() {
   const space = free();
+  if (mode === "talking") return wheel.place(panel.dock, space);
   const x = space.w - 50;
   const floor = bar.offsetLeft + bar.offsetWidth > x - 40 ? bar.offsetTop : space.h;
-  wheel.place({ x, y: Math.min(floor, space.h, onFoot() ? clipboard.top : space.h) - 50 }, space);
+  wheel.place({ x, y: Math.min(floor, space.h, onFoot() ? clipboard.top : space.h) - 50, size: 65 }, space);
 }
 
 function openQueue() {
@@ -427,7 +429,7 @@ function drawBar() {
     el("div", { className: "pair" },
       el("kbd", { onclick: () => openMenu("hire") }, "H"), el("kbd", { onclick: () => openMenu("fire") }, "F"),
       el("button", { onclick: () => openMenu("hire") }, "Hire"), "/", el("button", { onclick: () => openMenu("fire") }, "Fire")),
-    el("button", { onclick: toggleClipboard, ariaPressed: String(clipboard.held) }, el("kbd", {}, "1"), "Clipboard"),
+    el("button", { onclick: toggleClipboard, ariaPressed: String(clipboard.held) }, ...(mode === "talking" ? [] : [el("kbd", {}, "1")]), "Clipboard"), // on a card, 1 is a paw
     ...(onStage && onFoot() ? [el("button", { className: "mic", onclick: toggleMic, ariaPressed: String(world.live) }, el("kbd", {}, "E"), "Microphone")] : []),
     ...(speech || near ? [el("button", { className: `voice${speech ? " on" : ""}`, onpointerdown: (event: PointerEvent) => speak(event.shiftKey) }, el("kbd", {}, "V"), talkText())] : []),
   ];
@@ -473,6 +475,8 @@ document.addEventListener("keydown", (event) => {
     menu.press(digit);
   } else if (digit && mode === "queue") {
     queue.press(digit);
+  } else if (digit && mode === "talking") {
+    panel.press(digit);
   } else if (digit === 1) {
     event.preventDefault();
     toggleClipboard();
@@ -553,6 +557,7 @@ function frame(ms: number) {
   followLock();
   moving = player.update(dt);
   followStage();
+  if (picked) placeWheel(); // the card moves it along whenever anything above it grows
   const seen = world.inView(player.camera);
   const dial = atRadio();
   tag.hidden = !dial;
