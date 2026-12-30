@@ -9,7 +9,7 @@ export const REACTIONS = [
   { id: "up", label: "Yes", says: "👍 Yes, go ahead.", color: "#2e7d5b" },
   { id: "clap", label: "Nice work", says: "👏 Nice work!", color: "#a87412" },
   { id: "point", label: "Keep going", says: "👉 Keep going.", color: "#2a5fa8" },
-  { id: "shrug", label: "Your call", says: "🤷 Your call. Pick what you think is best and keep going.", color: "#6d55a0" },
+  { id: "shrug", label: "Your call; figure it out", says: "🤷 Your call; figure it out.", color: "#6d55a0" },
   { id: "down", label: "No", says: "👎 No, don't do that.", color: "#c23c1c" },
   { id: "pinch", label: "Shorter", says: "🤏 Too long. Tell me again in one or two short sentences.", color: "#b85a1e" },
   { id: "stop", label: "Hold on", says: "✋ Hold on. Stop there and wait for me.", color: "#a3195b" },

@@ -49,7 +49,7 @@ Your paws make the gesture, and the agent you're with or looking at gets the mes
 | Thumb up | Yes, go ahead |
 | Clap | Nice work |
 | Point | Keep going |
-| Shrug | Your call |
+| Shrug | Your call; figure it out |
 | Thumb down | No, don't do that |
 | Pinch | Too long, say it shorter |
 | Flat hand | Hold on |
