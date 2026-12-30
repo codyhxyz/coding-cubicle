@@ -22,6 +22,14 @@ export const FRONT_DESK = -1;
 /** The sideboard with the radio on it: on your left as you come out of the elevator, where no area ever goes. */
 export const RADIO = { x: -3.8, z: 5.9, w: 1.5, d: 0.5 };
 
+/**
+ * The stage, in the open floor west of the elevator, where no area ever goes. Whoever stands at `mic` faces everyone and is heard by all of them.
+ * One step up, and another.
+ */
+export const PODIUM = { x: -8.2, z: 7.9, w: 4.2, d: 2.6, step: 0.15, rim: 0.35 };
+export const MIC = { x: PODIUM.x, z: PODIUM.z + 0.05, angle: Math.PI };
+export const LECTERN = { x: PODIUM.x, z: PODIUM.z - 0.85 };
+
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
 /**
@@ -42,6 +50,12 @@ export const MANAGER = DESKS.length;
 export const around = (x: number, z: number, w: number, d: number): Rect => ({ x0: x - w / 2, z0: z - d / 2, x1: x + w / 2, z1: z + d / 2 });
 export const grow = (r: Rect, by: number): Rect => ({ x0: r.x0 - by, z0: r.z0 - by, x1: r.x1 + by, z1: r.z1 + by });
 export const inside = (r: Rect, x: number, z: number) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1;
+
+/** The podium's two levels, the lower one first. */
+export const STEPS = [PODIUM.rim, 0].map((by) => grow(around(PODIUM.x, PODIUM.z, PODIUM.w, PODIUM.d), by));
+/** How high the floor is where you're standing. */
+export const groundAt = (x: number, z: number) => STEPS.filter((step) => inside(step, x, z)).length * PODIUM.step;
+export const onPodium = ({ x, z }: { x: number; z: number }) => inside(STEPS[1]!, x, z);
 
 export function areaAt(area: number) {
   if (area === FRONT_DESK) {
@@ -123,6 +137,7 @@ export const wallsOf = ({ x0, z0, x1, z1 }: Rect): Rect[] => [
 export function furniture(areas: number[], spots: Spot[]): Rect[] {
   return [
     around(RADIO.x, RADIO.z, RADIO.w, RADIO.d),
+    around(LECTERN.x, LECTERN.z, 0.8, 0.5),
     ...areas.flatMap((area) => {
       const { board, emblem } = frontOf(area);
       return [around(board.x, board.z, board.w, 0.3), around(emblem.x, emblem.z, 0.7, 0.7), ...cornersOf(area).map(({ x, z }) => around(x, z, 0.9, 0.9))];

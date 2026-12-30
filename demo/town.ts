@@ -1,6 +1,6 @@
 import { Seating } from "../bridge/seating.ts";
 import type { Opening } from "../bridge/staff.ts";
-import { OFFICE as GENERAL, type Town, type Usage, type Vitals, type Worker } from "../bridge/types.ts";
+import { OFFICE as GENERAL, type Address, type Reception, type Town, type Usage, type Vitals, type Worker } from "../bridge/types.ts";
 import { totalOf } from "../bridge/usage.ts";
 import { digestOf, OFFICE } from "./office.ts";
 
@@ -33,12 +33,24 @@ export function invent(changed: () => void) {
         helpers: hire.helpers ?? [],
       };
     }),
+    speaker: null,
+  };
+
+  /** Whatever you tell the assistant manager, they tell everyone. */
+  const takePodium = (paneId: string, text: string) => {
+    const mine = (town.speaker = { paneId, text });
+    setTimeout(() => {
+      if (town.speaker !== mine) return;
+      town.speaker = null;
+      changed();
+    }, 10_000);
   };
 
   /** Whoever you talk to gets back to work on what you said. */
   const hear = (paneId: string, said: string) => {
     const worker = town.workers.find((w) => w.paneId === paneId)!;
     Object.assign(worker, { mood: "working", activity: "build", now: "Working on what you said", prompt: null, lastPrompt: said, since: Date.now() });
+    if (worker.sectionId === GENERAL) takePodium(paneId, said);
     changed();
     return {};
   };
@@ -50,6 +62,7 @@ export function invent(changed: () => void) {
     seating.update(sections, new Map(workers.map((w) => [w.paneId, w.sectionId])), new Set(workers.filter((w) => w.role === "manager").map((w) => w.paneId)));
     town.sections = sections.map((id) => seating.section({ id, name: id === GENERAL ? "General office" : id }));
     town.workers = workers.map((w) => ({ ...w, ...seating.seats[w.paneId]! }));
+    if (!workers.some((w) => w.paneId === town.speaker?.paneId)) town.speaker = null;
     changed();
   };
   const hire = ({ role, sectionId, name }: Opening) => {
@@ -65,6 +78,10 @@ export function invent(changed: () => void) {
   const answers: Record<string, (body: any) => object> = {
     "/tell": ({ paneId, text }) => hear(paneId, text),
     "/answer": ({ paneId, label, typed }) => hear(paneId, typed ?? label),
+    "/address": ({ to, text }: Address): Reception => {
+      to!.forEach((paneId) => hear(paneId, text));
+      return { heard: to!.length, missed: 0, why: "" };
+    },
     "/hire": hire,
     "/invite": () => ({ error: "this one is invented, and only here" }),
     "/fire": ({ paneId }) => {

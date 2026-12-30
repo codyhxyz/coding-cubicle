@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { areaAt, clusterAt, cornersOf, deskAt, DESK_WIDTH, ELEVATOR, frontOf, FRONT_DESK, hallFor, MANAGER, RADIO, wallsOf, type Rect } from "../bridge/floor.ts";
+import { areaAt, clusterAt, cornersOf, deskAt, DESK_WIDTH, ELEVATOR, frontOf, FRONT_DESK, groundAt, hallFor, LECTERN, MANAGER, PODIUM, RADIO, STEPS, wallsOf, type Rect } from "../bridge/floor.ts";
 import type { Area } from "./areas.ts";
 import { emblemShape, EMBLEMS } from "./emblems.ts";
 import { merge, piece, picture, placed, shapes, solid, type Paint, type Piece } from "./kit.ts";
@@ -46,6 +46,30 @@ function elevator(): Piece[] {
     piece(box, { color: "#6f7f7b" }, { at: [x, 2.28, z - 0.05], size: [2.56, 0.16, 0.12] }),
     piece(box, { color: "#2b3a39" }, { at: [x + 1.6, 1.15, z - 0.02], size: [0.14, 0.24, 0.04] }),
     piece(shapes.bead, { color: "#ffd98a", glow: 1 }, { at: [x + 1.6, 1.18, z - 0.045], size: 0.028 }),
+  ];
+}
+
+/** Where the microphone's own head is: between the lectern and whoever speaks, below their chin. */
+const HEAD = { x: LECTERN.x, y: groundAt(LECTERN.x, LECTERN.z) + 1.25, z: LECTERN.z + 0.12 };
+/** The ring round the microphone, lit while somebody uses it. */
+export const onAir = () => piece(shapes.ring, { color: "#ff3b1f", glow: 1 }, { at: [HEAD.x, HEAD.y - 0.075, HEAD.z], size: [0.043, 0.043, 0.09], turn: [Math.PI / 2, 0, 0] });
+
+/** Two carpeted steps up, and a lectern with a microphone that looks out over the whole floor. */
+function podium(): Piece[] {
+  const wood = ["#6d452b", "#8d5c3a"] as [string, string];
+  const brass: Paint = { color: "#d9a441", gloss: 1 };
+  const base = groundAt(LECTERN.x, LECTERN.z);
+  const { x, z } = LECTERN;
+  return [
+    ...STEPS.flatMap((step, i) => [
+      slab(step, i * PODIUM.step, (i + 1) * PODIUM.step, { color: wood, on: "wood", tile: [4, 1] }),
+      flat(step, (i + 1) * PODIUM.step + 0.004, { color: "#34586a", on: "carpet" }, 1.5),
+    ]),
+    piece(block, { color: wood, on: "wood", tile: [1, 1] }, { at: [x, base + 0.45, z], size: [0.62, 0.9, 0.38] }),
+    piece(block, { color: wood, on: "wood", tile: [2, 1], gloss: 0.5 }, { at: [x, base + 0.93, z + 0.02], size: [0.8, 0.05, 0.52], turn: [0.2, 0, 0] }),
+    piece(block, brass, { at: [x, base + 0.56, z - 0.19], size: [0.34, 0.34, 0.03], turn: [0, 0, Math.PI / 4] }),
+    piece(rod, { color: "#1d2a30", gloss: 0.6 }, { at: [x, (base + 0.93 + HEAD.y) / 2, HEAD.z - 0.02], size: [0.011, HEAD.y - base - 0.93, 0.011] }),
+    piece(shapes.capsule, { color: ["#1d2a30", "#5a666b"], on: "check", tile: [6, 3], gloss: 0.7 }, { at: [HEAD.x, HEAD.y, HEAD.z], size: [0.042, 0.04, 0.042] }),
   ];
 }
 
@@ -122,6 +146,7 @@ export class Building {
       ...overhead(hall),
       ...elevator(),
       radio(),
+      ...podium(),
       ...wallsOf(hall).flatMap((w) => [
         slab(w, 0, CEILING, { color: WHITE, tile: [Math.max(w.x1 - w.x0, w.z1 - w.z0), CEILING] }),
         slab(w, 0, 0.11, { color: "#8fa09b" }, 0.012),

@@ -1,4 +1,4 @@
-import type { Usage, Vitals, Worker } from "../bridge/types.ts";
+import type { Town, Usage, Vitals, Worker } from "../bridge/types.ts";
 import { cpuShare, cpuText, HOG, memoryShare, memoryText } from "./load.ts";
 import { el, goalOf, lineFor, MOODS, needsYou, roleTag, span } from "./words.ts";
 
@@ -35,8 +35,8 @@ export class Labels {
 
   constructor(private readonly layer: HTMLElement) {}
 
-  /** `aimed` is whoever you're looking straight at; theirs opens up. `hears` is whoever gets what you're saying; theirs light up. `costs` has what everyone costs, while you hold the clipboard. */
-  frame(dt: number, seen: Sighting[], workers: Worker[], aimed: string | null, hears: string[], width: number, costs: Costs) {
+  /** `aimed` is whoever you're looking straight at; theirs opens up. `hears` is whoever gets what you're saying; theirs light up. Whoever is on the podium has what they're saying under their goal. `costs` has what everyone costs, while you hold the clipboard. */
+  frame(dt: number, seen: Sighting[], { workers, speaker }: Town, aimed: string | null, hears: string[], width: number, costs: Costs) {
     for (const [paneId, label] of this.labels) {
       if (seen.some((s) => s.paneId === paneId)) continue;
       label.el.remove();
@@ -44,7 +44,7 @@ export class Labels {
     }
     const shown = seen.sort((a, b) => Number(b.paneId === aimed) - Number(a.paneId === aimed) || a.away - b.away).map((sighting) => {
       const worker = workers.find((w) => w.paneId === sighting.paneId)!;
-      return { sighting, label: this.write(worker, worker.paneId === aimed, costs) };
+      return { sighting, label: this.write(worker, worker.paneId === aimed, speaker?.paneId === worker.paneId ? speaker.text : "", costs) };
     });
     const sizes = shown.map(({ label }) => ({ w: label.el.offsetWidth, h: label.el.offsetHeight }));
     const boxes = stack(shown.map(({ sighting: { x, y } }, i) => ({ x: x - sizes[i]!.w / 2, y: y - sizes[i]!.h, ...sizes[i]! })), width);
@@ -60,7 +60,7 @@ export class Labels {
     });
   }
 
-  private write(worker: Worker, open: boolean, { usageOf, machine }: Costs): Label {
+  private write(worker: Worker, open: boolean, speech: string, { usageOf, machine }: Costs): Label {
     let label = this.labels.get(worker.paneId);
     if (!label) {
       label = { el: el("div", { className: "label" }), key: "", at: null };
@@ -73,11 +73,12 @@ export class Labels {
       name: "name" in one ? one.name + (one.count > 1 ? ` ×${one.count}` : "") : "",
       cpu: cpuText(one), memory: memoryText(one), busy: cpuShare(one, machine) >= HOG, heavy: memoryShare(one, machine) >= HOG,
     })) : [];
-    const key = JSON.stringify([goalOf(worker), worker.role, worker.mood, waited, open && lineFor(worker), load]);
+    const key = JSON.stringify([goalOf(worker), worker.role, worker.mood, waited, open && lineFor(worker), speech, load]);
     if (key === label.key) return label;
     label.key = key;
     label.el.dataset.mood = worker.mood;
-    const line = open ? lineFor(worker) : "";
+    const line = speech ? `“${speech}”` : open ? lineFor(worker) : "";
+    label.el.classList.toggle("speaking", speech !== "");
     label.el.replaceChildren(
       el("i", { ariaLabel: MOODS[worker.mood].state }, MOODS[worker.mood].mark),
       el("b", {}, ...roleTag(worker), goalOf(worker), ...(waited ? [" ", el("small", {}, waited)] : [])),

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { clear, GIRTH, keepClear } from "../web/walk.ts";
-import { AREAS, areaAt, areaNear, besides, DESKS, ELEVATOR, FRONT_DESK, furniture, hallFor, inside, MANAGER, wallsOf } from "./floor.ts";
+import { AREAS, areaAt, areaNear, besides, DESKS, ELEVATOR, FRONT_DESK, furniture, groundAt, hallFor, inside, MANAGER, MIC, onPodium, PODIUM, wallsOf } from "./floor.ts";
 import { Seating } from "./seating.ts";
 import { OFFICE } from "./types.ts";
 
@@ -35,7 +35,7 @@ test("a section that outgrows its area gets a second one, not somebody else's", 
   expect(areas("a")).not.toContain(areas("b")[0]);
 });
 
-test("a manager sits at the head of their area, and the office manager by the elevator", () => {
+test("a manager sits at the head of their area, and the assistant manager by the elevator", () => {
   const seating = new Seating();
   const sections = { a: ["a1", "a2"], b: ["b1"], [OFFICE]: ["boss"] };
   seating.update(...herd(sections), new Set(["a2", "boss"]));
@@ -81,6 +81,7 @@ test("you can walk from the elevator to everyone, and the walls hold", () => {
         queue.push([i + di, j + dj]);
       }
     }
+    expect(reached.has(key(Math.round(MIC.x / step), Math.round(MIC.z / step)))).toBe(true);
     for (const seat of seats) {
       const visit = besides(seat);
       expect(reached.has(key(Math.round(visit.x / step), Math.round(visit.z / step)))).toBe(true);
@@ -97,6 +98,14 @@ test("you're at one area at most, and at none in the middle of an aisle", () => 
     if (a === b || Math.abs(from.row - to.row) + Math.abs(from.x - to.x) / 14.1 > 1) continue;
     expect(areaNear((from.x + to.x) / 2, (from.z + to.z) / 2, all)).toBeNull();
   }
+});
+
+test("the podium is two steps up, belongs to no area, and has the whole floor in front of it", () => {
+  expect([groundAt(ELEVATOR.x, ELEVATOR.z - 1), groundAt(PODIUM.x + PODIUM.w / 2 + 0.1, PODIUM.z), groundAt(MIC.x, MIC.z)]).toEqual([0, 0.15, 0.3]);
+  expect([onPodium(MIC), onPodium({ x: ELEVATOR.x, z: ELEVATOR.z - 1 })]).toEqual([true, false]);
+  const all = [FRONT_DESK, ...AREAS.map((_, area) => area)];
+  expect(areaNear(MIC.x, MIC.z, all)).toBeNull();
+  for (const area of all.slice(1)) expect(areaAt(area).floor.z1).toBeLessThan(PODIUM.z - PODIUM.d / 2 - PODIUM.rim);
 });
 
 test("walking into things slides you along them and never through", () => {
