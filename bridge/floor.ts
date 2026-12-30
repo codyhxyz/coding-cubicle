@@ -19,6 +19,8 @@ export type Spot = { area: number; desk: number };
 export const ELEVATOR = { x: 0, z: AREA.d / 2 + FRONT };
 /** The area by the elevator, for whoever manages the entire office. It has the one desk. */
 export const FRONT_DESK = -1;
+/** The sideboard with the radio on it: on your left as you come out of the elevator, where no area ever goes. */
+export const RADIO = { x: -3.8, z: 5.9, w: 1.5, d: 0.5 };
 
 /**
  * The stage, in the open floor west of the elevator, where no area ever goes. Whoever stands at `mic` faces everyone and is heard by all of them.
@@ -134,6 +136,7 @@ export const wallsOf = ({ x0, z0, x1, z1 }: Rect): Rect[] => [
 /** Everything else you can bump into. */
 export function furniture(areas: number[], spots: Spot[]): Rect[] {
   return [
+    around(RADIO.x, RADIO.z, RADIO.w, RADIO.d),
     around(LECTERN.x, LECTERN.z, 0.8, 0.5),
     ...areas.flatMap((area) => {
       const { board, emblem } = frontOf(area);

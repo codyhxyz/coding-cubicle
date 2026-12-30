@@ -8,6 +8,7 @@ import { Hands } from "./hands.ts";
 import { FloorMap } from "./map.ts";
 import { Menu } from "./menu.ts";
 import { record } from "./microphone.ts";
+import { CREDIT, Muzak } from "./muzak.ts";
 import { Panel } from "./panel.ts";
 import { focalOf, fovOf, Player, type View } from "./player.ts";
 import { lineUp, Queue } from "./queue.ts";
@@ -30,6 +31,7 @@ const bar = $("bar");
 const fade = $("fade");
 const trouble = $("trouble");
 const status = $("status");
+const tag = $("radio");
 
 const START: View = { x: ELEVATOR.x, z: ELEVATOR.z - 1, yaw: 0, pitch: -0.03 };
 /** This close, someone you look straight at looks up. */
@@ -79,6 +81,8 @@ const player = new Player(canvas, {
   looking: () => !wheel.open,
 });
 const hands = new Hands(world.renderer);
+const muzak = new Muzak({ changed: showChannel, trouble: say });
+showChannel();
 const wheel = new Wheel($("wheel"), {
   pictureOf: (gesture) => hands.pictureOf(gesture),
   audience() {
@@ -173,6 +177,16 @@ function toggleClipboard() {
   drawBar();
 }
 
+/** On the radio itself, and over it for whoever is in reach. */
+function showChannel() {
+  const { playing } = muzak;
+  world.dial.show(playing);
+  tag.replaceChildren(
+    el("b", {}, playing ? `${playing.number}. ${playing.channel}` : "Radio off"),
+    ...(playing ? [el("small", {}, playing.song.title), el("small", {}, CREDIT)] : []),
+    el("p", {}, ...(fingers ? ["Tap: "] : [el("kbd", {}, "E"), " "]), playing ? "Next channel" : "Turn it on"));
+}
+
 function openSettings() {
   player.stop();
   enter("settings");
@@ -234,6 +248,8 @@ async function fire(worker: Worker) {
 }
 
 const onFoot = () => mode === "walking" || mode === "paused";
+/** Close enough to turn the dial, and looking at it. Not from the podium, where E is the microphone. */
+const atRadio = () => (onFoot() && !onStage ? world.radioAt(player.camera) : null);
 /** Whoever would hear you if you spoke now: who you're with, else who you're looking at, else the nearest. */
 let near: string | null = null;
 /**
@@ -281,7 +297,8 @@ async function speak(wide: boolean) {
   drawBar();
   try {
     if (!crowd) pickable(worker);
-    const sound = await record(mine.release.signal, () => now(""));
+    muzak.mute(true);
+    const sound = await record(mine.release.signal, () => now("")).finally(() => muzak.mute(false));
     if (!sound) return say("Hold V for as long as you talk");
     now("Writing down what you said…");
     const { text } = await post<{ text: string }>("/hear", sound);
@@ -443,6 +460,7 @@ document.addEventListener("keydown", (event) => {
   if (event.code === "KeyV") speak(event.shiftKey);
   if (event.code === "KeyE" && onStage && onFoot()) toggleMic();
   if (event.code === "Comma") settings.open ? resume() : openSettings();
+  if (event.code === "KeyE" && atRadio()) muzak.next();
   if (event.code === "KeyH") openMenu("hire");
   if (event.code === "KeyF") openMenu("fire");
   const digit = Number(event.code.match(/^(?:Digit|Numpad)([1-9])$/)?.[1]);
@@ -471,11 +489,17 @@ addEventListener("pointerup", hush);
 addEventListener("pointercancel", hush);
 addEventListener("blur", hush);
 
+/** Music from the moment you walk in. On the way up, because a finger touching down doesn't count as a yes to sound yet. */
+const strikeUp = () => mode !== "paused" && navigator.userActivation.hasBeenActive && muzak.start();
+document.addEventListener("pointerup", strikeUp);
+document.addEventListener("keyup", strikeUp);
+
 if (fingers) {
   touch(canvas, {
     down: () => mode !== "walking" && resume(),
     drag: (dx, dy) => player.look(-dx / focalOf(canvas), dy / focalOf(canvas)),
     tap: (x, y) => {
+      if (world.radioAt(player.camera, { x, y })) return muzak.next();
       const who = world.aimedAt(player.camera, world.inView(player.camera), { x, y });
       if (who) return visit(who);
       // Straight there, or as far as the furniture lets you.
@@ -489,6 +513,7 @@ if (fingers) {
   canvas.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     if (!player.locked) resume();
+    else if (atRadio()) muzak.next();
     else if (aimed) visit(aimed);
   });
 }
@@ -525,8 +550,11 @@ function frame(ms: number) {
   moving = player.update(dt);
   followStage();
   const seen = world.inView(player.camera);
+  const dial = atRadio();
+  tag.hidden = !dial;
+  if (dial) tag.style.transform = `translate(${Math.round(dial.x)}px, ${Math.round(dial.y)}px) translate(-50%, -100%)`;
   // Whoever you opened the wheel at stays the one it's for.
-  if (!wheel.open) aimed = mode === "walking" && !fingers ? world.aimedAt(player.camera, seen) : null;
+  if (!wheel.open) aimed = mode === "walking" && !fingers && !dial ? world.aimedAt(player.camera, seen) : null;
   const nearest = picked ?? (onFoot() ? (aimed ?? earshot()[0] ?? null) : null);
   if (nearest !== near) {
     near = nearest;

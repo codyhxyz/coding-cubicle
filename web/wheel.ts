@@ -71,7 +71,7 @@ export class Wheel {
     this.spokes = REACTIONS.map((reaction, i) => {
       const face = svg("g", { class: "face", transform: `translate(0 ${-(INNER + OUTER) / 2}) rotate(${-ANGLES[i]!})` },
         svg("image", { href: on.pictureOf(reaction.id), x: -32, y: -42, width: 66, height: 66 }),
-        svg("text", { y: 42, "text-anchor": "middle" }, reaction.label));
+        svg("text", { "text-anchor": "middle" }, ...reaction.label.split(/(?<=;) /).map((line, n, { length }) => svg("tspan", { x: 0, y: 42 - (length - 1 - n) * 18 }, line))));
       const wedge = svg("g", { class: "wedge", style: `--color: ${reaction.color}; --i: ${i}` }, svg("path", { d: slice(i), "stroke-width": CORNER }), face);
       return svg("g", { transform: `rotate(${ANGLES[i]!})` }, wedge);
     });

@@ -1,9 +1,10 @@
 import * as THREE from "three";
-import { areaAt, clusterAt, cornersOf, deskAt, DESK_WIDTH, ELEVATOR, frontOf, FRONT_DESK, groundAt, hallFor, LECTERN, MANAGER, PODIUM, STEPS, wallsOf, type Rect } from "../bridge/floor.ts";
+import { areaAt, clusterAt, cornersOf, deskAt, DESK_WIDTH, ELEVATOR, frontOf, FRONT_DESK, groundAt, hallFor, LECTERN, MANAGER, PODIUM, RADIO, STEPS, wallsOf, type Rect } from "../bridge/floor.ts";
 import type { Area } from "./areas.ts";
 import { emblemShape, EMBLEMS } from "./emblems.ts";
 import { merge, piece, picture, placed, shapes, solid, type Paint, type Piece } from "./kit.ts";
 import { corner, desk } from "./office.ts";
+import { radio } from "./radio.ts";
 
 /** Everything that holds still. Rebuilt only when someone arrives or leaves. */
 
@@ -144,6 +145,7 @@ export class Building {
       flat(hall, 0, { color: "#c3cdca", on: "tiles" }, 0.9),
       ...overhead(hall),
       ...elevator(),
+      radio(),
       ...podium(),
       ...wallsOf(hall).flatMap((w) => [
         slab(w, 0, CEILING, { color: WHITE, tile: [Math.max(w.x1 - w.x0, w.z1 - w.z0), CEILING] }),
@@ -164,13 +166,13 @@ export class Building {
         ];
       }),
     ]);
-    this.fill(this.shadows, areas.flatMap(({ area, members }) => {
+    this.fill(this.shadows, [spot(RADIO.x, RADIO.z, 2.6, 1.6), ...areas.flatMap(({ area, members }) => {
       const { emblem } = frontOf(area);
       return [
         ...members.map((w) => { const { x, z, angle } = deskAt(w); return spot(x + Math.sin(angle) * 0.6, z + Math.cos(angle) * 0.6, 3, 3); }),
         ...[emblem, ...cornersOf(area)].map(({ x, z }) => spot(x, z, 1.5, 1.5)),
       ];
-    }));
+    })]);
   }
 
   private fill(mesh: THREE.Mesh, pieces: THREE.BufferGeometry[]) {

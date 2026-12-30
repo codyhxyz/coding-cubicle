@@ -32,6 +32,7 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | Hold `Shift` + `V` | Talk to every agent within 5 metres, and the one you're looking at. You can add or let go of `Shift` while you talk. Whoever will get it lights up. |
 | `E` on the podium | Turn on the microphone. Every agent in the office is within earshot until you step down, so hold `V` to talk to all of them. |
 | `1` | Hold up your clipboard, or put it away. While you hold it, CPU and memory hang under every workspace's sign and over every agent in the area you're in. Look at an agent to see its processes. |
+| `E` at the radio | Next channel: Elevator, Bossa, On hold, Quiet, off. The radio is on your left as you come out of the elevator, and it plays all over the office. You can click it too. |
 | `,` | Settings, where you can change the hearing range |
 | `N` | Go to whoever has waited longest |
 | `M` | Open the map |
@@ -51,7 +52,7 @@ Your paws make the gesture, and the agent you're with or looking at gets the mes
 | Clap | Nice work |
 | Point | Keep going |
 | Point at them | You do it |
-| Shrug | Your call |
+| Shrug | Your call; figure it out |
 | Thumb down | No, don't do that |
 | Pinch | Too long, say it shorter |
 | Flat hand | Stop and wait |
@@ -98,3 +99,5 @@ The server listens on your machine only, unless you give it an address of its ow
 ## License
 
 [AGPL-3.0](LICENSE). Not affiliated with herdr or Anthropic.
+
+The muzak in `web/music` is by [Kevin MacLeod](https://incompetech.com), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), compressed and mixed down to mono. The titles are in [`web/muzak.ts`](web/muzak.ts).
