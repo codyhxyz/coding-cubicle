@@ -1,5 +1,5 @@
 import { areaAt, type Rect } from "../bridge/floor.ts";
-import { footprint, into, keyOf, onDesk, onFloor, placeOf, slide, solidsOf, tidy, turn, type Place } from "../bridge/layout.ts";
+import { angleOf, footprint, into, kindOf, onDesk, onFloor, placeOf, slide, solidsOf, tidy, turn, type Place } from "../bridge/layout.ts";
 import type { Target } from "./furniture.ts";
 import type { Player } from "./player.ts";
 import { keepClear } from "./walk.ts";
@@ -11,16 +11,19 @@ import type { World } from "./world.ts";
  */
 
 /** Metres between you and what you hold, how much further it may trail behind, and how far away something small can be. */
-const HOLD = 0.72, TRAIL = 0.3, ARM = 3.4;
+const HOLD = 1, BEHIND = 0.5, TRAIL = 0.3, ARM = 3.4, CLOSE = 1.6;
 /** How far you can look away from it, in radians. */
 const TWIST = 0.6;
 const STEP_UP = 0.24;
 
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-const reachOf = ({ x0, z0, x1, z1 }: Rect, bearing: number) => {
+/** How far you stand from the middle of it, with it in this direction from you. Behind whoever sits at a desk that's further, or all you'd see is the back of their head. */
+function reachOf(thing: string, place: Place, bearing: number) {
+  const { x0, z0, x1, z1 }: Rect = footprint(thing, place);
   const [dx, dz] = [Math.abs(Math.sin(bearing)), Math.abs(Math.cos(bearing))];
-  return Math.min((x1 - x0) / 2 / Math.max(dx, 1e-6), (z1 - z0) / 2 / Math.max(dz, 1e-6)) + HOLD;
-};
+  const behind = kindOf(thing) === "desk" ? Math.max(0, -Math.cos(bearing + angleOf(place))) : 0;
+  return Math.min((x1 - x0) / 2 / Math.max(dx, 1e-6), (z1 - z0) / 2 / Math.max(dz, 1e-6)) + HOLD + BEHIND * behind;
+}
 
 type Held = Target & { was: Place; /** How far off you have it, and how far to one side: null until you've stepped up to it. */ reach: number | null; aside: number; warned: boolean };
 
@@ -37,9 +40,18 @@ export class Grab {
     const { player, world } = this;
     this.held = { ...target, was: placeOf(world.layout, target.area, target.thing), reach: null, aside: 0, warned: false };
     world.hold(target);
-    if (onDesk(target.thing)) return;
+    if (onDesk(target.thing)) {
+      const { x, y, z } = world.middleOf(target);
+      if (Math.hypot(x - player.x, z - player.z) <= CLOSE) return;
+      const bearing = Math.atan2(player.x - x, player.z - z);
+      const round = [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1, 1.3, -1.3].map((more) => ({ x: x + Math.sin(bearing + more) * CLOSE, z: z + Math.cos(bearing + more) * CLOSE }));
+      const spot = round.find((spot) => world.overlooks(spot, { x, z }));
+      if (!spot) return; // from here, then
+      const left = Math.hypot(x - spot.x, z - spot.z);
+      return player.glide({ ...spot, yaw: Math.atan2(x - spot.x, spot.z - z), pitch: Math.atan2(y - player.camera.position.y, left) }, STEP_UP);
+    }
     const { x, z, bearing } = this.bearings();
-    const away = reachOf(footprint(target.thing, this.held.was), bearing);
+    const away = reachOf(target.thing, this.held.was, bearing);
     const spot = keepClear(x - Math.sin(bearing) * away, z + Math.cos(bearing) * away, [...world.solids, ...this.itself()]);
     player.glide({ ...spot, yaw: Math.atan2(x - spot.x, spot.z - z), pitch: Math.max(-0.5, Math.min(-0.3, player.pitch)) }, STEP_UP);
   }
@@ -48,11 +60,12 @@ export class Grab {
   drop() {
     const { held, world } = this;
     if (!held) return;
+    const { area, thing, was } = held;
     this.held = null;
-    const place = tidy(world.planOf(held.area), held.thing);
-    world.put(held, place);
+    const place = tidy(world.planOf(area), thing);
+    world.put({ area, thing }, place);
     world.hold(null);
-    if (JSON.stringify(place) !== JSON.stringify(held.was)) this.on.put(held, place);
+    if (JSON.stringify(place) !== JSON.stringify(was)) this.on.put({ area, thing }, place);
     this.player.makeRoom();
   }
 
@@ -97,7 +110,7 @@ export class Grab {
       player.yaw = bearing + swing - held.aside;
     }
     const to = bearing + swing * (1 - Math.exp(-dt * 11));
-    if (player.walking) held.reach = held.reach! + (reachOf(footprint(held.thing, placeOf(world.layout, held.area, held.thing)), to) - held.reach!) * (1 - settle);
+    if (player.walking) held.reach = held.reach! + (reachOf(held.thing, placeOf(world.layout, held.area, held.thing), to) - held.reach!) * (1 - settle);
     const off = away + (held.reach! - away) * (1 - Math.exp(-dt * 16));
     const middle = areaAt(held.area);
     const wanted = { x: player.x + Math.sin(to) * off - middle.x, z: player.z - Math.cos(to) * off - middle.z };
@@ -125,6 +138,7 @@ export class Grab {
 
   private onTop(held: Held, dt: number) {
     const { world, player } = this;
+    if (player.carried) return;
     const desk = onFloor(held.area, placeOf(world.layout, held.area, `desk${held.thing.match(/\d+$/)![0]}`));
     const from = placeOf(world.layout, held.area, held.thing);
     if (Math.hypot(desk.x - player.x, desk.z - player.z) > ARM) return this.drop();
@@ -133,10 +147,5 @@ export class Grab {
     const { across, ahead } = into(desk, point.x, point.z);
     const k = 1 - Math.exp(-dt * 18);
     world.put(held, slide(world.planOf(held.area), held.thing, { x: from.x + (across - from.x) * k, z: from.z + (ahead - from.z) * k }));
-  }
-
-  /** What it is, for whoever shows what you can press. */
-  get key() {
-    return this.held ? keyOf(this.held.area, this.held.thing) : null;
   }
 }

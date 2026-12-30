@@ -29,20 +29,20 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | Point at an agent, or their bubble | See what they need from you, even if that's nothing. From outside their area you only see their goal, unless you zoom in. |
 | `E` or click, pointing at an agent or their bubble | Go to them, see what they need from you and what that holds up, and start typing. `Enter` sends it. |
 | `R` | Open the reaction wheel. Hold it, flick the mouse and let go, or tap it and click. |
-| `B` | See who's blocked and what it holds up, longest wait first |
+| `Tab` | See everyone, whoever needs you on top, and go to any of them: `Tab` or the arrows to choose and `Enter` to go, a number, or a click. Works in a conversation too, and `Esc` takes you back to it. |
+| `G` | Grab the furniture you're looking at, and put it down again. It goes where you go, and `R` turns it. A mug or a keepsake goes where you look. |
 | Hold `V` | Talk out loud to the agent you're with or looking at, or else the nearest one within 5 metres. It's sent when you let go. |
 | Hold `Shift` + `V` | Talk to every agent within 5 metres, and the one you're looking at. You can add or let go of `Shift` while you talk. Whoever will get it lights up. |
 | `E` on the podium | Turn on the microphone. Every agent in the office is within earshot until you step down, so hold `V` to talk to all of them. |
 | `1` | Hold up your clipboard, or put it away. While you hold it, CPU and memory hang under every workspace's sign and over every agent in the area you're in. Look at an agent to see its processes. |
 | `E` at the radio | Next channel: Elevator, Bossa, On hold, Quiet, off. The radio is on your left as you come out of the elevator, and it plays all over the office. You can click it too. |
 | `,`, or the gear in the corner | Settings, where you can change the hearing range |
-| `N` | Go to whoever has waited longest |
 | `M` | Open the map |
 | `H` | Hire a manager or an employee for the area you're in. Anywhere else, the assistant manager, who runs the entire office and reports to you, or a new branch. |
 | `F` | Fire whoever you're with or looking at: `1` for yes, `2` for no. Looking at nobody, you get to pick. This ends their session at once. |
 | `Esc` | Walk away, or get your mouse back |
 
-With an agent, letters go into what you're writing. While you haven't written anything, hold `V`, `R` or `N` for a moment to talk, react or go to the next one.
+With an agent, letters go into what you're writing. While you haven't written anything, hold `V` or `R` for a moment to talk or react.
 
 To talk with `V`, run `brew install whisper-cpp` and `bun run voice` once. The second one downloads a 574 MB speech model.
 
@@ -78,7 +78,7 @@ If an agent is stopped at an approval, a thumb picks its plain "Yes" or its "No"
 | Asleep | Nothing needed |
 | Lost in grey cloud | herdr can't tell |
 
-Every herdr workspace has its own patch of carpet, and nobody ever changes desks. Managers sit at the wooden ones. Talk to them to get a report or hand out work; when an agent is fired they get a post-mortem to review. [How it works](docs/how-it-works.md).
+Every herdr workspace has its own patch of carpet, everyone there has a cubicle of their own, and nobody ever changes desks. Press `G` to rearrange the place: cubicles with whoever is in them, boards, plants, the mug on a desk. It all stays on its own carpet. Managers sit at the wooden ones. Talk to them to get a report or hand out work; when an agent is fired they get a post-mortem to review. [How it works](docs/how-it-works.md).
 
 ## Limits
 

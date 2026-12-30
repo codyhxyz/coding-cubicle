@@ -14,19 +14,19 @@ import { record } from "./microphone.ts";
 import { CREDIT, Muzak } from "./muzak.ts";
 import { Panel } from "./panel.ts";
 import { focalOf, fovOf, Player, type View } from "./player.ts";
-import { lineUp, Queue } from "./queue.ts";
+import { lineUp, needing, People } from "./people.ts";
 import { carry, type Reaction } from "./reactions.ts";
 import { Settings } from "./settings.ts";
 import { fingers, touch } from "./touch.ts";
 import { Wheel } from "./wheel.ts";
-import { agents, audience, el, goalOf, letter, needsYou, own, post, span, typing } from "./words.ts";
+import { agents, audience, el, goalOf, letter, own, post, span, typing } from "./words.ts";
 import { World } from "./world.ts";
 
 /**
- * Walking: the mouse is your head. Talking, queue, map, menu and settings: it's a pointer. Paused: you pressed Esc, or haven't started.
+ * Walking: the mouse is your head. Talking, people, map, menu and settings: it's a pointer. Paused: you pressed Esc, or haven't started.
  * With fingers there's no mouse to give away, so you're never paused again once you've started.
  */
-type Mode = "paused" | "walking" | "talking" | "queue" | "map" | "menu" | "settings";
+type Mode = "paused" | "walking" | "talking" | "people" | "map" | "menu" | "settings";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("world");
@@ -54,7 +54,7 @@ let arrived = false;
 const world = new World(canvas);
 const labels = new Labels($("labels"));
 const panel = new Panel($("panel"), { close: resume, say, talk: (event) => speak(event.shiftKey) });
-const queue = new Queue($("queue"), { portraitOf: world.portraitOf, visit, close: resume });
+const people = new People($("people"), { faceOf: world.faceOf, visit, close: closePeople });
 const map = new FloorMap($("map"), {
   portraitOf: world.portraitOf,
   visit,
@@ -120,7 +120,7 @@ function enter(next: Mode) {
   wheel.hide();
   document.body.dataset.mode = next;
   if (next !== "talking") picked = null;
-  if (next !== "queue") queue.hide();
+  if (next !== "people") people.hide();
   if (next !== "map") map.close();
   if (next !== "menu") menu.close();
   if (next !== "settings") settings.hide();
@@ -130,7 +130,7 @@ function enter(next: Mode) {
 /** Back on your feet, from anywhere. */
 function resume() {
   enter("walking");
-  if (!fingers) player.lock().catch(() => enter("paused")); // refused: the card stays up and says to click
+  if (!fingers) player.lock().catch(() => enter("paused")); // refused: the card stays up and says so
 }
 
 /** When you last walked up to someone. The second half of a double click comes right after, and shouldn't walk you off again. */
@@ -181,9 +181,18 @@ function placeWheel() {
   wheel.place({ x, y: Math.min(floor, space.h, onFoot() ? clipboard.top : space.h) - 50, size: 65 }, space);
 }
 
-function openQueue() {
+/** Who you were with when you opened the list, to go back to if you close it. */
+let left: string | null = null;
+function openPeople() {
+  left = picked;
   player.stop();
-  enter("queue");
+  enter("people");
+  people.start(town, left);
+}
+
+function closePeople() {
+  if (left && town.workers.some((w) => w.paneId === left)) visit(left);
+  else resume();
 }
 
 function openMap() {
@@ -408,7 +417,6 @@ function widen(crowd: boolean) {
 const HOLDS: Record<string, (event: KeyboardEvent) => void> = {
   KeyV: (event) => speak(event.shiftKey),
   KeyR: () => wheel.press(),
-  KeyN: goNext,
 };
 let holding: Timer | undefined;
 /** Whichever has done that. It types nothing until it's up. */
@@ -446,6 +454,7 @@ function say(text: string, ongoing = false) {
 let destination: View | null = null;
 /** On foot if there's a clear way, otherwise through a blink of white. */
 async function travel(to: View) {
+  grab.drop();
   if (player.stroll(to)) return;
   const already = destination !== null;
   destination = to;
@@ -456,31 +465,18 @@ async function travel(to: View) {
   fade.animate({ opacity: [1, 0] }, { duration: 260, fill: "forwards" });
 }
 
-/** The next person who needs you, longest wait first; then whoever has finished. */
-function next(): Worker | undefined {
-  const { blocked, finished } = lineUp(town);
-  return [...blocked, ...finished].find((w) => w.paneId !== picked);
-}
-
-function goNext() {
-  const worker = next();
-  if (worker) visit(worker.paneId);
-}
-
 function drawBar() {
-  const worker = next();
-  const section = town.sections.find((s) => s.id === worker?.sectionId);
   const focused = [...bar.querySelectorAll("button")].indexOf(document.activeElement as HTMLButtonElement);
-  const waiting = town.workers.filter(needsYou).length;
-  const onward = worker && section ? [el("button", { className: "next", onclick: goNext },
-    el("kbd", {}, mode === "talking" && typing() ? "Hold N" : "N"),
-    el("img", { src: world.portraitOf(section.emblem), alt: "" }),
-    el("span", {}, el("b", {}, section.name), el("small", {}, `${needsYou(worker) ? "waiting" : "finished"}${worker.since ? ` ${span(worker.since)}` : ""}`)))] : [];
-  if (worker && onward[0]) onward[0].dataset.mood = worker.mood;
-  // With someone, the only other thing to do is go on to the next.
-  const buttons = mode === "talking" ? onward : [
-    ...onward,
-    el("button", { onclick: () => (queue.open ? resume() : openQueue()) }, el("kbd", {}, "B"), waiting ? `${waiting} blocked` : "Blocked"),
+  const waiting = lineUp(town).needing.filter((w) => w.paneId !== picked);
+  const [first] = waiting;
+  const everyone = el("button", { className: "people", onclick: () => (people.open ? closePeople() : openPeople()) },
+    el("kbd", {}, "Tab"),
+    ...(first ? [el("img", { src: world.faceOf(first.look), alt: "" })] : []),
+    el("span", {}, el("b", {}, first ? needing(waiting.length, mode === "talking" ? "more " : "") : "Everyone"), el("small", {}, first ? `${first.since ? `${span(first.since)}, ` : ""}${town.sections.find((s) => s.id === first.sectionId)!.name}` : "Nobody needs you")));
+  if (first) everyone.dataset.mood = first.mood;
+  // With someone, the only other thing to do is go on to someone else.
+  const buttons = mode === "talking" ? [everyone] : [
+    everyone,
     el("button", { onclick: () => (map.open ? resume() : openMap()) }, el("kbd", {}, "M"), "Map"),
     el("div", { className: "pair" },
       el("kbd", { onclick: () => openMenu("hire") }, "H"), el("kbd", { onclick: () => openMenu("fire") }, "F"),
@@ -499,7 +495,7 @@ function redraw() {
   const worker = town.workers.find((w) => w.paneId === picked) ?? null;
   const section = town.sections.find((s) => s.id === worker?.sectionId) ?? null;
   panel.show(worker, section, section ? world.portraitOf(section.emblem) : "");
-  if (mode === "queue") queue.show(town);
+  if (people.open) people.show(town);
   if (map.open) map.show(town, player);
   menu.update(town);
   drawBar();
@@ -510,13 +506,24 @@ document.addEventListener("keydown", (event) => {
   if (event.code === held) return event.preventDefault();
   hold(event);
   if (event.key === "Escape" && mode === "menu" && menu.back()) return;
-  if (event.key === "Escape" && (mode === "talking" || mode === "queue" || mode === "map" || mode === "menu" || mode === "settings")) return resume();
+  if (event.key === "Escape" && people.open) return closePeople();
+  if (event.code === "Tab" && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    // From a button, and backwards, it still goes from button to button.
+    if (people.open) {
+      event.preventDefault();
+      if (!event.repeat) people.move(event.shiftKey ? -1 : 1);
+    } else if (!event.shiftKey && (onFoot() || (mode === "talking" && document.activeElement?.tagName !== "BUTTON"))) {
+      event.preventDefault();
+      if (!event.repeat) openPeople();
+    }
+    return;
+  }
+  if (event.key === "Escape" && (mode === "talking" || mode === "map" || mode === "menu" || mode === "settings")) return resume();
   if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || typing()) return;
   if (event.code === "KeyG" && grab.busy) grab.drop();
   else if (event.code === "KeyG" && within) grab.take(within);
   if (event.code === "KeyR" && grab.busy) grab.turn();
   else if (event.code === "KeyR" && (onFoot() || mode === "talking")) wheel.press();
-  if (event.code === "KeyB") queue.open ? resume() : openQueue();
   if (event.code === "KeyM") map.open ? resume() : openMap();
   if (event.code === "KeyV") speak(event.shiftKey);
   if (event.code === "KeyE") {
@@ -532,16 +539,12 @@ document.addEventListener("keydown", (event) => {
   if (digit && mode === "menu") {
     event.preventDefault(); // or the 2 lands in the name box
     menu.press(digit);
-  } else if (digit && mode === "queue") {
+  } else if (digit && mode === "people") {
     event.preventDefault(); // or it's the first thing you say to them
-    queue.press(digit);
+    people.press(digit);
   } else if (digit === 1) {
     event.preventDefault();
     toggleClipboard();
-  }
-  if (event.code === "KeyN") {
-    event.preventDefault(); // or it's the first thing you say to them
-    goNext();
   }
 });
 
