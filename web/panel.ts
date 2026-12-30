@@ -89,7 +89,7 @@ export class Panel {
     const deaf = worker.prompt !== null && !own(worker.prompt);
     const freed = this.text.disabled && !deaf;
     this.text.disabled = deaf;
-    this.text.placeholder = deaf ? "Pick one of these first" : this.invite(worker) + (fingers ? "" : ", or hold V to talk and R to react");
+    this.text.placeholder = deaf ? "Pick one of these first" : this.invite(worker);
     // Left alone until it changes, or a click could land on a button that was just replaced.
     const bubble = this.says(worker, section!, portrait);
     if (!bubble.isEqualNode(this.bubble)) {

@@ -281,7 +281,7 @@ function followStage() {
   if (world.live && !up && !speech) toggleMic();
   if (up === onStage) return;
   onStage = up;
-  keys.firstElementChild!.replaceChildren(...(up ? ["Click to talk"] : ["Press ", el("kbd", {}, "E"), " to talk"])); // up here E is the microphone
+  keys.firstElementChild!.replaceChildren(el("kbd", {}, up ? "Click" : "E"), " Talk"); // up here E is the microphone
   if (up && !world.live && onFoot()) say(fingers ? "Turn on the microphone, and everyone hears you" : "Press E to turn on the microphone");
   drawBar();
 }
