@@ -124,7 +124,7 @@ async function stills() {
 async function social() {
   const s = await open({ width: 1280, height: 640 }, 30, 2);
   await s.page.addStyleTag({ content: `
-    #bar, #wheel { display: none; }
+    #bar, #wheel, #gear { display: none; }
     #panel { left: 2090px; right: auto; } /* they stand left of it, so this puts them on the right */
     #title { position: fixed; left: 64px; top: 0; width: 600px; padding: 40px 44px 42px; background: #f8fbf9; border-bottom: 12px solid #d9674f; }
     #title::before, #title::after { content: ""; position: absolute; }
