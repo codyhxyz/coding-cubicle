@@ -76,7 +76,7 @@ async function film() {
   await page.keyboard.press("Escape");
   await settle(s);
   await s.frames(15);
-  await page.keyboard.press("KeyB");
+  await page.keyboard.press("Tab");
   await s.frames(75);
   await page.keyboard.press("Digit1");
   await s.frames(95);
@@ -98,7 +98,8 @@ async function stills() {
   const save = (name: string) => s.page.screenshot({ path: join(root, `promo/${name}.png`) });
   await arrive(s);
   await save("office");
-  await s.page.keyboard.press("KeyN");
+  await s.page.keyboard.press("Tab");
+  await s.page.keyboard.press("Enter");
   await s.frames(60);
   await save("talking");
   await s.page.locator("#wheel .hub").click();
@@ -109,9 +110,9 @@ async function stills() {
   await s.page.keyboard.press("Escape");
   await settle(s);
   await s.frames(10);
-  await s.page.keyboard.press("KeyB");
+  await s.page.keyboard.press("Tab");
   await s.frames(5);
-  await save("blocked");
+  await save("people");
   await s.page.keyboard.press("KeyM");
   await s.frames(5);
   await save("map");
@@ -131,7 +132,8 @@ async function social() {
     #title p { margin-top: 24px; font: 550 31px/1.25 "Archivo Variable"; color: #3d5553; text-wrap: balance; }
   ` });
   await arrive(s);
-  await s.page.keyboard.press("KeyN");
+  await s.page.keyboard.press("Tab");
+  await s.page.keyboard.press("Enter");
   await s.frames(60);
   await s.page.evaluate(() => {
     const title = document.createElement("div");

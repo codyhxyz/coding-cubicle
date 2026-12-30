@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body data-mode="paused">
-    <canvas id="world" aria-label="The office floor. Click to walk around."></canvas>
+    <canvas id="world" aria-label="The office floor. Click to look and walk around."></canvas>
     <div id="labels"></div>
     <div id="radio" hidden></div>
     <div id="fade"></div>
@@ -18,13 +18,15 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.4" /><path d="M12 2.6v3M12 18.4v3M2.6 12h3M18.4 12h3M5.35 5.35l2.1 2.1M16.55 16.55l2.1 2.1M5.35 18.65l2.1-2.1M16.55 7.45l2.1-2.1" /></svg>
     </button>
     <section id="how">
-      <h1 class="mouse">Click to walk<span> around</span></h1>
+      <h1 class="mouse first">Click anywhere to start</h1>
+      <h1 class="mouse again">Click anywhere to look around again</h1>
       <h1 class="finger">Walk around</h1>
       <dl class="mouse">
         <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Walk. Hold Shift to run, <kbd>Space</kbd> to jump</dd>
         <dt>Mouse</dt><dd>Look around, or turn with <kbd>←</kbd> <kbd>→</kbd></dd>
         <dt>Hold <kbd>C</kbd></dt><dd>Zoom in</dd>
         <dt><kbd>E</kbd> or click</dt><dd>Talk to the agent you're pointing at</dd>
+        <dt><kbd>Tab</kbd></dt><dd>See who needs you, and go to anyone</dd>
         <dt>Hold <kbd>R</kbd></dt><dd>React with your paws: flick the mouse and let go</dd>
         <dt>Hold <kbd>V</kbd></dt><dd>Talk out loud to an agent, or with Shift to everyone nearby</dd>
         <dt>The podium</dt><dd>Step up and press <kbd>E</kbd>, and the entire office hears you</dd>
@@ -38,7 +40,7 @@
     </section>
     <nav id="bar" aria-label="Go somewhere"></nav>
     <div id="wheel"></div>
-    <div id="queue" role="dialog" aria-label="Who needs you" hidden></div>
+    <div id="people" role="dialog" aria-label="Everyone" tabindex="-1" hidden></div>
     <div id="map" role="dialog" aria-label="Map" hidden></div>
     <div id="menu" role="dialog" aria-label="Hire or fire" hidden></div>
     <div id="settings" role="dialog" aria-label="Settings" hidden></div>
