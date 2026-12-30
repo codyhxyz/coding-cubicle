@@ -61,7 +61,7 @@ async function film() {
   await page.keyboard.up("KeyW");
   await s.look(-0.6, -0.03, 32);
   await s.frames(45);
-  const aimed = await page.locator(".label:has(.how) b").textContent({ timeout: 1000 });
+  const aimed = await page.locator(".label.open b").textContent({ timeout: 1000 });
   if (!aimed?.startsWith(OFFICE[0]!.hires[0]!.goal)) throw new Error(`Looking at the wrong person: ${aimed}`);
   await click(s);
   await s.frames(95);

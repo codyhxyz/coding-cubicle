@@ -32,6 +32,7 @@ const fade = $("fade");
 const trouble = $("trouble");
 const status = $("status");
 const tag = $("radio");
+const keys = $("keys");
 
 const START: View = { x: ELEVATOR.x, z: ELEVATOR.z - 1, yaw: 0, pitch: -0.03 };
 /** This close, someone you look at looks up. */
@@ -187,11 +188,14 @@ function showChannel() {
     el("p", {}, ...(fingers ? ["Tap: "] : [el("kbd", {}, "E"), " "]), playing ? "Next channel" : "Turn it on"));
 }
 
-function openSettings() {
+function toggleSettings() {
+  if (settings.open) return resume();
   player.stop();
   enter("settings");
   settings.show();
 }
+
+$("gear").onclick = toggleSettings;
 
 /** Whose area you're at, or on your way to. None is the general office. */
 const zone = () => {
@@ -411,7 +415,7 @@ function next(): Worker | undefined {
 function drawBar() {
   const worker = next();
   const section = town.sections.find((s) => s.id === worker?.sectionId);
-  const focused = [...bar.children].indexOf(document.activeElement!);
+  const focused = [...bar.querySelectorAll("button")].indexOf(document.activeElement as HTMLButtonElement);
   const waiting = town.workers.filter(needsYou).length;
   const buttons = [
     ...(worker && section ? [el("button", { className: "next", onclick: () => visit(worker.paneId) },
@@ -420,16 +424,16 @@ function drawBar() {
       el("span", {}, el("b", {}, section.name), el("small", {}, `${needsYou(worker) ? "waiting" : "finished"}${worker.since ? ` ${span(worker.since)}` : ""}`)))] : []),
     el("button", { onclick: () => (queue.open ? resume() : openQueue()) }, el("kbd", {}, "B"), waiting ? `${waiting} blocked` : "Blocked"),
     el("button", { onclick: () => (map.open ? resume() : openMap()) }, el("kbd", {}, "M"), "Map"),
-    el("button", { onclick: () => openMenu("hire") }, el("kbd", {}, "H"), "Hire"),
-    el("button", { onclick: () => openMenu("fire") }, el("kbd", {}, "F"), "Fire"),
+    el("div", { className: "pair" },
+      el("kbd", { onclick: () => openMenu("hire") }, "H"), el("kbd", { onclick: () => openMenu("fire") }, "F"),
+      el("button", { onclick: () => openMenu("hire") }, "Hire"), "/", el("button", { onclick: () => openMenu("fire") }, "Fire")),
     el("button", { onclick: toggleClipboard, ariaPressed: String(clipboard.held) }, el("kbd", {}, "1"), "Clipboard"),
-    el("button", { className: "settings", onclick: () => (settings.open ? resume() : openSettings()) }, el("kbd", {}, ","), "Settings"),
     ...(onStage && onFoot() ? [el("button", { className: "mic", onclick: toggleMic, ariaPressed: String(world.live) }, el("kbd", {}, "E"), "Microphone")] : []),
     ...(speech || near ? [el("button", { className: `voice${speech ? " on" : ""}`, onpointerdown: (event: PointerEvent) => speak(event.shiftKey) }, el("kbd", {}, "V"), talkText())] : []),
   ];
   if (worker) buttons[0]!.dataset.mood = worker.mood;
   bar.replaceChildren(...buttons);
-  buttons[focused]?.focus();
+  bar.querySelectorAll("button")[focused]?.focus();
   placeWheel();
 }
 
@@ -459,7 +463,7 @@ document.addEventListener("keydown", (event) => {
   if (event.code === "KeyM") map.open ? resume() : openMap();
   if (event.code === "KeyV") speak(event.shiftKey);
   if (event.code === "KeyE" && onStage && onFoot()) toggleMic();
-  if (event.code === "Comma") settings.open ? resume() : openSettings();
+  if (event.code === "Comma") toggleSettings();
   if (event.code === "KeyE" && atRadio()) muzak.next();
   if (event.code === "KeyH") openMenu("hire");
   if (event.code === "KeyF") openMenu("fire");
@@ -567,6 +571,7 @@ function frame(ms: number) {
   // From the podium that's everyone, and a floor full of goals is too much to look at.
   const hears = world.live ? [] : (speech?.hears ?? []);
   const shown = seen.filter((s) => (onFoot() && ((s.area === here && !s.behind && !clipboard.covers(s)) || s.paneId === aimed || s.paneId === town.speaker?.paneId)) || (hears.includes(s.paneId) && s.paneId !== picked));
+  keys.hidden = !aimed;
   labels.frame(dt, shown, town, aimed, hears, canvas.clientWidth, clipboard);
   const engaged = picked ?? (speech && !speech.crowd ? speech.to : null) ?? (aimed && world.distanceTo(aimed, player.camera) < HELLO ? aimed : null);
   // With reduced motion everyone holds one pose, already settled.

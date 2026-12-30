@@ -29,6 +29,17 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 5px; border: 1px soli
 #aim { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px rgb(23 48 47 / 0.6); pointer-events: none; }
 body:not([data-mode="walking"]) #aim { display: none; }
 
+/* What you can press while you look straight at someone. */
+#keys { position: fixed; left: 50%; top: calc(50% + 26px); translate: -50% 0; display: flex; gap: 6px; pointer-events: none; user-select: none; }
+#keys span { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 5px; border-radius: 6px; background: var(--ink); color: #fff; font-weight: 650; white-space: nowrap; }
+
+/* Settings, in the corner. It says its name and its key once you point at it. */
+#gear { position: fixed; right: 14px; top: 14px; display: flex; align-items: center; height: 36px; border-radius: 18px; color: var(--ink); }
+#gear:is(:hover, :focus-visible) { background: var(--paper); }
+#gear span { display: none; padding-left: 14px; font-weight: 650; }
+#gear:is(:hover, :focus-visible) span { display: block; }
+#gear svg { width: 36px; height: 36px; padding: 7px; fill: none; stroke: currentColor; stroke-width: 3.4; }
+
 [data-mood="asking"] { --mood: var(--asking); }
 [data-mood="blocked"] { --mood: var(--blocked); }
 [data-mood="finished"] { --mood: var(--finished); }
@@ -51,9 +62,8 @@ i { flex: none; display: block; width: 14px; height: 14px; border-radius: 50%; b
 .label b { font-weight: 650; font-size: 13px; line-height: 1.22; }
 .label small { font-size: 12px; font-weight: 500; color: var(--mood); white-space: nowrap; }
 .label p { grid-column: 2; margin-top: 4px; max-width: 230px; font-size: 13px; line-height: 1.3; }
-.label p:not(.how) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
-.label:has(.how) { max-width: 270px; }
-.label .how { font-weight: 650; color: var(--quiet); }
+.label p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.label.open { max-width: 270px; }
 
 .label .load { grid-column: 2; display: flex; gap: 5px; margin-top: 3px; font-size: 12px; line-height: 1.25; font-variant-numeric: tabular-nums; color: var(--quiet); }
 .label .load + .load { margin-top: 1px; }
@@ -70,7 +80,7 @@ i { flex: none; display: block; width: 14px; height: 14px; border-radius: 50%; b
 
 /* They hear what you're saying. */
 .label.hears { background: var(--ink); color: #fff; box-shadow: 0 0 0 3px #ffd84d; }
-.label.hears :is(small, .how, .load, .load em) { color: inherit; }
+.label.hears :is(small, .load, .load em) { color: inherit; }
 
 /* What someone on the podium is saying. */
 .label.speaking { max-width: 270px; }
@@ -92,8 +102,13 @@ i { flex: none; display: block; width: 14px; height: 14px; border-radius: 50%; b
 body:not([data-mode="paused"]) #how { display: none; }
 
 #bar { position: fixed; z-index: 2; left: 14px; bottom: 14px; max-width: calc(100% - 28px); display: flex; flex-wrap: wrap-reverse; gap: 6px; align-items: stretch; }
-#bar button { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 6px; background: var(--paper); font-weight: 650; white-space: nowrap; }
-#bar button:hover, .area button:hover { background: #fff; }
+#bar > * { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 6px; background: var(--paper); font-weight: 650; white-space: nowrap; }
+#bar > button:hover, .area button:hover { background: #fff; }
+/* Two keys that belong together, each with its own word to click. */
+#bar .pair { gap: 0; padding: 0 6px 0 8px; color: var(--quiet); }
+#bar .pair kbd { margin-right: 4px; cursor: pointer; }
+#bar .pair button { align-self: stretch; padding: 0 6px; color: var(--ink); font-weight: 650; }
+#bar .pair button:hover { text-decoration: underline; }
 #bar .next img { width: 30px; height: 30px; margin: -2px; }
 #bar .next b { display: block; font-weight: 650; line-height: 1.15; }
 #bar .next small { display: block; font-size: 12px; font-weight: 550; line-height: 1.2; color: var(--mood); }
@@ -213,7 +228,7 @@ body:is([data-mode="queue"], [data-mode="map"], [data-mode="menu"], [data-mode="
 #wheel.aiming .on:not(.off) text { fill: #fff; }
 #wheel.aiming .on:not(.off) image { transform: scale(1.24) translateY(-3px); }
 @keyframes bloom { from { transform: translateY(150px) scale(0.3); } }
-.wheeling :is(#labels, #aim) { opacity: 0; }
+.wheeling :is(#labels, #aim, #keys) { opacity: 0; }
 .wheeling #how { display: none; }
 @media (prefers-reduced-motion: reduce) { #wheel, #wheel * { transition: none !important; animation: none !important; } }
 
@@ -287,9 +302,10 @@ body:is([data-mode="queue"], [data-mode="map"], [data-mode="menu"], [data-mode="
 /* Phones and tablets. */
 @media (pointer: fine) { .finger { display: none !important; } }
 @media (pointer: coarse) {
-  .mouse, #aim, #bar kbd, .close kbd, .card kbd, .word kbd, .hub kbd, .row kbd { display: none !important; }
+  .mouse, #aim, #gear kbd, #bar kbd, .close kbd, .card kbd, .word kbd, .hub kbd, .row kbd { display: none !important; }
   #world { touch-action: none; }
-  #bar button { padding: 9px 12px; }
+  #bar > button { padding: 9px 12px; }
+  #bar .pair button { padding: 9px 8px; }
   #bar .next { padding: 6px 12px 6px 8px; }
   #panel textarea, #menu input { font-size: 16px; } /* any smaller and iOS zooms in */
 }
