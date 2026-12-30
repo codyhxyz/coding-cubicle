@@ -1,4 +1,4 @@
-import { el, post } from "./words.ts";
+import { cross, el, post } from "./words.ts";
 
 /** Metres. Starts as far as from the edge of someone's carpet to their desk, so whoever hears you is in the area you're at. */
 const [LEAST, NORMAL, MOST] = [2, 5, 30];
@@ -29,7 +29,7 @@ export class Settings {
       metres.textContent = `${this.hearing} m`;
     };
     this.el.replaceChildren(
-      el("header", {}, el("h1", {}, "Settings"), el("button", { className: "close", onclick: this.close }, "Close ", el("kbd", {}, "Esc"))),
+      el("header", {}, el("h1", {}, "Settings"), cross(this.close)),
       el("label", {}, el("b", {}, "Hearing range"), range, metres),
       el("p", {}, "Hold ", el("kbd", {}, "Shift"), el("kbd", {}, "V"), " and every agent in range hears you. ", el("kbd", {}, "V"), " alone is for one agent."),
       this.invite());

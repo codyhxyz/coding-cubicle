@@ -1,7 +1,7 @@
 import type { Branch, Opening } from "../bridge/staff.ts";
 import { OFFICE, type Section, type Town, type Worker } from "../bridge/types.ts";
 import { areasOf } from "./areas.ts";
-import { ASSISTANT, el, goalOf, post, roleTag, stateOf } from "./words.ts";
+import { ASSISTANT, cross, el, goalOf, post, roleTag, stateOf } from "./words.ts";
 
 type Pictures = { portraitOf: (emblem: number) => string; faceOf: (look: number) => string; deskOf: (manager: boolean) => string };
 type Handlers = Pictures & { hire: (opening: Opening, where: string) => void; fire: (worker: Worker) => void; close: () => void };
@@ -127,7 +127,7 @@ export class Menu {
       ...(zone ? [el("img", { src: this.on.portraitOf(zone.emblem), alt: "" })] : []),
       el("h1", {}, zone?.name ?? "General office"),
       el("span", {}, verb),
-      el("button", { className: "close", onclick: this.on.close }, "Close ", el("kbd", {}, "Esc")));
+      cross(this.on.close));
   }
 
   /** The last step of starting a branch: what it's called, and which folder that makes it. */

@@ -1,7 +1,7 @@
 import type { Prompt, Section, Worker } from "../bridge/types.ts";
 import { carry, quickFor, type Gesture, type Reaction } from "./reactions.ts";
 import { fingers } from "./touch.ts";
-import { ago, briefOf, el, goalOf, letter, needsYou, own, post, roleTag, span, stateOf } from "./words.ts";
+import { ago, briefOf, cross, el, goalOf, letter, needsYou, own, post, roleTag, span, stateOf } from "./words.ts";
 
 type Handlers = {
   pictures: Record<Gesture, string>;
@@ -101,7 +101,7 @@ export class Panel {
     this.el.classList.remove("wordless");
     this.el.dataset.view = "card";
     this.el.replaceChildren(
-      el("header", {}, el("img", { src: portrait, alt: "" }), el("span", {}, section.name), ...roleTag(worker), el("button", { className: "close", onclick: this.on.close }, "Walk away ", el("kbd", {}, "Esc"))),
+      el("header", {}, el("img", { src: portrait, alt: "" }), el("span", {}, section.name), ...roleTag(worker), cross(this.on.close)),
       this.top,
       el("div", { className: "answer" }, this.ask, this.reacts),
       el("button", { className: "word", onclick: this.on.word }, "Have a word ", el("kbd", {}, "Enter")),
