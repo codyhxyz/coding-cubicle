@@ -7,7 +7,7 @@ export const MOODS: Record<Mood, { count: string; state: string; mark: string }>
   finished: { count: "finished", state: "Finished, not looked at yet", mark: "✓" },
   reading: { count: "just stopped", state: "Reading what they need", mark: "…" },
   working: { count: "working", state: "Working", mark: "" },
-  resting: { count: "resting", state: "Nothing needed from you", mark: "z" },
+  resting: { count: "resting", state: "Nothing needed from you", mark: "" },
   unknown: { count: "unclear", state: "herdr can't tell what they're doing", mark: "~" },
 };
 

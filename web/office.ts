@@ -118,12 +118,12 @@ const CORNERS: ((trim: string) => Piece[])[] = [
 export const corner = (which: number, trim: string) => merge(CORNERS[which % CORNERS.length]!(trim));
 
 const SCREEN_INK: Record<Mood, [background: string, ink: string]> = {
-  working: ["#0b2733", "#9fe3ef"],
-  asking: ["#b93a1b", "#ffffff"],
-  blocked: ["#8f1650", "#ffffff"],
-  finished: ["#1d4f86", "#eaf4ff"],
+  working: ["#0b2733", "#f7dc94"],
+  asking: ["#b8283f", "#ffffff"],
+  blocked: ["#b8283f", "#ffffff"],
+  finished: ["#0f766b", "#eafaf6"],
   reading: ["#2f4650", "#dbe8e8"],
-  resting: ["#0e1d26", "#4f7280"],
+  resting: ["#0e1d26", "#5f8a63"],
   unknown: ["#40464a", "#c4cbcd"],
 };
 const FONT = `"Archivo Variable"`;

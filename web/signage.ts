@@ -9,8 +9,9 @@ import { wrap } from "./office.ts";
 import { goalOf, MOODS, needsYou } from "./words.ts";
 
 const FONT = `"Archivo Variable"`;
-const INK = "#17302f", RED = "#c23c1c";
-const MOOD_INK: Record<Mood, string> = { asking: RED, blocked: "#a3195b", finished: "#2a5fa8", reading: "#4d6b78", working: "#2e7d5b", resting: "#8b9a97", unknown: "#5b6164" };
+const INK = "#17302f";
+/** The same colours as everywhere else on the page. */
+const colorOf = (mood: Mood) => getComputedStyle(document.documentElement).getPropertyValue(`--${mood}`);
 
 /** The lettering for one area: its name overhead, readable from every side, what it costs under that, and its goals on a board at the corner. */
 export class Signage {
@@ -72,7 +73,7 @@ export class Signage {
       g.drawImage(emblem, 6, 4, h - 22, h - 22);
       const right = waiting ? w - 92 : w - 18;
       if (waiting) {
-        g.fillStyle = RED;
+        g.fillStyle = colorOf("blocked");
         g.beginPath();
         g.arc(w - 50, h / 2 - 7, 36, 0, Math.PI * 2);
         g.fill();
@@ -101,10 +102,14 @@ export class Signage {
       g.font = `600 ${size}px ${FONT}`;
       let y = 108 + size * 1.45;
       for (const worker of workers) {
-        g.fillStyle = MOOD_INK[worker.mood];
+        // Nothing on their hands: a ring, as in herdr.
+        const ring = worker.mood === "resting" ? size * 0.15 : 0;
+        g.fillStyle = g.strokeStyle = colorOf(worker.mood);
+        g.lineWidth = ring;
         g.beginPath();
-        g.arc(28 + size * 0.45, y - size * 0.34, size * 0.45, 0, Math.PI * 2);
-        g.fill();
+        g.arc(28 + size * 0.45, y - size * 0.34, size * 0.45 - ring / 2, 0, Math.PI * 2);
+        if (ring) g.stroke();
+        else g.fill();
         g.fillStyle = "#fff";
         g.textAlign = "center";
         g.font = `800 ${size * 0.68}px ${FONT}`;

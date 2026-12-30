@@ -52,21 +52,21 @@ const PROPS = {
   letter: () => merge([
     piece(block, { color: PAPER }, { at: [0, 0.12, 0], size: [0.56, 0.38, 0.04] }),
     ...both((s) => piece(box, { color: "#cfc6b2" }, { at: [0.135 * s, 0.18, 0.022], size: [0.33, 0.018, 0.006], turn: [0, 0, 0.62 * s] })),
-    piece(ball, { color: "#e2431e", gloss: 0.6 }, { at: [0, 0.1, 0.025], size: [0.06, 0.06, 0.03] }),
+    piece(ball, { color: "#dc3a55", gloss: 0.6 }, { at: [0, 0.1, 0.025], size: [0.06, 0.06, 0.03] }),
   ]),
   /** A stop sign: nothing moves until you approve. */
   paddle: () => merge([
     piece(rod, { color: WOOD }, { at: [0, 0.12, 0], size: [0.026, 0.5, 0.026] }),
     piece(new THREE.CylinderGeometry(1, 1, 1, 8).rotateY(Math.PI / 8), { color: "#ffffff" }, { at: [0, 0.6, 0], size: [0.36, 0.05, 0.36], turn: [Math.PI / 2, 0, 0] }),
-    piece(new THREE.CylinderGeometry(1, 1, 1, 8).rotateY(Math.PI / 8), { color: "#b3126b", glow: 0.35 }, { at: [0, 0.6, 0], size: [0.32, 0.07, 0.32], turn: [Math.PI / 2, 0, 0] }),
+    piece(new THREE.CylinderGeometry(1, 1, 1, 8).rotateY(Math.PI / 8), { color: "#cf2f49", glow: 0.35 }, { at: [0, 0.6, 0], size: [0.32, 0.07, 0.32], turn: [Math.PI / 2, 0, 0] }),
     piece(block, { color: "#ffffff", glow: 0.5 }, { at: [0, 0.67, 0], size: [0.08, 0.24, 0.1] }),
     piece(block, { color: "#ffffff", glow: 0.5 }, { at: [0, 0.47, 0], size: [0.08, 0.075, 0.1] }),
   ]),
   parcel: () => merge([
     piece(block, { color: ["#cf9a5c", "#eec48a"] }, { at: [0, 0.2, 0], size: [0.5, 0.4, 0.44] }),
-    piece(box, { color: "#1f6fd1", gloss: 0.4 }, { at: [0, 0.2, 0], size: [0.1, 0.415, 0.455] }),
-    piece(box, { color: "#1f6fd1", gloss: 0.4 }, { at: [0, 0.2, 0], size: [0.515, 0.415, 0.09] }),
-    ...both((s) => piece(ring, { color: "#3f8be6", gloss: 0.4 }, { at: [0.09 * s, 0.46, 0], size: [0.09, 0.06, 0.12], turn: [0, 0, 0.5 * s] })),
+    piece(box, { color: "#1aa595", gloss: 0.4 }, { at: [0, 0.2, 0], size: [0.1, 0.415, 0.455] }),
+    piece(box, { color: "#1aa595", gloss: 0.4 }, { at: [0, 0.2, 0], size: [0.515, 0.415, 0.09] }),
+    ...both((s) => piece(ring, { color: "#4fc4b5", gloss: 0.4 }, { at: [0.09 * s, 0.46, 0], size: [0.09, 0.06, 0.12], turn: [0, 0, 0.5 * s] })),
   ]),
 } satisfies Record<string, () => THREE.BufferGeometry>;
 type Prop = keyof typeof PROPS;
