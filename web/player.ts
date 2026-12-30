@@ -20,7 +20,7 @@ const STROLL = 12;
 
 export type View = { x: number; z: number; yaw: number; pitch: number };
 type Trip = { from: View; to: View; seconds: number; t: number };
-type Surroundings = { solids: () => Rect[]; typing: () => boolean; step: () => void };
+type Surroundings = { solids: () => Rect[]; typing: () => boolean; speaking: () => boolean; step: () => void };
 
 const STEPS: Record<string, [side: number, ahead: number, turn: number]> = {
   KeyW: [0, 1, 0], KeyS: [0, -1, 0], KeyA: [-1, 0, 0], KeyD: [1, 0, 0],
@@ -119,7 +119,8 @@ export class Player {
       const [s, a, t] = STEPS[key] ?? [0, 0, 0];
       side += s; ahead += a; turn += t;
     }
-    const speed = (this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") ? RUN : WALK) / Math.max(1, Math.hypot(side, ahead));
+    const running = !this.world.speaking() && (this.keys.has("ShiftLeft") || this.keys.has("ShiftRight")); // while you speak, Shift is for who hears it
+    const speed = (running ? RUN : WALK) / Math.max(1, Math.hypot(side, ahead));
     // Up to speed in about a tenth of a second, and stopped even sooner.
     this.pace.lerp(new THREE.Vector2(side * speed, ahead * speed), 1 - Math.exp(-dt * (side || ahead ? 18 : 24)));
     if (this.pace.lengthSq() < 0.001) this.pace.set(0, 0);

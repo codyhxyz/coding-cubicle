@@ -24,7 +24,8 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 |---|---|
 | `W` `A` `S` `D` and the mouse | Walk and look. Hold `Shift` to run. |
 | Click an agent | Go to them and talk |
-| Hold `V` | Talk out loud to the nearest agent within 5 metres. It's sent when you let go. |
+| Hold `V` | Talk out loud to the agent you're with or looking at, or else the nearest one within 5 metres. It's sent when you let go. |
+| Hold `Shift` + `V` | Talk to every agent within 5 metres. You can add or let go of `Shift` while you talk. Whoever will get it lights up. |
 | `1` | Hold up your clipboard, or put it away. While you hold it, CPU and memory hang under every workspace's sign and over every agent in the area you're in. Look at an agent to see its processes. |
 | `,` | Settings, where you can change the hearing range |
 | `N` | Go to whoever has waited longest |

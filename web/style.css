@@ -60,6 +60,10 @@ i { flex: none; display: block; width: 14px; height: 14px; border-radius: 50%; b
 .label .load + .load em { width: 48px; text-align: right; font-weight: 500; }
 .label .load .hog { color: var(--asking); }
 
+/* They hear what you're saying. */
+.label.hears { background: var(--ink); color: #fff; box-shadow: 0 0 0 3px #ffd84d; }
+.label.hears :is(small, .how, .load, .load em) { color: inherit; }
+
 .role { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 8px; background: #8d5c3a; color: #fff; font-size: 11px; font-weight: 700; line-height: 16px; vertical-align: 1px; }
 
 /* Only while you're not walking. */
@@ -179,7 +183,13 @@ body:not([data-mode="paused"]) #how { display: none; }
 #settings input { width: 100%; margin: 0; accent-color: var(--ink); }
 #settings output { font-weight: 650; text-align: right; }
 
-#status { position: fixed; z-index: 3; left: 50%; top: 16px; translate: -50% 0; max-width: min(620px, 80vw); padding: 9px 18px 10px; border-radius: 20px; background: var(--ink); color: #fff; font-weight: 600; text-align: center; overflow-wrap: anywhere; pointer-events: none; }
+#top { position: fixed; z-index: 3; left: 50%; top: 16px; translate: -50% 0; display: grid; justify-items: center; gap: 6px; width: max-content; max-width: min(620px, 80vw); pointer-events: none; }
+#top > * { padding: 9px 18px 10px; border-radius: 20px; background: var(--ink); color: #fff; font-weight: 600; text-align: center; overflow-wrap: anywhere; }
+#loading { display: flex; align-items: center; gap: 12px; }
+#loading progress { appearance: none; width: 160px; height: 8px; border: 0; border-radius: 4px; overflow: hidden; background: rgb(255 255 255 / 0.25); }
+#loading progress::-webkit-progress-bar { background: rgb(255 255 255 / 0.25); }
+#loading progress::-webkit-progress-value { background: #ffd84d; }
+#loading progress::-moz-progress-bar { background: #ffd84d; }
 #status:empty { display: none; }
 
 #trouble { position: fixed; left: 50%; top: 50%; translate: -50% -50%; max-width: 420px; padding: 16px 20px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 16px; }

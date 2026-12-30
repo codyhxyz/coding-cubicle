@@ -31,7 +31,7 @@ export class Settings {
     this.el.replaceChildren(
       el("header", {}, el("h1", {}, "Settings"), el("button", { className: "close", onclick: this.close }, "Close ", el("kbd", {}, "Esc"))),
       el("label", {}, el("b", {}, "Hearing range"), range, metres),
-      el("p", {}, "Hold ", el("kbd", {}, "V"), " to talk to the nearest agent in range."));
+      el("p", {}, "Hold ", el("kbd", {}, "Shift"), el("kbd", {}, "V"), " and every agent in range hears you. ", el("kbd", {}, "V"), " alone is for one agent."));
     this.el.hidden = false;
     range.focus();
   }

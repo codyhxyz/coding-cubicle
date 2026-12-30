@@ -18,7 +18,7 @@
         <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Walk, and hold Shift to run</dd>
         <dt>Mouse</dt><dd>Look around, or turn with <kbd>←</kbd> <kbd>→</kbd></dd>
         <dt>Click an agent</dt><dd>Talk to them</dd>
-        <dt class="speaking">Hold <kbd>V</kbd></dt><dd class="speaking">Talk out loud to the nearest agent</dd>
+        <dt>Hold <kbd>V</kbd></dt><dd>Talk out loud to an agent, or with Shift to everyone nearby</dd>
         <dt><kbd>Esc</kbd></dt><dd>Get your mouse back</dd>
       </dl>
       <dl class="finger">
@@ -31,7 +31,10 @@
     <div id="map" role="dialog" aria-label="Map" hidden></div>
     <div id="menu" role="dialog" aria-label="Hire or fire" hidden></div>
     <div id="settings" role="dialog" aria-label="Settings" hidden></div>
-    <p id="status" role="status"></p>
+    <div id="top">
+      <p id="status" role="status"></p>
+      <label id="loading" hidden>Loading speech to text <progress max="1"></progress></label>
+    </div>
     <aside id="panel" aria-label="Conversation" hidden></aside>
     <p id="trouble" role="alert" hidden></p>
     <script type="module" src="./main.ts"></script>

@@ -5,13 +5,14 @@ import { Labels } from "./labels.ts";
 import { areasOf } from "./areas.ts";
 import { Clipboard } from "./clipboard.ts";
 import { FloorMap } from "./map.ts";
+import { hear, load, loading } from "./ears.ts";
 import { Menu } from "./menu.ts";
 import { record } from "./microphone.ts";
 import { Panel } from "./panel.ts";
 import { focalOf, fovOf, Player, type View } from "./player.ts";
 import { Settings } from "./settings.ts";
 import { fingers, touch } from "./touch.ts";
-import { el, goalOf, letter, needsYou, own, post, span, typing } from "./words.ts";
+import { agents, audience, el, goalOf, letter, needsYou, own, post, span, typing } from "./words.ts";
 import { World } from "./world.ts";
 
 /**
@@ -26,6 +27,7 @@ const bar = $("bar");
 const fade = $("fade");
 const trouble = $("trouble");
 const status = $("status");
+const progress = $("loading");
 
 const START: View = { x: ELEVATOR.x, z: ELEVATOR.z - 1, yaw: 0, pitch: -0.03 };
 /** This close, someone you look straight at looks up. */
@@ -65,6 +67,7 @@ const clipboard = new Clipboard(world.renderer, { changed: showLoad, say });
 const player = new Player(canvas, {
   solids: () => world.solids,
   typing,
+  speaking: () => speech !== null && !speech.release.signal.aborted,
   step: () => mode !== "walking" && resume(),
 });
 
@@ -75,6 +78,7 @@ function enter(next: Mode) {
   if (next !== "map") map.close();
   if (next !== "menu") menu.close();
   if (next !== "settings") settings.hide();
+  if (next === "walking" && !fingers) load(); // phones wait until you hold the button, to spare their data
   redraw();
 }
 
@@ -165,32 +169,33 @@ async function fire(worker: Worker) {
 }
 
 const onFoot = () => mode === "walking" || mode === "paused";
-/** Whoever would hear you if you spoke now. */
+/** Whoever would hear you if you spoke now: who you're with, else who you're looking at, else the nearest. */
 let near: string | null = null;
-/** Whoever you're speaking to out loud, until they have it. They keep listening even if you walk off. */
-let speech: { paneId: string; release: AbortController } | null = null;
+/**
+ * What you're saying out loud, until they have it. `to` keeps listening even if you look away or walk off.
+ * With `crowd` it's everyone in range instead, wherever you walk. `hears` is settled when you let go.
+ */
+let speech: { to: string; crowd: boolean; hears: string[]; release: AbortController } | null = null;
+let spoken = false;
 
-async function speak() {
+async function speak(crowd: boolean) {
+  if (speech || !(onFoot() || mode === "talking")) return;
   const worker = town.workers.find((w) => w.paneId === near);
-  if (speech || !onFoot()) return;
   if (!worker) return say("No agent is close enough to hear you");
-  const { paneId } = worker;
-  const release = new AbortController();
-  speech = { paneId, release };
-  drawBar();
+  const mine = (speech = { to: worker.paneId, crowd, hears: [] as string[], release: new AbortController() });
+  spoken = true;
+  clearTimeout(narrowing);
+  load();
+  reach();
+  showReach();
   try {
-    pickable(worker);
+    if (!crowd) pickable(worker);
     say("Turning the microphone on…", true);
-    const sound = await record(release.signal, () => say(`Listening: ${goalOf(worker)}`, true));
+    const sound = await record(mine.release.signal, () => say(listening(), true));
     if (!sound) return say("Hold V for as long as you talk");
     say("Writing down what you said…", true);
-    const { text } = await post<{ text: string }>("/hear", sound);
-    if (!text) return say("Nothing was sent: no words in that");
-    const now = town.workers.find((w) => w.paneId === paneId);
-    if (!now) throw new Error("they left");
-    pickable(now);
-    await post(...letter(paneId, now.prompt, text));
-    say(`They heard: ${text}`);
+    const text = await hear(sound);
+    say(text ? await deliver(mine, text) : "Nothing was sent: no words in that");
   } catch (error) {
     say(`Nothing was sent: ${(error as Error).message}`);
   } finally {
@@ -199,12 +204,83 @@ async function speak() {
   }
 }
 
+/** Keeps up with who hears you, while you hold the key. */
+function reach() {
+  if (!speech || speech.release.signal.aborted) return;
+  const hears = audience(town.workers, speech, world.within(settings.hearing, player.camera)).hears.map((w) => w.paneId);
+  if (hears.join() === speech.hears.join()) return;
+  speech.hears = hears;
+  showReach();
+}
+
+function showReach() {
+  if (status.textContent?.startsWith(LISTENING)) say(listening(), true);
+  drawBar();
+}
+
+const LISTENING = "Listening: ";
+function listening() {
+  const { hears, busy } = audience(town.workers, speech!, world.within(settings.hearing, player.camera));
+  const left = busy.length ? `. ${agents(busy.length)} at a prompt won't hear this` : "";
+  return LISTENING + (speech!.crowd ? agents(hears.length) + left : hears.map(goalOf).join());
+}
+
+async function deliver({ to, crowd, hears }: NonNullable<typeof speech>, text: string) {
+  if (!crowd) {
+    const worker = town.workers.find((w) => w.paneId === to);
+    if (!worker) throw new Error("they left");
+    pickable(worker);
+    await post(...letter(to, worker.prompt, text));
+    return `They heard: ${text}`;
+  }
+  const free = audience(town.workers, { to, crowd }, hears).hears;
+  if (!free.length) throw new Error("no agent in range could hear you");
+  const sent = await Promise.allSettled(free.map(({ paneId }) => post("/tell", { paneId, text })));
+  const lost = sent.filter((one) => one.status === "rejected");
+  if (lost.length === free.length) throw lost[0]!.reason;
+  const missed = hears.length - free.length + lost.length;
+  return `${agents(free.length - lost.length)} heard: ${text}${missed ? ` (${missed} didn't${lost[0] ? `: ${lost[0].reason.message}` : ""})` : ""}`;
+}
+
+let narrowing: Timer | undefined;
+/** Shift makes it everyone in range. Nobody lets go of two keys at the same moment, so letting go of Shift only counts if you keep talking. */
+function widen(crowd: boolean) {
+  clearTimeout(narrowing);
+  const change = () => {
+    if (!speech || speech.release.signal.aborted) return;
+    speech.crowd = crowd;
+    reach();
+    showReach(); // even if it's the same one agent
+  };
+  if (crowd) change();
+  else narrowing = setTimeout(change, 300);
+}
+
+/** In the reply box V is a letter, unless the box is empty and you hold it. */
+let holding: Timer | undefined;
+function holdToTalk(event: KeyboardEvent) {
+  const box = event.target;
+  if (event.key === "Shift" || event.repeat) return;
+  clearTimeout(holding);
+  if (event.code !== "KeyV" || event.metaKey || event.ctrlKey || event.altKey || mode !== "talking") return;
+  if (!(box instanceof HTMLTextAreaElement) || box.value) return;
+  holding = setTimeout(() => {
+    box.value = "";
+    box.dispatchEvent(new Event("input")); // so it isn't kept as a draft either
+    speak(event.shiftKey);
+  }, 300);
+}
+
 /** Words typed at a menu that takes none would press its keys. */
 function pickable({ prompt }: Worker) {
   if (prompt && !own(prompt)) throw new Error("they need you to pick an option. Click them to see it");
 }
 
-const hush = () => speech?.release.abort();
+function hush() {
+  clearTimeout(holding);
+  reach(); // whoever is lit now is who gets it
+  speech?.release.abort();
+}
 
 let quiet: Timer | undefined;
 /** One line at the top. It goes away by itself, unless something is still going on. */
@@ -236,7 +312,7 @@ function next(): Worker | undefined {
 function drawBar() {
   const worker = next();
   const section = town.sections.find((s) => s.id === worker?.sectionId);
-  const listener = town.workers.find((w) => w.paneId === (speech?.paneId ?? (onFoot() ? near : null)));
+  const listener = town.workers.find((w) => w.paneId === (speech?.to ?? near));
   const focused = [...bar.children].indexOf(document.activeElement!);
   const buttons = [
     ...(worker && section ? [el("button", { className: "next", onclick: () => visit(worker.paneId) },
@@ -248,7 +324,8 @@ function drawBar() {
     el("button", { onclick: () => openMenu("fire") }, el("kbd", {}, "F"), "Fire"),
     el("button", { onclick: toggleClipboard, ariaPressed: String(clipboard.held) }, el("kbd", {}, "1"), "Clipboard"),
     el("button", { className: "settings", onclick: () => (settings.open ? resume() : openSettings()) }, el("kbd", {}, ","), "Settings"),
-    ...(listener ? [el("button", { className: `voice${speech ? " on" : ""}`, onpointerdown: speak }, el("kbd", {}, "V"), el("span", {}, `Hold to talk: ${goalOf(listener)}`))] : []),
+    ...(speech || listener ? [el("button", { className: `voice${speech ? " on" : ""}`, onpointerdown: (event: PointerEvent) => speak(event.shiftKey) }, el("kbd", {}, "V"),
+      el("span", {}, speech?.crowd ? `Talking to ${agents(speech.hears.length)}` : `${speech ? "Talking to" : "Hold to talk"}: ${listener ? goalOf(listener) : "they left"}`))] : []),
   ];
   if (worker) buttons[0]!.dataset.mood = worker.mood;
   bar.replaceChildren(...buttons);
@@ -265,11 +342,14 @@ function redraw() {
 }
 
 document.addEventListener("keydown", (event) => {
+  if (event.key === "Shift") widen(true);
+  if (event.code === "KeyV" && speech) event.preventDefault(); // or it types itself while you talk
+  holdToTalk(event);
   if (event.key === "Escape" && mode === "menu" && menu.back()) return;
   if (event.key === "Escape" && (mode === "talking" || mode === "map" || mode === "menu" || mode === "settings")) return resume();
   if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || typing()) return;
   if (event.code === "KeyM") map.open ? resume() : openMap();
-  if (event.code === "KeyV") speak();
+  if (event.code === "KeyV") speak(event.shiftKey);
   if (event.code === "Comma") settings.open ? resume() : openSettings();
   if (event.code === "KeyH") openMenu("hire");
   if (event.code === "KeyF") openMenu("fire");
@@ -289,8 +369,12 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-document.addEventListener("keyup", (event) => event.code === "KeyV" && hush());
+document.addEventListener("keyup", (event) => {
+  if (event.code === "KeyV") hush();
+  if (event.key === "Shift") widen(false);
+});
 addEventListener("pointerup", hush);
+addEventListener("pointercancel", hush);
 addEventListener("blur", hush);
 
 if (fingers) {
@@ -345,18 +429,23 @@ function frame(ms: number) {
   followLock();
   moving = player.update(dt);
   const seen = world.inView(player.camera);
-  const nearest = world.nearest(player.camera, settings.hearing);
+  aimed = mode === "walking" && !fingers ? world.aimedAt(player.camera, seen) : null;
+  const nearest = picked ?? (onFoot() ? (aimed ?? world.within(settings.hearing, player.camera)[0] ?? null) : null);
   if (nearest !== near) {
     near = nearest;
     drawBar();
   }
-  aimed = mode === "walking" && !fingers ? world.aimedAt(player.camera, seen) : null;
-  // The goals of the area you're at, and of whoever you look straight at. None while you talk to someone, read the map or have something open.
+  reach();
+  const part = spoken ? loading() : null;
+  progress.hidden = part === null;
+  if (part !== null) progress.querySelector("progress")!.value = part;
+  // The goals of the area you're at, and of whoever you look straight at. While you talk to someone, read the map or have something open, only of whoever else hears you.
   const here = world.areaBy(player);
   if (clipboard.held && here !== clipboard.at) showLoad();
-  const shown = !onFoot() ? [] : seen.filter((s) => (s.area === here && !clipboard.covers(s)) || s.paneId === aimed || s.paneId === speech?.paneId);
-  labels.frame(dt, shown, town.workers, aimed, canvas.clientWidth, clipboard);
-  const engaged = picked ?? speech?.paneId ?? (aimed && world.distanceTo(aimed, player.camera) < HELLO ? aimed : null);
+  const hears = speech?.hears ?? [];
+  const shown = seen.filter((s) => (onFoot() && ((s.area === here && !clipboard.covers(s)) || s.paneId === aimed)) || (hears.includes(s.paneId) && s.paneId !== picked));
+  labels.frame(dt, shown, town.workers, aimed, hears, canvas.clientWidth, clipboard);
+  const engaged = picked ?? (speech && !speech.crowd ? speech.to : null) ?? (aimed && world.distanceTo(aimed, player.camera) < HELLO ? aimed : null);
   // With reduced motion everyone holds one pose, already settled.
   world.draw(still.matches ? 1 : ms / 1000, still.matches ? 9 : dt, player.camera, engaged);
   clipboard.draw(still.matches ? 9 : dt, onFoot());

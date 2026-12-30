@@ -35,8 +35,8 @@ export class Labels {
 
   constructor(private readonly layer: HTMLElement) {}
 
-  /** `aimed` is whoever you're looking straight at; theirs opens up. `costs` has what everyone costs, while you hold the clipboard. */
-  frame(dt: number, seen: Sighting[], workers: Worker[], aimed: string | null, width: number, costs: Costs) {
+  /** `aimed` is whoever you're looking straight at; theirs opens up. `hears` is whoever gets what you're saying; theirs light up. `costs` has what everyone costs, while you hold the clipboard. */
+  frame(dt: number, seen: Sighting[], workers: Worker[], aimed: string | null, hears: string[], width: number, costs: Costs) {
     for (const [paneId, label] of this.labels) {
       if (seen.some((s) => s.paneId === paneId)) continue;
       label.el.remove();
@@ -49,6 +49,7 @@ export class Labels {
     const sizes = shown.map(({ label }) => ({ w: label.el.offsetWidth, h: label.el.offsetHeight }));
     const boxes = stack(shown.map(({ sighting: { x, y } }, i) => ({ x: x - sizes[i]!.w / 2, y: y - sizes[i]!.h, ...sizes[i]! })), width);
     shown.forEach(({ sighting, label }, i) => {
+      label.el.classList.toggle("hears", hears.includes(sighting.paneId));
       // Glued to the head while you move; only shuffling past each other is eased.
       const offset = { x: boxes[i]!.x - sighting.x, y: boxes[i]!.y - sighting.y };
       const k = label.at ? 1 - Math.exp(-dt * 16) : 1;

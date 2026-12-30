@@ -188,10 +188,10 @@ export class World {
     return Math.hypot(head.x - camera.position.x, head.z - camera.position.z);
   }
 
-  /** Whoever is closest, whichever way you're looking. */
-  nearest(camera: THREE.PerspectiveCamera, within: number): string | null {
-    const near = [...this.desks.keys()].map((paneId) => ({ paneId, away: this.distanceTo(paneId, camera) })).filter(({ away }) => away <= within);
-    return near.sort((a, b) => a.away - b.away)[0]?.paneId ?? null;
+  /** Everyone this close, whichever way you're looking. Nearest first. */
+  within(metres: number, camera: THREE.PerspectiveCamera): string[] {
+    const near = [...this.desks.keys()].map((paneId) => ({ paneId, away: this.distanceTo(paneId, camera) })).filter(({ away }) => away <= metres);
+    return near.sort((a, b) => a.away - b.away).map(({ paneId }) => paneId);
   }
 
   /** Beside someone's chair, with them and their monitor together in what `panel` leaves of the screen: its left, or on a phone its top. */

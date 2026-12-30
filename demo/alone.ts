@@ -25,5 +25,3 @@ Object.assign(globalThis, {
   EventSource: Alone,
   fetch: async (path: string, { body }: { body: string }) => Response.json(answers[path]!(JSON.parse(body))),
 });
-// Nothing here can listen, so don't ask for the microphone either.
-Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: () => Promise.reject(new Error("Push-to-talk works in your own office, not in this demo")) } });

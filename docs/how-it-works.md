@@ -26,7 +26,7 @@ Firing closes the pane. The transcript stays on disk, and Haiku writes a post-mo
 
 ## Voice
 
-While you hold `V`, `web/microphone.ts` records; when you let go, `bridge/voice.ts` hands the recording to whisper.cpp and the words go to the agent like a typed message. The recording is never saved. If the agent's terminal is waiting on a choice that takes no words of yours, nothing is sent. The hearing range is kept in the browser.
+While you hold `V`, `web/microphone.ts` records; when you let go, `bridge/voice.ts` hands the recording to whisper.cpp and the words go to the agent like a typed message. The recording is never saved. If the agent's terminal is waiting on a choice that takes no words of yours, nothing is sent. With `Shift`, everyone in range gets the same message, except agents that are waiting at a prompt: what you tell everyone isn't an answer to it. The hearing range is kept in the browser.
 
 ## The clipboard
 
@@ -40,4 +40,4 @@ A new section takes the free area nearest the elevator, a hire takes the first f
 
 ## The demo and the film
 
-`demo/office.ts` is the invented office, and `demo/town.ts` is what happens in it. `bun demo` serves it. `bun site` builds the public one into `site/` with the office inside the page, so it needs no server and every visitor has their own; `bunx wrangler deploy` puts that online. `bun film` walks through it with a clock of its own, one picture per frame, and writes `docs/demo.gif`, `docs/social.png` and a `promo/` folder. It needs ffmpeg and `bunx playwright install chromium`.
+`demo/office.ts` is the invented office, and `demo/town.ts` is what happens in it. `bun demo` serves it. `bun site` builds the public one into `site/` with the office inside the page, so it needs no server and every visitor has their own. Speech to text runs in the page too: `demo/ears.ts` takes the place of `web/ears.ts`, and `demo/listen.ts` runs [Moonshine](https://huggingface.co/onnx-community/moonshine-base-ONNX) in a worker through [Transformers.js](https://huggingface.co/docs/transformers.js). Its 70 MB start downloading once you walk around, or on a phone once you hold the talk button; `bunx wrangler deploy` puts that online. `bun film` walks through it with a clock of its own, one picture per frame, and writes `docs/demo.gif`, `docs/social.png` and a `promo/` folder. It needs ffmpeg and `bunx playwright install chromium`.

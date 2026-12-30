@@ -5,15 +5,14 @@
         <p>Coding Cubicle is for people who run a lot of AI coding agents at once and lose track of who's doing what. Every agent gets a desk, and it's always the same desk. You walk around in first person, see what each one is working on, and talk to whoever needs you.</p>
         <p>A raised hand with a letter is a question. A stop sign is an approval or a plan waiting for you. A parcel by the chair is finished work you haven't looked at. Everyone else is busy or asleep, and you can leave them alone.</p>
         <h2>Try it here</h2>
-        <p>This office is invented and runs entirely in your browser, so nothing you type goes anywhere. Answer the cat, hire a manager, fire an agent. Reload and they're all back.</p>
+        <p>This office is invented and runs entirely in your browser, so nothing you type or say goes anywhere. Answer the cat, hire a manager, fire an agent. Reload and they're all back.</p>
+        <p>Hold V and talk to an agent out loud, or Shift and V to talk to everyone nearby. The first time, your browser downloads about 70 MB of speech to text.</p>
         <h2>Use it with your own agents</h2>
         <p>The real one runs on your computer. It shows the sessions you have open in <a href="https://herdr.dev">herdr</a>, a terminal workspace for coding agents. What you type goes straight to that agent, and agents you hire are new Claude Code sessions. It's free and open source.</p>
         <p><a href="https://github.com/codyhxyz/coding-cubicle">Get it on GitHub</a>, or see what else <a href="https://codyh.xyz/projects">Cody makes</a>.</p>
       </div>
     </details>
     <style>
-      /* Nothing here can listen. */
-      #bar .voice, #bar .settings, .speaking { display: none !important; }
       #about { position: fixed; z-index: 1; right: 14px; top: 14px; width: min(400px, calc(100vw - 28px)); pointer-events: none; }
       body:not([data-mode="paused"], [data-mode="walking"]) #about { display: none; }
       #about > * { pointer-events: auto; }

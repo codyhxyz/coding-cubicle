@@ -37,6 +37,14 @@ export const letter = (paneId: string, prompt: Prompt | null, text: string): [pa
   return option ? ["/answer", { paneId, text: prompt!.text, label: option.label, typed: text }] : ["/tell", { paneId, text }];
 };
 
+type Speech = { to: string; crowd: boolean };
+/** Who gets what you say out loud. In a crowd, whoever is at a prompt is left out: what you tell everyone isn't an answer to it. */
+export function audience(workers: Worker[], { to, crowd }: Speech, inRange: string[]) {
+  const near = workers.filter(({ paneId }) => (crowd ? inRange.includes(paneId) : paneId === to));
+  return { hears: near.filter((w) => !crowd || !w.prompt), busy: near.filter((w) => crowd && w.prompt) };
+}
+export const agents = (count: number) => `${count} agent${count === 1 ? "" : "s"}`;
+
 export function span(since: number) {
   const minutes = Math.round((Date.now() - since) / 60_000);
   if (minutes < 60) return `${Math.max(1, minutes)} min`;

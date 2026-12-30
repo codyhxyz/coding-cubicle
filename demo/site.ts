@@ -32,11 +32,16 @@ await mkdir(OUT, { recursive: true });
 const entry = join(ROOT, "web/index.site.html");
 await Bun.build({
   entrypoints: [entry],
-  files: { [entry]: page, [join(ROOT, "web/site.ts")]: 'import "../demo/alone.ts";\nimport "./main.ts";' },
+  files: {
+    [entry]: page,
+    [join(ROOT, "web/site.ts")]: 'import "../demo/alone.ts";\nimport "./main.ts";',
+    [join(ROOT, "web/ears.ts")]: 'export * from "../demo/ears.ts";',
+  },
   outdir: OUT,
   minify: true,
   naming: { entry: "index.[ext]", chunk: "[name]-[hash].[ext]", asset: "[name]-[hash].[ext]" },
 });
+await Bun.build({ entrypoints: [join(ROOT, "demo/listen.ts")], outdir: OUT, minify: true });
 await cp(join(ROOT, "docs/social.png"), join(OUT, "og.png"));
 await Bun.write(join(OUT, "robots.txt"), `User-agent: *\nAllow: /\n\nSitemap: ${HOST}sitemap.xml\n`);
 await Bun.write(join(OUT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${HOST}</loc></url></urlset>\n`);
