@@ -57,9 +57,9 @@ async function film() {
   await s.frames(45);
   await page.keyboard.down("KeyW");
   await s.look(0.98, -0.02, 34);
-  await s.frames(68);
+  await s.frames(86); // onto their carpet, or their bubble stays small
   await page.keyboard.up("KeyW");
-  await s.look(-0.6, -0.03, 32);
+  await s.look(-0.74, -0.03, 32);
   await s.frames(45);
   const aimed = await page.locator(".label.open b").textContent({ timeout: 1000 });
   if (!aimed?.startsWith(OFFICE[0]!.hires[0]!.goal)) throw new Error(`Looking at the wrong person: ${aimed}`);
