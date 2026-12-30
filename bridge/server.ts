@@ -5,6 +5,7 @@ import { digestKey, writeDigest } from "./digest.ts";
 import { openGate } from "./gate.ts";
 import { herdr, nameOf, snapshot, type HerdrAgent } from "./herdr.ts";
 import { answer, promptOf } from "./prompt.ts";
+import type { Place } from "./layout.ts";
 import { Seating } from "./seating.ts";
 import { branchFor, fromPodium, hire, reviewRequest, roleOf, runsOffice, sectionOf, short, speakerOf, writePostMortem, type Opening } from "./staff.ts";
 import { Transcript } from "./transcript.ts";
@@ -39,7 +40,7 @@ type Desk = {
 await mkdir(DATA, { recursive: true });
 const load = async (path: string) => ((await Bun.file(path).exists()) ? Bun.file(path).json() : {});
 const savedSeating = await load(SEATING_FILE);
-const seating = new Seating(savedSeating.homes, savedSeating.seats);
+const seating = new Seating(savedSeating.homes, savedSeating.seats, savedSeating.layout);
 /** Without the ones from before digests had facts in them. */
 const savedDigests: Record<string, { key: string; digest: Digest }> = Object.fromEntries(
   Object.entries<{ key: string; digest: Digest }>(await load(DIGEST_FILE)).filter(([, { digest }]) => digest.facts));
@@ -174,14 +175,17 @@ async function look(): Promise<Town> {
     new Map(agents.map((agent) => [agent.pane_id, sectionOf(agent)])),
     new Set(agents.filter((agent) => roleOf(agent) === "manager").map((agent) => agent.pane_id)),
   );
-  if (moved) await Bun.write(SEATING_FILE, JSON.stringify(seating, null, 1));
+  if (moved) await saveSeating();
   return {
     error: null,
     sections: sections.map((section) => seating.section(section)),
     workers: await Promise.all(agents.map((agent) => workerFor(agent, prompts.get(agent.pane_id) ?? null))),
+    layout: seating.layout,
     speaker: agents.some((agent) => agent.pane_id === speaker?.paneId) ? speaker : null,
   };
 }
+
+const saveSeating = () => Bun.write(SEATING_FILE, JSON.stringify(seating, null, 1));
 
 async function deliverMail(agents: HerdrAgent[]) {
   mail = mail.filter(({ to }) => agents.some((agent) => agent.pane_id === to));
@@ -247,7 +251,7 @@ async function fire(paneId: string) {
 async function tick() {
   const town = await look().catch((error: Error): Town => {
     console.error(error);
-    return { error: error.message, sections: [], workers: [], speaker: null };
+    return { error: error.message, sections: [], workers: [], layout: {}, speaker: null };
   });
   const next = JSON.stringify(town);
   if (next !== latest) {
@@ -343,6 +347,12 @@ Bun.serve({
     "/answer": { POST: act(answer) },
     "/address": { POST: act(address) },
     "/hire": { POST: act((opening: Opening) => hire(opening, `http://localhost:${PORT}`)) },
+    "/place": {
+      POST: act(async ({ area, thing, place }: { area: number; thing: string; place: Place }) => {
+        seating.move(area, thing, place);
+        await saveSeating();
+      }),
+    },
     "/fire": { POST: act(({ paneId }: Who) => fire(paneId)) },
     "/branch": {
       POST: act(async ({ name }: { name: string }) => {

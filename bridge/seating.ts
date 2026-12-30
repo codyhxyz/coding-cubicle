@@ -1,4 +1,5 @@
 import { AREAS, DESKS, FRONT_DESK, MANAGER, type Spot } from "./floor.ts";
+import { fits, keyOf, kindOf, numberOf, placeOf, roomFor, standing, onDesk, type Layout, type Place, type Plan } from "./layout.ts";
 import { OFFICE, type Section } from "./types.ts";
 
 /** How many the page can draw: twelve species in three coats, and the shapes in emblems.ts. */
@@ -8,11 +9,12 @@ const EMBLEMS = 20;
 type Home = { area: number; emblem: number };
 type Seat = Spot & { sectionId: string; look: number };
 
-/** Where everyone sits. Each section has its own area, and nobody changes desks unless you move them. */
+/** Where everyone sits. Each section has its own area, and nobody changes desks. `layout` is what you've moved. */
 export class Seating {
   constructor(
     readonly homes: Record<string, Home> = {},
     readonly seats: Record<string, Seat> = {},
+    readonly layout: Layout = {},
   ) {}
 
   /**
@@ -34,7 +36,42 @@ export class Seating {
       if (seat && !managers.has(id) && seat.desk === MANAGER) Object.assign(seat, this.freeDesk(sectionId));
       this.seats[id] ??= { ...(managers.has(id) && vacant ? { area, desk: MANAGER } : this.freeDesk(sectionId)), sectionId, look: leastUsed(LOOKS, Object.values(this.seats).map((seat) => seat.look)) };
     }
+    this.clearUp();
     return JSON.stringify(this) !== before;
+  }
+
+  private plan(area: number): Plan {
+    return { area, desks: Object.values(this.seats).filter((seat) => seat.area === area).map((seat) => seat.desk), layout: this.layout };
+  }
+
+  /** You move something. It has to be there, and to fit. */
+  move(area: number, thing: string, { x, z, turn }: Place) {
+    const plan = this.plan(area);
+    const there = this.used.has(area) && (onDesk(thing) ? plan.desks.includes(numberOf(thing)) && [`keepsake${numberOf(thing)}`, `mug${numberOf(thing)}`].includes(thing) : standing(area, plan.desks).includes(thing));
+    if (!there) throw new Error("it isn't there any more");
+    if (![x, z].every(Number.isFinite) || ![0, 1, 2, 3].includes(turn) || !fits(plan, thing, { x, z, turn })) throw new Error("it doesn't fit there");
+    this.layout[keyOf(area, thing)] = { x, z, turn };
+  }
+
+  /** What you moved is forgotten along with the area or the desk it was at. A new desk goes where there's room. */
+  private clearUp() {
+    for (const key of Object.keys(this.layout)) {
+      const [area, thing] = [Number(key.split("/")[0]), key.split("/")[1]!];
+      const itsDesk = kindOf(thing) === "desk" || onDesk(thing);
+      if (!this.used.has(area) || (itsDesk && !this.plan(area).desks.includes(numberOf(thing)))) delete this.layout[key];
+    }
+    for (const { area, desk } of Object.values(this.seats)) {
+      const [plan, key] = [this.plan(area), keyOf(area, `desk${desk}`)];
+      if (this.layout[key] || fits(plan, `desk${desk}`, placeOf(this.layout, area, `desk${desk}`))) continue;
+      const room = roomFor(plan, desk);
+      if (room) this.layout[key] = room;
+      // Not a gap left anywhere: everything goes back to how it was at first, when there was room for all.
+      else for (const other of Object.keys(this.layout)) if (other.startsWith(`${area}/`)) delete this.layout[other];
+    }
+  }
+
+  private get used() {
+    return new Set([...Object.values(this.homes), ...Object.values(this.seats)].map((held) => held.area));
   }
 
   section(section: { id: string; name: string }): Section {
@@ -43,8 +80,8 @@ export class Seating {
 
   /** The first area from the elevator that nobody has. */
   private emptyArea(): number {
-    const taken = new Set([...Object.values(this.homes), ...Object.values(this.seats)].map((held) => held.area));
-    const area = AREAS.findIndex((_, index) => !taken.has(index));
+    const { used } = this;
+    const area = AREAS.findIndex((_, index) => !used.has(index));
     if (area < 0) throw new Error(`All ${AREAS.length} areas are taken`);
     return area;
   }
@@ -60,7 +97,7 @@ export class Seating {
   }
 
   toJSON() {
-    return { homes: this.homes, seats: this.seats };
+    return { homes: this.homes, seats: this.seats, layout: this.layout };
   }
 }
 

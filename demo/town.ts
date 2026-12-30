@@ -32,6 +32,7 @@ export function invent(changed: () => void) {
         helpers: hire.helpers ?? [],
       };
     }),
+    layout: seating.layout,
     speaker: null,
   };
 
@@ -82,6 +83,15 @@ export function invent(changed: () => void) {
       return { heard: to!.length, missed: 0, why: "" };
     },
     "/hire": hire,
+    "/place": ({ area, thing, place }) => {
+      try {
+        seating.move(area, thing, place);
+      } catch (error) {
+        return { error: (error as Error).message };
+      }
+      changed();
+      return {};
+    },
     "/invite": () => ({ error: "this one is invented, and only here" }),
     "/fire": ({ paneId }) => {
       change(town.workers.filter((w) => w.paneId !== paneId));

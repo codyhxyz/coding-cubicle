@@ -2,10 +2,10 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Mood, Vitals } from "../bridge/types.ts";
 import type { Area } from "./areas.ts";
-import { signsAt, trimOf } from "./building.ts";
+import { signAt, trimOf } from "./building.ts";
 import { picture } from "./kit.ts";
 import { COOL, cpuShare, cpuText, GLASS, HOG, HOT, memoryShare, memoryText, sparkline, WARM, type Trend } from "./load.ts";
-import { wrap } from "./office.ts";
+import { BOARD, wrap } from "./office.ts";
 import { goalOf, MOODS, needsYou } from "./words.ts";
 
 const FONT = `"Archivo Variable"`;
@@ -29,7 +29,15 @@ export class Signage {
       mesh.geometry = mergeGeometries([0, 1, 2, 3].map((side) => new THREE.PlaneGeometry(1, 1).translate(0, 0, 0.5).rotateY((side * Math.PI) / 2)));
     }
     this.load.mesh.visible = false;
-    this.root.add(this.hanging.mesh, this.goals.mesh, this.load.mesh);
+    this.goals.mesh.position.set(0, BOARD.y - Math.sin(BOARD.tilt) * 0.03, Math.cos(BOARD.tilt) * 0.03);
+    this.goals.mesh.scale.set(BOARD.w, BOARD.h, 1);
+    this.goals.mesh.rotation.x = BOARD.tilt;
+    this.root.add(this.hanging.mesh, this.load.mesh);
+  }
+
+  /** Its goals go wherever the board goes. */
+  hangOn(board: THREE.Object3D) {
+    board.add(this.goals.mesh);
   }
 
   /** Null puts it away. */
@@ -59,7 +67,7 @@ export class Signage {
     if (key === this.key) return;
     this.key = key;
     const trim = trimOf(section.emblem);
-    const { hanging, board } = signsAt(area);
+    const hanging = signAt(area);
 
     this.hanging.mesh.position.set(hanging.x, hanging.y, hanging.z);
     this.hanging.mesh.scale.set(hanging.w, hanging.h, hanging.w);
@@ -87,9 +95,6 @@ export class Signage {
       title(g, section.name, h - 8, (h - 14) / 2, right - h + 8, 62);
     });
 
-    this.goals.mesh.position.set(board.x, board.y - Math.sin(board.tilt) * 0.03, board.z + Math.cos(board.tilt) * 0.03);
-    this.goals.mesh.scale.set(board.w, board.h, 1);
-    this.goals.mesh.rotation.x = board.tilt;
     this.goals.draw((g, w, h) => {
       g.fillStyle = "#f9fbfa";
       g.fillRect(0, 0, w, h);
@@ -128,6 +133,7 @@ export class Signage {
 
   leave() {
     this.root.removeFromParent();
+    this.goals.mesh.removeFromParent();
     for (const { mesh } of [this.hanging, this.goals, this.load]) {
       mesh.material.uniforms.map!.value.dispose();
       mesh.material.dispose();

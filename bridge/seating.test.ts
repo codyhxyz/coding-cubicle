@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { clear, GIRTH, keepClear } from "../web/walk.ts";
-import { AREAS, areaAt, areaNear, besides, DESKS, ELEVATOR, FRONT_DESK, furniture, groundAt, hallFor, inside, MANAGER, MIC, onPodium, PODIUM, wallsOf } from "./floor.ts";
+import { AREAS, areaAt, areaNear, DESKS, ELEVATOR, FRONT_DESK, groundAt, hallFor, inside, MANAGER, MIC, onPodium, PODIUM, wallsOf } from "./floor.ts";
+import { besides, furniture, roomAround } from "./layout.ts";
 import { Seating } from "./seating.ts";
 import { OFFICE } from "./types.ts";
 
@@ -63,7 +64,8 @@ test("you can walk from the elevator to everyone, and the walls hold", () => {
     const seats = Object.values(seating.seats);
     const areas = [...new Set([...Object.values(seating.homes), ...seats].map((held) => held.area))];
     const hall = hallFor(areas);
-    const solids = [...wallsOf(hall), ...furniture(areas, seats)];
+    const plans = areas.map((area) => ({ area, desks: seats.filter((seat) => seat.area === area).map((seat) => seat.desk), layout: seating.layout }));
+    const solids = [...wallsOf(hall), ...furniture(plans)];
 
     // Flood the floor in steps of 30 cm.
     const step = 0.3;
@@ -83,8 +85,10 @@ test("you can walk from the elevator to everyone, and the walls hold", () => {
     }
     expect(reached.has(key(Math.round(MIC.x / step), Math.round(MIC.z / step)))).toBe(true);
     for (const seat of seats) {
-      const visit = besides(seat);
-      expect(reached.has(key(Math.round(visit.x / step), Math.round(visit.z / step)))).toBe(true);
+      const visit = besides(seat, seating.layout)[0]!;
+      expect(roomAround(solids, GIRTH, visit)).toBe(true);
+      const corners = [Math.floor, Math.ceil].flatMap((i) => [Math.floor, Math.ceil].map((j) => key(i(visit.x / step), j(visit.z / step))));
+      expect(corners.some((corner) => reached.has(corner))).toBe(true);
       expect(areaNear(visit.x, visit.z, areas)).toBe(seat.area);
     }
   }

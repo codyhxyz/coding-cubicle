@@ -4,6 +4,8 @@ import { ELEVATOR, onPodium } from "../bridge/floor.ts";
 import { Labels, type Sighting } from "./labels.ts";
 import { areasOf } from "./areas.ts";
 import { Clipboard } from "./clipboard.ts";
+import type { Target } from "./furniture.ts";
+import { Grab } from "./grab.ts";
 import { Hands } from "./hands.ts";
 import { FloorMap } from "./map.ts";
 import { Menu } from "./menu.ts";
@@ -42,7 +44,7 @@ const CALM_FPS = 30;
 // Signs and screens are painted with this font, so it has to be here first.
 await Promise.all([500, 600, 700, 800].map((weight) => document.fonts.load(`${weight} 20px "Archivo Variable"`)));
 
-let town: Town = { error: null, sections: [], workers: [], speaker: null };
+let town: Town = { error: null, sections: [], workers: [], layout: {}, speaker: null };
 let mode: Mode = "paused";
 let picked: string | null = null;
 let aimed: string | null = null;
@@ -82,7 +84,23 @@ const player = new Player(canvas, {
   speaking: () => speech !== null && !speech.release.signal.aborted,
   step: () => mode !== "walking" && resume(),
   looking: () => !wheel.open,
+  laden: () => grab.busy,
 });
+const grab = new Grab(player, world, {
+  async put(target, place) {
+    world.leave(target, place);
+    try {
+      await post("/place", { ...target, place });
+    } catch (error) {
+      world.putBack(target);
+      say(`It's back where it was: ${(error as Error).message}`);
+    }
+  },
+  stuck: ({ area }) => say(`It has to stay in ${areasOf(town).find((a) => a.area === area)!.section.name}`),
+  refused: () => say("No room to turn it here"),
+});
+/** What you could take hold of right now. */
+let within: Target | null = null;
 const muzak = new Muzak({ changed: showChannel, trouble: say });
 showChannel();
 const wheel = new Wheel($("wheel"), {
@@ -96,6 +114,7 @@ const wheel = new Wheel($("wheel"), {
 
 function enter(next: Mode) {
   mode = next;
+  if (next !== "walking") grab.drop();
   wheel.hide();
   document.body.dataset.mode = next;
   if (next !== "talking") picked = null;
@@ -456,7 +475,10 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && mode === "menu" && menu.back()) return;
   if (event.key === "Escape" && (mode === "talking" || mode === "queue" || mode === "map" || mode === "menu" || mode === "settings")) return resume();
   if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || typing()) return;
-  if (event.code === "KeyR" && (onFoot() || mode === "talking")) wheel.press();
+  if (event.code === "KeyG" && grab.busy) grab.drop();
+  else if (event.code === "KeyG" && within) grab.take(within);
+  if (event.code === "KeyR" && grab.busy) grab.turn();
+  else if (event.code === "KeyR" && (onFoot() || mode === "talking")) wheel.press();
   if (event.code === "Enter" && mode === "talking" && !panel.chatting && document.activeElement?.tagName !== "BUTTON") {
     event.preventDefault(); // or it sends an empty line
     haveWord();
@@ -522,6 +544,7 @@ if (fingers) {
   canvas.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     if (!player.locked) resume();
+    else if (grab.busy) grab.drop();
     else if (atRadio()) muzak.next();
     else if (aimed) visit(aimed);
   });
@@ -549,6 +572,15 @@ function followLock() {
   if (locked && mode !== "walking") player.stop(); // you opened something before the browser was done
   if (!locked && mode === "walking") enter("paused");
 }
+/** What you can press, for whatever you're looking at or holding. */
+let pressable = "";
+function showKeys() {
+  const hints = grab.busy ? [["R", "Turn"], ["G", "Put down"]] : [...(aimed ? [["Click", "Talk"], ["R", "React"]] : []), ...(within ? [["G", "Grab"]] : [])];
+  keys.hidden = !hints.length;
+  if (String(hints) === pressable) return;
+  pressable = String(hints);
+  keys.replaceChildren(...hints.map(([key, what]) => el("span", {}, el("kbd", {}, key!), what!)));
+}
 /** The browser stops calling this when the page is hidden, so nothing is drawn then. */
 function frame(ms: number) {
   requestAnimationFrame(frame);
@@ -557,6 +589,7 @@ function frame(ms: number) {
   last = ms;
   followLock();
   moving = player.update(dt);
+  grab.frame(dt);
   followStage();
   if (picked) placeWheel(); // the card moves it along whenever anything above it grows
   const seen = world.inView(player.camera);
@@ -564,7 +597,7 @@ function frame(ms: number) {
   tag.hidden = !dial;
   if (dial) tag.style.transform = `translate(${Math.round(dial.x)}px, ${Math.round(dial.y)}px) translate(-50%, -100%)`;
   // Whoever you opened the wheel at stays the one it's for.
-  if (!wheel.open) aimed = mode === "walking" && !fingers && !dial ? world.aimedAt(player.camera, seen, labels.bubbles(seen), aimed) : null;
+  if (!wheel.open) aimed = mode === "walking" && !fingers && !dial && !grab.busy ? world.aimedAt(player.camera, seen, labels.bubbles(seen), aimed) : null;
   const nearest = picked ?? (onFoot() ? (aimed ?? earshot()[0] ?? null) : null);
   if (nearest !== near) {
     near = nearest;
@@ -579,7 +612,8 @@ function frame(ms: number) {
   const labelled = (s: Sighting) => (onFoot() && ((s.area === here && !s.behind && !clipboard.covers(s)) || s.paneId === town.speaker?.paneId)) || (hears.includes(s.paneId) && s.paneId !== picked);
   const target = (onFoot() && seen.find((s) => s.paneId === aimed)) || null;
   const shown = seen.filter((s) => s === target || labelled(s));
-  keys.hidden = !aimed;
+  within = mode === "walking" && !fingers && !dial && !grab.busy && !wheel.open ? world.thingAt(player.camera, aimed) : null;
+  showKeys();
   labels.frame(dt, shown, town, target && { paneId: target.paneId, full: target.area === here || player.camera.zoom > 1, passing: !labelled(target) }, hears, canvas.clientWidth, clipboard);
   // Under where you look, or under their bubble if you're looking at that.
   const theirs = labels.bubbles(shown).find(({ paneId }) => paneId === aimed);
@@ -588,7 +622,7 @@ function frame(ms: number) {
   const engaged = picked ?? (speech && !speech.crowd ? speech.to : null) ?? (aimed && world.distanceTo(aimed, player.camera) < HELLO ? aimed : null);
   // With reduced motion everyone holds one pose, already settled.
   world.draw(still.matches ? 1 : ms / 1000, still.matches ? 9 : dt, player.camera, engaged);
-  clipboard.draw(still.matches ? 9 : dt, onFoot() && !hands.busy); // you need that paw
+  clipboard.draw(still.matches ? 9 : dt, onFoot() && !hands.busy && !grab.busy); // you need that paw
   hands.draw(dt, still.matches, { w: canvas.clientWidth, h: canvas.clientHeight }, free());
 }
 requestAnimationFrame(frame);

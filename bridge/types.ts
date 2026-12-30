@@ -1,3 +1,5 @@
+import type { Layout } from "./layout.ts";
+
 /** What the bridge sends to the page. One full snapshot per change. */
 
 export type HerdrStatus = "idle" | "working" | "blocked" | "done" | "unknown";
@@ -82,6 +84,8 @@ export type Town = {
   error: string | null;
   sections: Section[];
   workers: Worker[];
+  /** Where you've moved the furniture, see layout.ts. */
+  layout: Layout;
   /** The agent on the podium, and what they're telling everyone. */
   speaker: { paneId: string; text: string } | null;
 };

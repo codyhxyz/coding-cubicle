@@ -55,7 +55,7 @@ const KEEPSAKES: (() => Piece[])[] = [
 ];
 
 /** A manager's is wooden, closed at the front, with a brass plate on it. */
-export function desk(look: number, trim: string, manager = false) {
+export function desk(manager = false) {
   const top: Paint = manager ? { color: WALNUT, on: "wood", tile: [2, 1], gloss: 0.5 } : { color: LAMINATE };
   const monitor = merge([
     piece(block, { color: [PUTTY_DARK, PUTTY] }, { at: [0, 0.37, -0.1], size: [0.74, 0.6, 0.2] }),
@@ -72,11 +72,36 @@ export function desk(look: number, trim: string, manager = false) {
     ...both((s) => piece(block, { color: manager ? shade(WALNUT, 0.75) : "#c3cac5" }, { at: [0.86 * s, DESK_TOP / 2 - 0.03, 0.95], size: [0.05, DESK_TOP - 0.06, 0.7] })),
     placed(monitor, [SCREEN.at[0], DESK_TOP, SCREEN.at[2]], SCREEN.turn, 1.12),
     piece(block, { color: [PUTTY_DARK, "#e9eadf"], on: "check", tile: [8, 4] }, { at: [0.22, DESK_TOP + 0.02, 0.68], size: [0.52, 0.04, 0.2], turn: [0, 0.12, 0] }),
-    piece(rod, { color: trim }, { at: [0.8, DESK_TOP + 0.07, 0.72], size: [0.05, 0.13, 0.05] }),
-    piece(ring, { color: trim }, { at: [0.8, DESK_TOP + 0.07, 0.655], size: [0.035, 0.04, 0.05], turn: [0, Math.PI / 2, 0] }),
-    placed(merge(KEEPSAKES[look % KEEPSAKES.length]!()), [0.68, DESK_TOP, 1.12], Math.PI),
   ]);
 }
+
+/** What else is on a desk. These stand on their own, so you can move them. */
+export const keepsake = (look: number) => KEEPSAKES[look % KEEPSAKES.length]!();
+export const mug = (trim: string) => [
+  piece(rod, { color: trim }, { at: [0, 0.07, 0], size: [0.05, 0.13, 0.05] }),
+  piece(ring, { color: trim }, { at: [0, 0.07, -0.065], size: [0.035, 0.04, 0.05], turn: [0, Math.PI / 2, 0] }),
+];
+
+/** The walls of one cubicle: high enough behind the desk to hide faces across it, lower at the sides. Square and down to the floor, or the desk's pale side flickers through at the edges. */
+export function booth(trim: string): Piece[] {
+  const cloth: Paint = { color: trim, on: "weave" };
+  const cap: Paint = { color: "#edf1ee" };
+  return [
+    piece(box, { ...cloth, tile: [2.9, 2] }, { at: [0, 0.73, 1.355], size: [1.96, 1.46, 0.07] }),
+    piece(block, cap, { at: [0, 1.48, 1.355], size: [2, 0.05, 0.1] }),
+    ...both((s) => [
+      piece(box, { ...cloth, tile: [1.2, 2] }, { at: [0.95 * s, 0.55, 0.91], size: [0.06, 1.1, 0.82] }),
+      piece(block, cap, { at: [0.95 * s, 1.12, 0.91], size: [0.09, 0.045, 0.86] }),
+    ]),
+  ];
+}
+
+/** The low board with an area's goals, before signage.ts letters it. */
+export const BOARD = { w: 1.3, h: 1.02, y: 0.88, tilt: -0.22 };
+export const goalBoard = (): Piece[] => [
+  ...both((s) => piece(box, { color: "#9aa8a4" }, { at: [s * 0.5, 0.3, -0.04], size: [0.05, 0.6, 0.05] })),
+  piece(box, { color: "#c4cfca" }, { at: [0, BOARD.y, 0], size: [BOARD.w + 0.06, BOARD.h + 0.06, 0.05], turn: [BOARD.tilt, 0, 0] }),
+];
 
 /** Turns with whoever is in it. A manager's has a high back and arms. */
 export const chair = (trim: string, manager = false) => {

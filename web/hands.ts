@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { merge, piece, shapes, snap, solid, type Vec } from "./kit.ts";
+import type { Grip } from "./furniture.ts";
 import type { Gesture } from "./reactions.ts";
 
 /**
@@ -28,17 +29,17 @@ const sleeve = () => merge([
 const bone = (length: number, thick: number) => () => piece(new THREE.CapsuleGeometry(thick, length, 5, 12), { color: DIGIT, on: "fur" }, { at: [0, length / 2, 0] });
 
 /** 0 is straight, 1 is all the way into the palm. */
-type Grip = {
+type Fist = {
   fingers: [index: number, middle: number, ring: number];
   spread?: number;
   /** How far the thumb stands off the hand, in radians, how far it's folded over the palm, and how far its tip straightens out again. */
   thumb: [out: number, fold: number, hook?: number];
 };
-type Hold = Grip & { at: Vec; fingersTo: Vec; palmTo: Vec };
+type Hold = Fist & { at: Vec; fingersTo: Vec; palmTo: Vec };
 type Move = { seconds: number; both?: boolean; hold: Hold | ((t: number) => Hold); act: (t: number, hand: THREE.Object3D) => void };
 
-const FIST: Grip["fingers"] = [1, 1, 1];
-const OPEN: Grip["fingers"] = [0.04, 0, 0.04];
+const FIST: Fist["fingers"] = [1, 1, 1];
+const OPEN: Fist["fingers"] = [0.04, 0, 0.04];
 /** A few quick pushes that die down. */
 const pulse = (t: number, times: number) => Math.max(0, Math.sin(t * Math.PI * 2 * times)) * (1 - t * 0.45);
 
@@ -159,6 +160,82 @@ class Pair {
     for (const hand of [this.right, this.left]) {
       hand.take(typeof hold === "function" ? hold(t) : hold);
       act(t, hand.root);
+    }
+  }
+}
+
+/** Bigger than for a gesture, because these are further away. */
+const BIG = 1.75;
+/** Your shoulders, from your eyes: to the side, down, and ahead. */
+const SHOULDER = { side: 0.3, down: 0.5, ahead: 0.06 };
+const UP = new THREE.Vector3(0, 1, 0);
+
+/**
+ * Your arms while you have hold of something. They're in the room itself, so what you hold hides the fingers behind it.
+ * Their frame is the side of the thing that's nearest you: x to your right, -z away from you.
+ */
+export class Arms {
+  readonly root = new THREE.Group();
+  private readonly pair = new Pair();
+  private readonly arms: { hand: Hand; arm: THREE.Mesh; side: 1 | -1 }[];
+  /** 0 is at your sides, 1 is all the way there. */
+  private out = 0;
+
+  constructor() {
+    this.arms = ([[this.pair.right, 1], [this.pair.left, -1]] as const).map(([hand, side]) => {
+      hand.sleeve.removeFromParent();
+      hand.root.scale.setScalar(BIG);
+      const arm = new THREE.Mesh(merge([
+        piece(rod, { color: ["#5f7f9f", "#3f5a78"], on: "weave", tile: [2, 6] }, { at: [0, 0.5, 0], size: [0.085, 1, 0.085] }),
+      ]), solid);
+      const cuff = new THREE.Mesh(piece(rod, { color: "#e9efec", on: "weave", tile: 2 }, { size: [0.098, 0.05, 0.09] }), solid);
+      arm.add(cuff);
+      hand.root.parent!.add(arm);
+      return { hand, arm, side };
+    });
+    this.root.add(this.pair.root);
+    this.root.visible = false;
+  }
+
+  /** Nothing in your paws. */
+  rest() {
+    this.out = 0;
+    this.root.visible = false;
+  }
+
+  /** By the sides of a box in the frame of `thing`, from wherever you are. */
+  take(dt: number, thing: THREE.Object3D, { w, d, ahead, y }: Grip, camera: THREE.Camera) {
+    this.root.visible = true;
+    this.out = Math.min(1, this.out + dt / 0.22);
+    const eased = 1 - (1 - this.out) ** 3;
+    thing.updateWorldMatrix(true, false);
+    const you = thing.worldToLocal(camera.position.clone());
+    const [x, z] = [you.x, you.z - ahead];
+    const along = Math.abs(x) - w / 2 > Math.abs(z) - d / 2;
+    const near = along ? new THREE.Vector3(Math.sign(x), 0, 0) : new THREE.Vector3(0, 0, Math.sign(z) || -1);
+    const [half, deep] = along ? [d / 2, w / 2] : [w / 2, d / 2];
+    const face = near.clone().multiplyScalar(deep).add(new THREE.Vector3(0, y, ahead));
+    const { root } = this.pair;
+    thing.localToWorld(root.position.copy(face));
+    root.quaternion.copy(thing.getWorldQuaternion(new THREE.Quaternion())).multiply(new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(near.x, near.z)));
+    root.updateWorldMatrix(true, false);
+
+    const yaw = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).setY(0).normalize();
+    const right = new THREE.Vector3().crossVectors(yaw, UP);
+    for (const { hand, arm, side } of this.arms) {
+      const shoulder = root.worldToLocal(camera.position.clone().addScaledVector(right, SHOULDER.side * side).addScaledVector(yaw, SHOULDER.ahead).addScaledVector(UP, -SHOULDER.down));
+      shoulder.x *= side; // the left one is in a mirror
+      const palm = half + 0.05;
+      hand.take({ fingers: [0.32, 0.3, 0.32], thumb: [0.35, 0.5, 0.2], at: [palm, 0, 0.03], fingersTo: [-0.12, 0.12, -1], palmTo: [-1, 0, 0] });
+      hand.root.position.lerpVectors(shoulder, hand.root.position.clone(), eased);
+      const wrist = hand.root.position.clone().add(new THREE.Vector3(0, -0.01, 0.03));
+      const reach = shoulder.clone().sub(wrist);
+      arm.position.copy(wrist);
+      arm.quaternion.setFromUnitVectors(UP, reach.clone().normalize());
+      const length = Math.max(0.01, reach.length());
+      arm.scale.set(1, length, 1);
+      arm.children[0]!.scale.set(1, 1 / length, 1);
+      arm.children[0]!.position.set(0, 0.025 / length, 0);
     }
   }
 }

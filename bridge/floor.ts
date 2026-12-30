@@ -1,5 +1,5 @@
 /**
- * The floor plan: one open floor, an area of carpet for every section, and straight aisles between them.
+ * The floor plan, without the furniture, which is in layout.ts: one open floor, an area of carpet for every section, and straight aisles between them.
  * Metres; north is -z and east is +x. You come out of the elevator in the south wall, at the end of the middle aisle.
  */
 
@@ -7,9 +7,6 @@ export const AREA = { w: 10.4, d: 8.4 };
 export const WALL = 0.2;
 /** The aisle you arrive in, the ones between other areas, and the open floor in front of the elevator. */
 const MIDDLE = 3.6, AISLE = 2.6, FRONT = 7.4;
-/** From the middle of a cluster to each chair, and from one desk to the next. */
-export const REACH = 1.35;
-export const DESK_WIDTH = 1.9;
 /** This close to an area's carpet, you're at that area. In the middle of any aisle you're at none. */
 const AT = 1.1;
 
@@ -44,7 +41,7 @@ export const AREAS = range(0, 5)
 /** Desks in the order they fill. The near row has its back to the elevator, so you walk up behind people and not into their faces. */
 export const DESKS = [true, false].flatMap((near) => [0, 1, -1].map((column) => ({ near, column })));
 
-/** The desk number of an area's manager: at the east end of the table, facing the team. */
+/** The desk number of an area's manager: at the east end, facing the team. */
 export const MANAGER = DESKS.length;
 
 export const around = (x: number, z: number, w: number, d: number): Rect => ({ x0: x - w / 2, z0: z - d / 2, x1: x + w / 2, z1: z + d / 2 });
@@ -72,48 +69,6 @@ export function areaAt(area: number) {
 /** The area you're standing at, if any. */
 export const areaNear = (x: number, z: number, areas: number[]) => areas.find((area) => inside(grow(areaAt(area).floor, AT), x, z)) ?? null;
 
-/** A desk's own frame: its chair is at the origin and whoever sits there faces +z. */
-export function deskAt({ area, desk }: Spot) {
-  const { x, z } = areaAt(area);
-  if (area === FRONT_DESK) return { x, z: ELEVATOR.z - 3.1, angle: Math.PI };
-  if (desk === MANAGER) return { x: x + 4.55, z, angle: -Math.PI / 2 };
-  const { near, column } = DESKS[desk]!;
-  return { x: x + column * DESK_WIDTH, z: z + (near ? REACH : -REACH), angle: near ? Math.PI : 0 };
-}
-
-export function fromDesk(spot: Spot, across: number, ahead: number) {
-  const { x, z, angle } = deskAt(spot);
-  return { x: x + Math.cos(angle) * across + Math.sin(angle) * ahead, z: z - Math.sin(angle) * across + Math.cos(angle) * ahead };
-}
-
-/** Where you stand to talk to someone: behind their chair, or beside a manager, whose back is to the edge of the carpet, on the side their thoughts don't float. */
-export const besides = (spot: Spot) => (spot.desk === MANAGER && spot.area !== FRONT_DESK ? fromDesk(spot, -2.2, -1.7) : fromDesk(spot, 0.05, -2.7));
-
-/** The divider down the middle of a cluster, end to end. */
-export function clusterAt(area: number, desks: number[]) {
-  const { x, z } = areaAt(area);
-  const columns = desks.map((desk) => DESKS[desk]!.column);
-  return { z, x0: x + (Math.min(...columns) - 0.5) * DESK_WIDTH, x1: x + (Math.max(...columns) + 0.5) * DESK_WIDTH };
-}
-
-/** The front corner on the side you come from: the emblem, and the goal board beside it. */
-export function frontOf(area: number) {
-  const { x, z, column, floor } = areaAt(area);
-  if (area === FRONT_DESK) return { board: { x: floor.x1 - 0.75, z: floor.z0 + 0.4, w: 1.3 }, emblem: { x: floor.x0 + 0.42, z: floor.z0 + 0.42 } };
-  const inward = -Math.sign(column);
-  return {
-    board: { x: x + inward * (AREA.w / 2 - 1.32), z: z + AREA.d / 2 - 0.1, w: 1.3 },
-    emblem: { x: x + inward * (AREA.w / 2 - 0.32), z: z + AREA.d / 2 - 0.32 },
-  };
-}
-
-/** The back corners, for furniture. */
-export const cornersOf = (area: number) => {
-  const { x, z, floor } = areaAt(area);
-  if (area === FRONT_DESK) return [{ x: floor.x1 - 0.6, z: floor.z1 - 0.6 }];
-  return [-1, 1].map((side) => ({ x: x + side * (AREA.w / 2 - 0.6), z: z - AREA.d / 2 + 0.6 }));
-};
-
 /** The whole floor, only as big as the areas in use. The elevator end never moves. */
 export function hallFor(areas: number[]): Rect {
   const floors = [0, 1, ...areas].map((area) => areaAt(area).floor);
@@ -132,24 +87,3 @@ export const wallsOf = ({ x0, z0, x1, z1 }: Rect): Rect[] => [
   { x0: x0 - WALL, x1: x0, z0, z1 },
   { x0: x1, x1: x1 + WALL, z0, z1 },
 ];
-
-/** Everything else you can bump into. */
-export function furniture(areas: number[], spots: Spot[]): Rect[] {
-  return [
-    around(RADIO.x, RADIO.z, RADIO.w, RADIO.d),
-    around(LECTERN.x, LECTERN.z, 0.8, 0.5),
-    ...areas.flatMap((area) => {
-      const { board, emblem } = frontOf(area);
-      return [around(board.x, board.z, board.w, 0.3), around(emblem.x, emblem.z, 0.7, 0.7), ...cornersOf(area).map(({ x, z }) => around(x, z, 0.9, 0.9))];
-    }),
-    ...[...Map.groupBy(spots.filter((spot) => spot.desk !== MANAGER), (spot) => spot.area)].map(([area, members]) => {
-      const { x0, x1, z } = clusterAt(area, members.map((m) => m.desk));
-      return { x0, x1, z0: z - 0.85, z1: z + 0.85 };
-    }),
-    ...spots.filter((spot) => spot.desk === MANAGER).map((spot) => {
-      const { x, z } = fromDesk(spot, 0, 0.94);
-      return spot.area === FRONT_DESK ? around(x, z, 1.9, 0.9) : around(x, z, 0.9, 1.9);
-    }),
-    ...spots.map((spot) => { const { x, z } = fromDesk(spot, 0.4, -0.05); return around(x, z, 0.7, 0.8); }),
-  ];
-}

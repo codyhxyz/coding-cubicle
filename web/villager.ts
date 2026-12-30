@@ -122,6 +122,8 @@ export class Villager {
   private engaged = false;
   /** You've fired them, and any moment now they'll be gone. */
   doomed = false;
+  /** You're moving their desk, with them at it. */
+  carried = false;
   private readonly phase: number;
   private readonly toYou = new THREE.Vector3();
   /** Where they are and where they should be. Null is their chair. */
@@ -214,10 +216,16 @@ export class Villager {
     return this.leaving && this.here === 0;
   }
 
+  carry(carried: boolean) {
+    if (carried === this.carried) return;
+    this.carried = carried;
+    this.dress();
+  }
+
   /** What they hold. Tools go down while they talk to you, and stay behind when they go somewhere. */
   private dress() {
     const seated = !this.at && !this.bound && !this.leaving;
-    const busy = seated && !this.engaged;
+    const busy = seated && !this.engaged && !this.carried;
     const doing = (which: Activity) => this.mood === "working" && this.activity === which;
     this.props.hammer.show(doing("build") && busy);
     this.props.job.show(doing("build") && !this.leaving);
@@ -276,7 +284,7 @@ export class Villager {
     // Measured from the desk round to the desk again, so walking behind them never spins them the long way.
     const behind = this.at ? this.ahead : Math.PI;
     const facing = behind + wrapAngle(Math.atan2(this.toYou.x, this.toYou.z) - behind);
-    const pose = this.doomed ? this.dreading(t, facing) : engaged ? this.talking(t, facing) : this.at ? this.speaking(t) : this.pose(t);
+    const pose = this.doomed ? this.dreading(t, facing) : this.carried && !this.at ? this.riding(t) : engaged ? this.talking(t, facing) : this.at ? this.speaking(t) : this.pose(t);
 
     const k = 1 - Math.exp(-dt * 9);
     const ease = (euler: THREE.Euler, [x, y, z]: Vec) => euler.set(euler.x + (x - euler.x) * k, euler.y + (y - euler.y) * k, euler.z + (z - euler.z) * k);
@@ -360,6 +368,11 @@ export class Villager {
     if (this.mood === "finished") return { ...p, turn: -0.3, head: [-0.05, 0, 0.08], face: "happy" };
     if (this.mood === "resting") return { ...p, lean: 0.16, head: [0.42 + Math.sin(t * 0.9) * 0.03, 0, 0.16], face: "asleep" };
     return this.mood === "reading" ? p : { ...p, face: "blank" };
+  }
+
+  /** Paws up, and enjoying it. */
+  private riding(t: number): Pose {
+    return { ...this.rest(t), lean: -0.06, head: [-0.1, 0, Math.sin(t * 5) * 0.08], right: [0, 0, -2.5 + Math.sin(t * 9) * 0.18], left: [0, 0, 2.5 + Math.sin(t * 8) * 0.18], tail: Math.sin(t * 9) * 0.3, face: "happy" };
   }
 
   /** They know. */

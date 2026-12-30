@@ -13,7 +13,7 @@ const FOV = 62;
 export const fovOf = ({ clientWidth: w, clientHeight: h }: HTMLElement) => Math.min(84, 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * Math.max(1, h / w))));
 /** How far away the screen is, in pixels, before any zoom: what turns an angle into a place on it. */
 export const focalOf = (screen: HTMLElement) => screen.clientHeight / 2 / Math.tan(THREE.MathUtils.degToRad(fovOf(screen) / 2));
-const WALK = 4.4, RUN = 8;
+const WALK = 4.4, RUN = 8, HAUL = 2.6;
 /**
  * How high you jump, in metres: your eyes stay just under the ceiling, even on the podium. Then what pulls on you on the way up, and harder on the way down,
  * so it's all over in under half a second and never floats.
@@ -28,7 +28,7 @@ const STROLL = 12;
 
 export type View = { x: number; z: number; yaw: number; pitch: number };
 type Trip = { from: View; to: View; seconds: number; t: number };
-type Surroundings = { solids: () => Rect[]; typing: () => boolean; speaking: () => boolean; step: () => void; /** Whether the mouse is your head right now. */ looking: () => boolean };
+type Surroundings = { solids: () => Rect[]; typing: () => boolean; speaking: () => boolean; step: () => void; /** Whether the mouse is your head right now. */ looking: () => boolean; /** Whether you have your paws full. */ laden: () => boolean };
 
 const STEPS: Record<string, [side: number, ahead: number, turn: number]> = {
   KeyW: [0, 1, 0], KeyS: [0, -1, 0], KeyA: [-1, 0, 0], KeyD: [1, 0, 0],
@@ -120,6 +120,21 @@ export class Player {
     return true;
   }
 
+  /** There in this many seconds, whatever is in between. */
+  glide(view: View, seconds: number) {
+    if (this.still.matches) return this.jump(view);
+    const { x, z, yaw, pitch } = this;
+    this.trip = { from: { x, z, yaw, pitch }, to: { ...view, yaw: yaw + wrapAngle(view.yaw - yaw) }, seconds, t: 0 };
+  }
+
+  /** On your way somewhere without using your feet. */
+  get carried() {
+    return this.trip !== null;
+  }
+  get walking() {
+    return this.pace.lengthSq() > 0;
+  }
+
   /** Returns true while the view is changing. */
   update(dt: number): boolean {
     const before = [this.x, this.z, this.yaw, this.pitch, this.stride, this.zoom.at, this.ground, this.air].join();
@@ -157,7 +172,7 @@ export class Player {
   }
 
   private leap() {
-    if (!this.air) this.rise = Math.sqrt(2 * UP * LEAP);
+    if (!this.air && !this.world.laden()) this.rise = Math.sqrt(2 * UP * LEAP);
   }
 
   /** In or out from wherever the last one got to, so a tap turns round halfway. */
@@ -178,8 +193,9 @@ export class Player {
       const [s, a, t] = STEPS[key] ?? [0, 0, 0];
       side += s; ahead += a; turn += t;
     }
-    const running = !this.world.speaking() && (this.keys.has("ShiftLeft") || this.keys.has("ShiftRight")); // while you speak, Shift is for who hears it
-    const speed = (running ? RUN : WALK) / Math.max(1, Math.hypot(side, ahead));
+    const laden = this.world.laden();
+    const running = !laden && !this.world.speaking() && (this.keys.has("ShiftLeft") || this.keys.has("ShiftRight")); // while you speak, Shift is for who hears it
+    const speed = (running ? RUN : laden ? HAUL : WALK) / Math.max(1, Math.hypot(side, ahead));
     // Up to speed in about a tenth of a second, and stopped even sooner.
     this.pace.lerp(new THREE.Vector2(side * speed, ahead * speed), 1 - Math.exp(-dt * (side || ahead ? 18 : 24)));
     if (this.pace.lengthSq() < 0.001) this.pace.set(0, 0);
