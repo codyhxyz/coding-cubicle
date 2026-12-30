@@ -24,6 +24,7 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 |---|---|
 | `W` `A` `S` `D` and the mouse | Walk and look. Hold `Shift` to run. |
 | Hold `C` or `Z` | Zoom in. Whoever you point at can be clicked and can hear you, however far away they are. |
+| Look at an agent | See what they need from you, even if that's nothing |
 | Click an agent | Go to them and see their goal, what they need from you and what that holds up |
 | `1` to `4` on their card | React with the paw under the question. Which ones are there depends on what the agent is up to. |
 | `Enter` | Have a word: the question, the facts you need to answer it, and a box to type in |

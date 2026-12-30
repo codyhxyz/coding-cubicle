@@ -1,6 +1,6 @@
 import type { Town, Usage, Vitals, Worker } from "../bridge/types.ts";
 import { cpuShare, cpuText, HOG, memoryShare, memoryText } from "./load.ts";
-import { el, goalOf, lineFor, MOODS, needsYou, roleTag, span } from "./words.ts";
+import { el, goalOf, lineFor, MOODS, needsYou, roleTag, stateOf, waitOf } from "./words.ts";
 
 /** Someone you can see, and where the top of their head is on screen. `behind` a divider, that's all of them there is to see. `metre` is how many pixels one is over there. */
 export type Sighting = { paneId: string; area: number; x: number; y: number; metre: number; away: number; behind: boolean };
@@ -35,7 +35,7 @@ export class Labels {
 
   constructor(private readonly layer: HTMLElement) {}
 
-  /** `aimed` is whoever you're looking straight at; theirs opens up. `hears` is whoever gets what you're saying; theirs light up. Whoever is on the podium has what they're saying under their goal. `costs` has what everyone costs, while you hold the clipboard. */
+  /** `aimed` is whoever you're looking straight at; theirs opens up and says what they need. `hears` is whoever gets what you're saying; theirs light up. Whoever is on the podium has what they're saying under their goal. `costs` has what everyone costs, while you hold the clipboard. */
   frame(dt: number, seen: Sighting[], { workers, speaker }: Town, aimed: string | null, hears: string[], width: number, costs: Costs) {
     for (const [paneId, label] of this.labels) {
       if (seen.some((s) => s.paneId === paneId)) continue;
@@ -67,24 +67,26 @@ export class Labels {
       this.labels.set(worker.paneId, label);
       this.layer.append(label.el);
     }
-    const waited = needsYou(worker) && worker.since ? `waiting ${span(worker.since)}` : "";
+    // Look at someone and the first thing you read is what they need from you, with their goal under it, where it was.
+    const need = open ? { state: stateOf(worker), wait: waitOf(worker), line: lineFor(worker) } : null;
+    const waited = !open && needsYou(worker) ? waitOf(worker) : "";
     const usage = usageOf(worker.paneId);
     const load = usage && machine ? [usage, ...(open ? usage.programs.slice(0, PROGRAMS) : [])].map((one) => ({
       name: "name" in one ? one.name + (one.count > 1 ? ` ×${one.count}` : "") : "",
       cpu: cpuText(one), memory: memoryText(one), busy: cpuShare(one, machine) >= HOG, heavy: memoryShare(one, machine) >= HOG,
     })) : [];
-    const key = JSON.stringify([goalOf(worker), worker.role, worker.mood, waited, open && lineFor(worker), speech, load]);
+    const key = JSON.stringify([goalOf(worker), worker.role, worker.mood, waited, need, speech, load]);
     if (key === label.key) return label;
     label.key = key;
     label.el.dataset.mood = worker.mood;
-    const line = speech ? `“${speech}”` : open ? lineFor(worker) : "";
     label.el.classList.toggle("speaking", speech !== "");
     label.el.classList.toggle("open", open);
     label.el.replaceChildren(
       el("i", { ariaLabel: MOODS[worker.mood].state }, MOODS[worker.mood].mark),
+      ...(need ? [el("div", { className: "need" }, el("strong", {}, need.state), ...(need.wait ? [" ", el("small", {}, need.wait)] : []), ...(need.line ? [el("p", {}, need.line)] : []))] : []),
       el("b", {}, ...roleTag(worker), goalOf(worker), ...(waited ? [" ", el("small", {}, waited)] : [])),
       ...load.map(({ name, cpu, memory, busy, heavy }) => el("div", { className: "load" }, el("span", {}, name || "CPU"), el("em", { className: busy ? "hog" : "" }, cpu), ...(name ? [] : [el("span", {}, "Memory")]), el("em", { className: heavy ? "hog" : "" }, memory))),
-      ...(line ? [el("p", {}, line)] : []),
+      ...(speech ? [el("p", {}, `“${speech}”`)] : []),
     );
     return label;
   }

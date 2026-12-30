@@ -16,7 +16,7 @@ import { Dial } from "./radio.ts";
 import { Signage } from "./signage.ts";
 import { bust, SEAT, TALL, Villager, type Stand } from "./villager.ts";
 import { clear } from "./walk.ts";
-import { goalOf } from "./words.ts";
+import { goalOf, stateOf } from "./words.ts";
 
 /** Sharp enough to read a goal board, soft enough to look like a console. */
 const MOST_PIXELS = 1.5;
@@ -93,7 +93,7 @@ export class World {
       desk.villager.go(speaking ? AT_MIC : null);
       const { x, z } = speaking ? AT_MIC : fromDesk(worker, SEAT[0], SEAT[2]);
       desk.head.set(x, TALL + (speaking ? AT_MIC.y - SEAT[1] : 0), z);
-      const key = JSON.stringify([worker.mood, goalOf(worker), worker.digest, worker.reading, worker.prompt]);
+      const key = JSON.stringify([stateOf(worker), worker.mood, goalOf(worker), worker.digest, worker.reading, worker.prompt]);
       if (key === desk.screenKey) continue;
       desk.screenKey = key;
       drawScreen(desk.screen, worker);

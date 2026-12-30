@@ -2,18 +2,26 @@ import { OFFICE, type Mood, type Prompt, type Worker } from "../bridge/types.ts"
 
 /** Most urgent first; also the order of the queue. */
 export const MOODS: Record<Mood, { count: string; state: string; mark: string }> = {
-  blocked: { count: "need a decision", state: "Waiting for your decision", mark: "!" },
-  asking: { count: "asking", state: "Waiting for your answer", mark: "?" },
-  finished: { count: "finished", state: "Finished, not looked at yet", mark: "✓" },
+  blocked: { count: "need a decision", state: "Needs your decision", mark: "!" },
+  asking: { count: "asking", state: "Needs your answer", mark: "?" },
+  finished: { count: "finished", state: "Finished, ready to check", mark: "✓" },
   reading: { count: "just stopped", state: "Reading what they need", mark: "…" },
-  working: { count: "working", state: "Working", mark: "" },
+  working: { count: "working", state: "Nothing needed, still working", mark: "" },
   resting: { count: "resting", state: "Nothing needed from you", mark: "" },
-  unknown: { count: "unclear", state: "herdr can't tell what they're doing", mark: "~" },
+  unknown: { count: "unclear", state: "Can't tell what they need", mark: "~" },
 };
 
 export const needsYou = (worker: Worker) => worker.mood === "blocked" || worker.mood === "asking";
 
-export const stateOf = ({ mood, lastPrompt }: Worker) => (mood === "resting" && !lastPrompt ? "Waiting for their first task" : MOODS[mood].state);
+/** What they need from you, in a few words. Everyone has an answer to that, also when it's nothing. */
+export function stateOf(worker: Worker) {
+  const { mood, prompt, digest, digestError, lastPrompt } = worker;
+  if (goneQuiet(worker)) return "May be stuck";
+  // Without their session read, "nothing" would be a guess. A prompt speaks for itself.
+  if (digestError && !prompt && mood !== "working" && mood !== "unknown") return "Couldn't read what they need";
+  if (mood === "resting" && !lastPrompt && !digest) return "Needs a first task";
+  return MOODS[mood].state;
+}
 
 export const goalOf = (worker: Worker) =>
   worker.digest?.goal ?? (worker.digestError ? "Couldn't read their goal" : worker.lastPrompt ? "Reading their goal…" : "No goal yet");
@@ -75,10 +83,17 @@ export const goneQuiet = ({ mood, since }: Worker) => mood === "working" && sinc
 /** The step they've got to, as their monitor has it: the job they're on, not the tool they happen to be using. */
 export const taskOf = ({ digest }: Worker) => digest?.tasks.findLast(({ state }) => state !== "todo")?.text ?? "";
 
+/** What goes with stateOf: the very thing they ask, or the step they're on. That one says so, or "Decide on the eggs" sounds like it's for you. */
 export function lineFor(worker: Worker) {
-  if (worker.mood === "working") return goneQuiet(worker) ? `Quiet for ${span(worker.since!)}` : taskOf(worker);
-  if (worker.mood === "reading") return `${MOODS.reading.state}…`;
-  return worker.mood === "unknown" ? "herdr can't tell" : briefOf(worker).ask;
+  if (worker.mood !== "working") return briefOf(worker).ask;
+  const task = taskOf(worker);
+  return task && `Now: ${task}`;
+}
+
+/** How long it has been like that, if that matters to you. */
+export function waitOf(worker: Worker) {
+  if (!worker.since) return "";
+  return needsYou(worker) ? `waiting ${span(worker.since)}` : goneQuiet(worker) ? `quiet for ${span(worker.since)}` : "";
 }
 
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: (Node | string)[]) {

@@ -1,7 +1,7 @@
 import type { Prompt, Section, Worker } from "../bridge/types.ts";
 import { carry, quickFor, type Gesture, type Reaction } from "./reactions.ts";
 import { fingers } from "./touch.ts";
-import { ago, briefOf, el, goalOf, goneQuiet, letter, lineFor, needsYou, own, post, roleTag, span, stateOf } from "./words.ts";
+import { ago, briefOf, el, goalOf, letter, needsYou, own, post, roleTag, span, stateOf } from "./words.ts";
 
 type Handlers = {
   pictures: Record<Gesture, string>;
@@ -119,7 +119,6 @@ export class Panel {
       el("h1", {}, goalOf(worker)),
       el("p", { className: "state" }, stateOf(worker) + waited),
       ...(digestError ? [el("p", {}, digestError)] : []),
-      ...(goneQuiet(worker) ? [el("p", {}, lineFor(worker))] : []),
       ...(helpers.length ? [el("p", {}, `${helpers.length} ${helpers.length > 1 ? "helpers" : "helper"} at work`)] : []));
     this.ask.className = ask ? "ask" : "";
     this.ask.replaceChildren(...(ask ? [el("p", {}, ask)] : []), ...(ask && heldUp ? [el("small", {}, "Holding up"), el("b", {}, heldUp)] : []));

@@ -1,7 +1,7 @@
 import type { Mood, Worker } from "../bridge/types.ts";
 import { shade } from "./animals.ts";
 import { both, merge, piece, placed, shapes, type Paint, type Piece, type Vec } from "./kit.ts";
-import { briefOf, goalOf, lineFor } from "./words.ts";
+import { briefOf, goalOf, stateOf } from "./words.ts";
 
 /** Office furniture. Desks are in their own frame: chair at the origin, sitter facing +z, their right hand at -x. */
 
@@ -148,8 +148,8 @@ export function drawScreen(canvas: HTMLCanvasElement, worker: Worker) {
   if (mood === "asking") say("Question for you", briefOf(worker).ask);
   else if (mood === "blocked") say("Needs your decision", briefOf(worker).ask);
   else if (mood === "finished") say("Finished", briefOf(worker).ask || goalOf(worker));
-  else if (mood === "reading") say("Just stopped", lineFor(worker));
-  else if (mood === "resting") say("Nothing needed", goalOf(worker));
+  else if (mood === "reading") say("Just stopped", `${stateOf(worker)}…`);
+  else if (mood === "resting") say(stateOf(worker), goalOf(worker));
   else if (mood === "unknown") {
     for (let i = 0; i < 1400; i++) {
       g.fillStyle = `rgb(${Array(3).fill(60 + ((i * 7919) % 150)).join()})`;
