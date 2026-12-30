@@ -239,8 +239,9 @@ let near: string | null = null;
 /**
  * What you're saying out loud, until they have it. `to` keeps listening even if you look away or walk off.
  * With `crowd` it's everyone in range instead, wherever you walk. `hears` is settled when you let go.
+ * `busy` counts who's in range but at a prompt. `doing` is what's going on while nobody is listening yet, or any more.
  */
-let speech: { to: string; crowd: boolean; hears: string[]; release: AbortController } | null = null;
+let speech: { to: string; crowd: boolean; hears: string[]; busy: number; doing: string; release: AbortController } | null = null;
 
 /** Everyone in range, nearest first, and whoever you're looking straight at, however far away they are. With the podium's microphone on, the entire office is in range. */
 const earshot = () => [...new Set([...world.within(world.live ? Infinity : settings.hearing, player.camera), ...(aimed ? [aimed] : [])])];
@@ -269,16 +270,20 @@ async function speak(wide: boolean) {
   if (speech || !(onFoot() || mode === "talking")) return;
   const worker = town.workers.find((w) => w.paneId === near);
   if (!worker) return say("No agent is close enough to hear you");
-  const mine = (speech = { to: worker.paneId, crowd, hears: [] as string[], release: new AbortController() });
+  const mine = (speech = { to: worker.paneId, crowd, hears: [] as string[], busy: 0, doing: "Turning the microphone on…", release: new AbortController() });
+  const now = (doing: string) => {
+    mine.doing = doing;
+    drawBar();
+  };
   clearTimeout(narrowing);
+  say(""); // the button says it all until you're done
   reach();
-  showReach();
+  drawBar();
   try {
     if (!crowd) pickable(worker);
-    say("Turning the microphone on…", true);
-    const sound = await record(mine.release.signal, () => say(listening(), true));
+    const sound = await record(mine.release.signal, () => now(""));
     if (!sound) return say("Hold V for as long as you talk");
-    say("Writing down what you said…", true);
+    now("Writing down what you said…");
     const { text } = await post<{ text: string }>("/hear", sound);
     say(text ? await deliver(mine, text) : "Nothing was sent: no words in that");
   } catch (error) {
@@ -292,22 +297,18 @@ async function speak(wide: boolean) {
 /** Keeps up with who hears you, while you hold the key. */
 function reach() {
   if (!speech || speech.release.signal.aborted) return;
-  const hears = audience(town.workers, speech, earshot()).hears.map((w) => w.paneId);
-  if (hears.join() === speech.hears.join()) return;
-  speech.hears = hears;
-  showReach();
-}
-
-function showReach() {
-  if (status.textContent?.startsWith(LISTENING)) say(listening(), true);
+  const { hears, busy } = audience(town.workers, speech, earshot());
+  const ids = hears.map((w) => w.paneId);
+  if (ids.join() === speech.hears.join() && busy.length === speech.busy) return;
+  Object.assign(speech, { hears: ids, busy: busy.length });
   drawBar();
 }
 
-const LISTENING = "Listening: ";
-function listening() {
-  const { hears, busy } = audience(town.workers, speech!, earshot());
-  const left = busy.length ? `. ${agents(busy.length)} at a prompt won't hear this` : "";
-  return LISTENING + (speech!.crowd ? agents(hears.length) + left : hears.map(goalOf).join());
+/** What the talk button says: how to use it, and while you do, how many get it. */
+function talkText() {
+  if (!speech) return "Hold to talk";
+  const { doing, hears, busy } = speech;
+  return doing || `${agents(hears.length)} can hear you${busy ? `, ${busy} at a prompt can't` : ""}`;
 }
 
 async function deliver({ to, crowd, hears }: NonNullable<typeof speech>, text: string) {
@@ -332,7 +333,6 @@ function widen(crowd: boolean) {
     if (!speech || speech.release.signal.aborted) return;
     speech.crowd = crowd || world.live;
     reach();
-    showReach(); // even if it's the same one agent
   };
   if (crowd) change();
   else narrowing = setTimeout(change, 300);
@@ -394,7 +394,6 @@ function next(): Worker | undefined {
 function drawBar() {
   const worker = next();
   const section = town.sections.find((s) => s.id === worker?.sectionId);
-  const listener = town.workers.find((w) => w.paneId === (speech?.to ?? near));
   const focused = [...bar.children].indexOf(document.activeElement!);
   const waiting = town.workers.filter(needsYou).length;
   const buttons = [
@@ -409,8 +408,7 @@ function drawBar() {
     el("button", { onclick: toggleClipboard, ariaPressed: String(clipboard.held) }, el("kbd", {}, "1"), "Clipboard"),
     el("button", { className: "settings", onclick: () => (settings.open ? resume() : openSettings()) }, el("kbd", {}, ","), "Settings"),
     ...(onStage && onFoot() ? [el("button", { className: "mic", onclick: toggleMic, ariaPressed: String(world.live) }, el("kbd", {}, "E"), "Microphone")] : []),
-    ...(speech || listener ? [el("button", { className: `voice${speech ? " on" : ""}`, onpointerdown: (event: PointerEvent) => speak(event.shiftKey) }, el("kbd", {}, "V"),
-      el("span", {}, speech?.crowd ? `Talking to ${agents(speech.hears.length)}` : world.live && !speech ? "Hold to talk to everyone" : `${speech ? "Talking to" : "Hold to talk"}: ${listener ? goalOf(listener) : "they left"}`))] : []),
+    ...(speech || near ? [el("button", { className: `voice${speech ? " on" : ""}`, onpointerdown: (event: PointerEvent) => speak(event.shiftKey) }, el("kbd", {}, "V"), talkText())] : []),
   ];
   if (worker) buttons[0]!.dataset.mood = worker.mood;
   bar.replaceChildren(...buttons);

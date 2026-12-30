@@ -83,7 +83,7 @@ i { flex: none; display: block; width: 14px; height: 14px; border-radius: 50%; b
 .walked #how :is(dl, span) { display: none; }
 body:not([data-mode="paused"]) #how { display: none; }
 
-#bar { position: fixed; z-index: 2; left: 14px; bottom: 14px; display: flex; gap: 6px; align-items: stretch; }
+#bar { position: fixed; z-index: 2; left: 14px; bottom: 14px; max-width: calc(100% - 28px); display: flex; flex-wrap: wrap-reverse; gap: 6px; align-items: stretch; }
 #bar button { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 6px; background: var(--paper); font-weight: 650; white-space: nowrap; }
 #bar button:hover, .area button:hover { background: #fff; }
 #bar .next img { width: 30px; height: 30px; margin: -2px; }
@@ -91,7 +91,6 @@ body:not([data-mode="paused"]) #how { display: none; }
 #bar .next small { display: block; font-size: 12px; font-weight: 550; line-height: 1.2; color: var(--mood); }
 
 #bar [aria-pressed="true"], #bar [aria-pressed="true"]:hover { background: var(--ink); color: #fff; }
-#bar .voice span { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 #bar .mic[aria-pressed="true"] { background: #c23c1c; }
 #bar .voice.on { background: var(--ink); color: #fff; }
 
@@ -289,7 +288,7 @@ body:is([data-mode="queue"], [data-mode="map"], [data-mode="menu"], [data-mode="
 @media (max-width: 700px) {
   #how { width: max-content; padding: 14px 20px 16px; }
   #bar { left: 8px; right: 8px; bottom: 8px; flex-wrap: wrap-reverse; }
-  [data-mode="talking"] #bar { display: none; }
+  [data-mode="talking"] #bar > :not(.voice.on) { display: none; }
   #panel, #panel[data-view="chat"] { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 54%; }
   #queue { padding: 16px 8px; border-radius: 26px; }
   #queue .row { grid-template-columns: 36px 1fr auto; padding: 9px 8px; }
