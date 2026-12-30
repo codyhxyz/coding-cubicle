@@ -51,6 +51,13 @@ export function invent(changed: () => void) {
     const worker = town.workers.find((w) => w.paneId === paneId)!;
     Object.assign(worker, { mood: "working", activity: "build", now: "Working on what you said", prompt: null, lastPrompt: said, since: Date.now() });
     if (worker.sectionId === GENERAL) takePodium(paneId, said);
+    // Whoever is new has to be read first, which takes a moment here too.
+    if (!worker.digest) setTimeout(() => {
+      const hired = town.workers.find((w) => w.paneId === paneId);
+      if (!hired) return;
+      hired.digest = { goal: said.length > 45 ? `${said.slice(0, 44)}…` : said, needs: "nothing", ask: "", heldUp: "", facts: [], tasks: [{ text: "Take a first look", state: "doing" }] };
+      changed();
+    }, 4000);
     changed();
     return {};
   };

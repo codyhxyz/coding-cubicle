@@ -1,6 +1,6 @@
 import type { Section, Worker } from "../bridge/types.ts";
 import { fingers } from "./touch.ts";
-import { briefOf, cross, el, goalOf, letter, lineFor, own, post, roleTag, stateOf, steps, waitOf } from "./words.ts";
+import { briefOf, comingOf, cross, el, failureOf, goalOf, letter, lineFor, own, post, roleTag, stateOf, steps, waitOf } from "./words.ts";
 
 type Handlers = {
   close: () => void;
@@ -14,6 +14,17 @@ const SEND = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19.5V5M5.
 const WORDS = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6.5h14M5 12h14M5 17.5h8" /></svg>`;
 const TERMINAL = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 7 5 5-5 5M12.5 17.5H19" /></svg>`;
 
+/** Where text will be, once it has been read: a soft bar for every line. */
+const bars = (...widths: string[]) => widths.map((width) => {
+  const bar = el("span", { className: "bar" });
+  bar.style.width = width;
+  return bar;
+});
+
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+/** Everything in the bubble that can turn up later. */
+const TEXT = ".words > :is(h1, p:not(.state)), .know > .facts";
+
 /**
  * A conversation with whoever you're with: what they say in a bubble, and under it a line of yours that is already listening.
  * There is nothing to open first. You walk up, and you type. Talking and reacting are in that same line.
@@ -25,6 +36,9 @@ export class Panel {
   private bubble = el("div");
   /** Whether the bubble has their own words in it, instead of what they come down to. */
   private whole = false;
+  /** Draws it again, once you've let go of a button. */
+  private late: (() => void) | null = null;
+  private pressing = false;
   private readonly text = el("textarea", { ariaLabel: "Message", rows: 1 });
   private readonly voice = el("span");
   private readonly mic = el("button", { type: "button", className: "mic", ariaLabel: "Hold to talk", innerHTML: MIC }, el("kbd", {}, "V"), this.voice);
@@ -45,6 +59,16 @@ export class Panel {
       event.preventDefault();
       this.send();
     };
+    // Nothing changes under a click, from when you press until it has landed.
+    el.addEventListener("pointerdown", (event) => (this.pressing = Boolean((event.target as Element).closest(".bubble button"))));
+    for (const over of ["pointerup", "pointercancel"]) addEventListener(over, () => setTimeout(() => {
+      this.pressing = false;
+      this.late?.();
+    }));
+    // And while you point at a button up there, the bubble stays as tall as it was.
+    el.addEventListener("pointerout", ({ target }) => (target as Element).closest(".tools") && setTimeout(() => {
+      if (this.held && !this.pointed) this.resize(this.height, false);
+    }));
     // Whatever you click here, you can go on typing. Only a selection keeps the keyboard, so you can copy it, until you type.
     el.addEventListener("mousedown", (event) => {
       if ((event.target as Element).closest("button")) event.preventDefault();
@@ -79,10 +103,15 @@ export class Panel {
 
   show(worker: Worker | null, section: Section | null, portrait: string) {
     const arriving = worker?.paneId !== this.worker?.paneId;
+    this.late = null;
     this.worker = worker;
     this.el.hidden = !worker;
     if (!worker) return;
-    this.el.dataset.mood = worker.mood;
+    if (!arriving && this.pressing) {
+      this.late = () => this.show(worker, section, portrait);
+      return;
+    }
+    this.el.dataset.mood = failureOf(worker) && !worker.prompt && worker.mood !== "working" ? "unknown" : worker.mood; // or it looks like nothing is needed
     if (arriving) {
       this.whole = false;
       this.text.value = this.drafts.get(worker.paneId) ?? "";
@@ -100,12 +129,60 @@ export class Panel {
     const bubble = this.says(worker, section!, portrait, turn);
     if (!bubble.isEqualNode(this.bubble)) {
       const turned = bubble.classList.contains("whole") !== this.bubble.classList.contains("whole");
-      const top = arriving || turned ? 0 : (this.bubble.querySelector(".words")?.scrollTop ?? 0);
+      const fresh = arriving || turned;
+      const top = fresh ? 0 : (this.bubble.querySelector(".words")?.scrollTop ?? 0);
+      const before = { height: fresh ? 0 : this.height, texts: [...this.bubble.querySelectorAll(TEXT)], pointed: this.pointed };
+      const choosing = this.bubble.querySelector(".options:hover")?.getBoundingClientRect().top;
       this.bubble.replaceWith(bubble);
       this.bubble = bubble;
-      bubble.querySelector(".words")!.scrollTop = top;
+      const words = bubble.querySelector(".words")!;
+      words.scrollTop = top;
+      // What you're about to pick stays where it is, even when there's so much to say that it scrolls.
+      const options = bubble.querySelector(".options");
+      if (choosing !== undefined && options) words.scrollTop += options.getBoundingClientRect().top - choosing;
+      if (fresh) this.held = false;
+      else this.settle(before);
     }
     if (arriving || freed) this.focus();
+  }
+
+  /** Whether you're pointing at a button in its corner. A new bubble doesn't know that yet, so ask before it's there. */
+  private get pointed() {
+    return this.bubble.querySelector(".tools:hover") !== null;
+  }
+
+  private get height() {
+    return this.bubble.querySelector<HTMLElement>(".words")?.offsetHeight ?? 0;
+  }
+
+  /** Whether the bubble is kept at the height it had. It's written outside the bubble, which is compared with the next one. */
+  private get held() {
+    return this.el.style.getPropertyValue("--held") !== "";
+  }
+  private set held(on: boolean) {
+    if (on) this.el.style.setProperty("--held", `${this.height}px`);
+    else this.el.style.removeProperty("--held");
+  }
+
+  /** What has turned up comes in softly, and the bubble grows to fit instead of jumping. */
+  private settle({ height, texts, pointed }: { height: number; texts: Element[]; pointed: boolean }) {
+    this.resize(height, pointed);
+    if (still.matches) return;
+    for (const text of this.bubble.querySelectorAll(TEXT)) {
+      if (texts.some((old) => old.isEqualNode(text))) continue;
+      text.animate({ opacity: [0, 1], transform: ["translateY(5px)", "none"] }, { duration: 420, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" });
+    }
+  }
+
+  /** From this height to what the words need, or only once `hold` is over. */
+  private resize(from: number, hold: boolean) {
+    this.held = false;
+    const words = this.bubble.querySelector<HTMLElement>(".words")!;
+    const to = this.height;
+    if (to === from) return;
+    if (hold) this.el.style.setProperty("--held", `${from}px`);
+    // It opens upwards. What you can pick is at the bottom, and stays there.
+    else if (!still.matches) words.animate({ height: [`${from}px`, `${to}px`], overflowY: ["hidden", "hidden"], ...(words.querySelector(".options") && { alignContent: ["end", "end"] }) }, { duration: 320, easing: "cubic-bezier(0.3, 0, 0.2, 1)" });
   }
 
   private invite(worker: Worker) {
@@ -143,8 +220,10 @@ export class Panel {
 
   /** Their side of it: the one thing they want and what you have to know, or, turned over, what was really said. */
   private says(worker: Worker, section: Section, portrait: string, turn: () => void) {
-    const { paneId, digest, digestError, helpers, lastSaid, lastPrompt, mood, prompt } = worker;
+    const { paneId, digest, helpers, lastSaid, lastPrompt, mood, prompt } = worker;
     const { ask, facts, heldUp } = briefOf(worker);
+    const coming = comingOf(worker);
+    const failure = failureOf(worker);
     const wait = waitOf(worker);
     const now = ask ? "" : lineFor(worker);
     const tasks = digest?.tasks ?? [];
@@ -156,8 +235,8 @@ export class Panel {
     const turner = tool(whole ? "In short" : lastSaid ? "Full message" : "All steps", WORDS, turn);
     turner.ariaPressed = String(whole);
     return el("div", { className: whole ? "bubble whole" : "bubble" },
-      el("header", {}, el("img", { src: portrait, alt: "" }), el("span", {}, section.name), ...roleTag(worker), ...(ask || whole ? [el("b", {}, goalOf(worker))] : [])),
-      el("div", { className: "words" },
+      el("header", {}, el("img", { src: portrait, alt: "" }), el("span", {}, section.name), ...roleTag(worker), ...(whole || (ask || coming.needs) && !coming.goal ? [el("b", {}, goalOf(worker))] : [])),
+      el("div", { className: "words", ariaBusy: String(coming.needs || coming.goal) },
         el("p", { className: "state" }, stateOf(worker) + (wait && `, ${wait}`), steps(worker)),
         ...(whole ? [el("div", { className: "talk" },
           ...(lastPrompt ? [el("p", { className: "yours" }, lastPrompt)] : []),
@@ -168,12 +247,12 @@ export class Panel {
           }))] : []),
           ...(lastSaid ? [el("div", { className: "said" }, ...marked(lastSaid))] : [])),
           ...asked] : [
-          el("h1", {}, ask || goalOf(worker)),
-          ...(digestError ? [el("p", {}, digestError)] : []),
-          ...(facts.length || heldUp || prompt ? [el("div", { className: "know" },
-            el("ul", { className: "facts" }, ...facts.map((fact) => el("li", {}, fact)), ...(heldUp ? [el("li", { className: "held" }, "Holding up ", el("b", {}, heldUp))] : [])),
+          !ask && (coming.needs || coming.goal) ? el("h1", { ariaLabel: `${coming.needs ? stateOf(worker) : goalOf(worker)}` }, ...bars("62%")) : el("h1", {}, ask || goalOf(worker)),
+          ...(failure ? [el("p", {}, failure)] : []),
+          ...(facts.length || heldUp || prompt || coming.needs ? [el("div", { className: "know" },
+            el("ul", { className: "facts" }, ...(coming.needs ? ["74%", "52%"].map((width) => el("li", {}, ...bars(width))) : facts.map((fact) => el("li", {}, fact))), ...(heldUp ? [el("li", { className: "held" }, "Holding up ", el("b", {}, heldUp))] : [])),
             ...asked)] : []),
-          ...(now ? [el("p", {}, now)] : []),
+          ...(now ? [el("p", {}, now)] : coming.goal && mood === "working" ? [el("p", {}, ...bars("34%"))] : []),
           ...(helpers.length ? [el("p", {}, `${helpers.length} ${helpers.length > 1 ? "helpers" : "helper"} at work`)] : []),
           ...(mood === "working" && lastPrompt ? [el("p", { className: "short" }, el("b", {}, "You said "), lastPrompt)] : []),
         ]),

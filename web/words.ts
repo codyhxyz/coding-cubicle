@@ -13,18 +13,28 @@ export const MOODS: Record<Mood, { count: string; state: string; mark: string }>
 
 export const needsYou = (worker: Worker) => worker.mood === "blocked" || worker.mood === "asking";
 
+/** What's being read right now and will be here in a moment: what they need from you, and their goal if nobody has ever read it. Never true for someone with nothing coming, or once reading failed. */
+export const comingOf = ({ mood, digest, digestError, reading, lastPrompt, lastSaid }: Worker) => ({
+  needs: reading && (mood === "reading" || mood === "blocked"),
+  // Whoever is at work gets a first goal as soon as there's something to read.
+  goal: !digest && (reading || (mood === "working" && !digestError && Boolean(lastPrompt || lastSaid))),
+});
+
+/** Why their session couldn't be read. Being read again, that's over. */
+export const failureOf = ({ digestError, reading }: Worker) => (reading ? null : digestError);
+
 /** What they need from you, in a few words. Everyone has an answer to that, also when it's nothing. */
 export function stateOf(worker: Worker) {
-  const { mood, prompt, digest, digestError, lastPrompt } = worker;
+  const { mood, prompt, digest, lastPrompt } = worker;
   if (goneQuiet(worker)) return "May be stuck";
   // Without their session read, "nothing" would be a guess. A prompt speaks for itself.
-  if (digestError && !prompt && mood !== "working" && mood !== "unknown") return "Couldn't read what they need";
+  if (failureOf(worker) && !prompt && mood !== "working" && mood !== "unknown") return "Couldn't read what they need";
   if (mood === "resting" && !lastPrompt && !digest) return "Needs a first task";
   return MOODS[mood].state;
 }
 
 export const goalOf = (worker: Worker) =>
-  worker.digest?.goal ?? (worker.digestError ? "Couldn't read their goal" : worker.lastPrompt ? "Reading their goal…" : "No goal yet");
+  worker.digest?.goal ?? (comingOf(worker).goal ? "Reading their goal…" : worker.digestError ? "Couldn't read their goal" : "No goal yet");
 
 /** Goes beside a goal, wherever goals are listed. */
 export const roleTag = ({ role, sectionId }: Worker) =>

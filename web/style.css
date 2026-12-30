@@ -159,7 +159,11 @@ body:not([data-mode="paused"]) #how { display: none; }
 #panel .bubble > header { position: absolute; z-index: 2; left: 22px; top: 0; max-width: calc(100% - 44px); display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 15px 0 4px; border-radius: 15px; background: var(--mood-ink); color: #fff; font-weight: 550; white-space: nowrap; }
 #panel .bubble > header img { width: 22px; height: 22px; padding: 1px; border-radius: 50%; background: var(--paper); }
 #panel .bubble > header b { overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
-#panel .words { display: grid; gap: 10px; max-height: min(430px, 52vh); padding: 26px 28px 18px; overflow-y: auto; overscroll-behavior: contain; border-radius: 28px; background: var(--paper); box-shadow: 0 18px 50px rgb(23 48 47 / 0.22); }
+#panel .words { display: grid; gap: 10px; max-height: min(430px, 52vh); padding: 26px 28px 18px; overflow-y: auto; overscroll-behavior: contain; border-radius: 28px; background: var(--paper); box-shadow: 0 18px 50px rgb(23 48 47 / 0.22); height: var(--held, auto); align-content: start; }
+/* Text that is still being read. It breathes, so you can tell it's on its way. */
+#panel .bar { display: inline-block; height: 0.62em; border-radius: 0.31em; background: #cfdbd6; text-indent: 0; animation: breathe 2.2s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { #panel .bar { animation: none; } }
 /* Stays put while the rest scrolls, or that would run under the buttons. */
 #panel .state { position: sticky; z-index: 1; top: -26px; display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: -26px 0 -6px; padding: 26px 94px 4px 0; background: var(--paper); color: var(--mood-ink); font-weight: 650; }
 #panel .tools { position: absolute; z-index: 2; right: 13px; top: 27px; display: flex; }

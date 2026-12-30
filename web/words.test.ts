@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Worker } from "../bridge/types.ts";
-import { audience, briefOf, lineFor, needsYou, stateOf, taskOf, waitOf } from "./words.ts";
+import { audience, briefOf, comingOf, failureOf, goalOf, lineFor, needsYou, stateOf, taskOf, waitOf } from "./words.ts";
 
 const worker = (paneId: string, prompt: object | null = null) => ({ paneId, prompt }) as Worker;
 const everyone = [worker("cat"), worker("dog"), worker("frog", { text: "Run it?", options: [] }), worker("bear")];
@@ -61,4 +61,28 @@ test("nobody claims to need nothing when that isn't known", () => {
   const unread = { ...worker("dog"), mood: "resting", digest, digestError: "Haiku is down", lastPrompt: "Go" } as unknown as Worker;
   expect(stateOf(unread)).toBe("Couldn't read what they need");
   expect(stateOf({ ...unread, mood: "blocked", prompt: { text: "Run it?", options: [] } })).toBe("Needs your decision");
+});
+
+test("a placeholder only shows for what is really on its way", () => {
+  const is = (facts: object) => comingOf({ ...worker("cat"), digest: null, digestError: null, reading: false, lastPrompt: "Go", lastSaid: "", ...facts } as unknown as Worker);
+  const [nothing, needs, goal, both] = [{ needs: false, goal: false }, { needs: true, goal: false }, { needs: false, goal: true }, { needs: true, goal: true }];
+  expect(is({ mood: "reading", reading: true, digest })).toEqual(needs);
+  expect(is({ mood: "reading", reading: true })).toEqual(both);
+  expect(is({ mood: "blocked", reading: true, digest })).toEqual(needs);
+  expect(is({ mood: "blocked", digest })).toEqual(nothing);
+  expect(is({ mood: "working" })).toEqual(goal);
+  expect(is({ mood: "working", digest })).toEqual(nothing);
+  expect(is({ mood: "working", digestError: "Haiku is down" })).toEqual(nothing);
+  expect(is({ mood: "resting", digest })).toEqual(nothing);
+  expect(is({ mood: "resting", digestError: "Haiku is down" })).toEqual(nothing);
+  expect(is({ mood: "resting", lastPrompt: "" })).toEqual(nothing); // hired a moment ago
+  expect(is({ mood: "working", lastPrompt: "" })).toEqual(nothing); // nothing to read yet
+  expect(is({ mood: "unknown", digest, reading: true })).toEqual(nothing);
+});
+
+test("being read again after it failed isn't a failure any more", () => {
+  const again = { ...worker("cat"), mood: "reading", digest: null, digestError: "Haiku is down", reading: true, lastPrompt: "Go" } as unknown as Worker;
+  expect([stateOf(again), goalOf(again), failureOf(again)]).toEqual(["Reading what they need", "Reading their goal…", null]);
+  const failed = { ...again, mood: "resting", reading: false } as Worker;
+  expect([stateOf(failed), goalOf(failed), failureOf(failed)]).toEqual(["Couldn't read what they need", "Couldn't read their goal", "Haiku is down"]);
 });
