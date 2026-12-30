@@ -32,6 +32,8 @@ Firing closes the pane. The transcript stays on disk, and Haiku writes a post-mo
 
 While you hold `V`, `web/microphone.ts` records; when you let go, `bridge/voice.ts` hands the recording to whisper.cpp and the words go to the agent like a typed message. The recording is never saved. If the agent's terminal is waiting on a choice that takes no words of yours, nothing is sent. With `Shift`, everyone in range gets the same message, except agents that are waiting at a prompt: what you tell everyone isn't an answer to it. The hearing range is kept in the browser.
 
+Asked to stop with `SIGTERM`, which is also how `launchctl kickstart -k` restarts it, the office waits until nobody is talking: from when you press `V` until your words have been delivered. Give its launch agent an `ExitTimeOut` of a few minutes, or launchd won't wait that long. An open page gets itself a new copy after a restart, once you aren't talking or typing and have had time to read what they heard.
+
 ## The radio
 
 `web/muzak.ts` has the channels and plays them the same everywhere, through a filter that makes them sound like ceiling speakers. It starts once you walk in, because browsers allow no sound before that, and goes silent while the microphone is on. `web/radio.ts` is the radio. The channel is kept in the browser.
