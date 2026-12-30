@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { areaAt, areaNear, around, besides, deskAt, fromDesk, FRONT_DESK, furniture, groundAt, hallFor, MANAGER, MIC, RADIO, wallsOf, type Rect } from "../bridge/floor.ts";
+import { areaAt, areaNear, around, besides, deskAt, fromDesk, FRONT_DESK, furniture, groundAt, hallFor, inside, LECTERN, MANAGER, MIC, RADIO, wallsOf, type Rect } from "../bridge/floor.ts";
 import type { Town, Vitals, Worker } from "../bridge/types.ts";
 import { FINGERTIP, whoIsMeant } from "./aim.ts";
 import { areasOf } from "./areas.ts";
@@ -24,6 +24,8 @@ const MOST_PIXELS = 1.5;
 const EYESIGHT = 18;
 /** As far as you can stand from the radio and still turn its dial. */
 const ARM = 3;
+/** Nothing lower than this is in the way of anyone, and neither is anything less than this far in front of them. */
+const KNEE = 0.35, CLOSE = 0.3;
 const AT_MIC: Stand = { ...MIC, y: groundAt(MIC.x, MIC.z) };
 
 type Desk = { worker: Worker; villager: Villager; screen: HTMLCanvasElement; screenKey: string; glass: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; head: THREE.Vector3 };
@@ -225,12 +227,33 @@ export class World {
     return { x: origin.x + (direction.x / flat) * far, z: origin.z + (direction.z / flat) * far };
   }
 
-  /** Whoever you're looking at, or near enough. `held` is whoever it was a moment ago. */
-  aimedAt(seen: Sighting[], held: string | null) {
-    const { clientWidth: w, clientHeight: h } = this.canvas;
-    return whoIsMeant(seen, { x: w / 2, y: h / 2 }, h, held);
+  /** Whoever isn't further away than the thing at a point on the screen. Someone's own desk, or lectern, is never in their way. */
+  private inFront(camera: THREE.PerspectiveCamera, seen: Sighting[], point: { x: number; y: number }): Sighting[] {
+    if (!seen.length) return seen;
+    const hit = this.rayTo(camera, point).intersectObject(this.building.root).find(({ point: { y } }) => y > KNEE)?.point;
+    if (!hit) return seen;
+    const away = Math.hypot(hit.x - camera.position.x, hit.z - camera.position.z);
+    return seen.filter((s) => s.away - CLOSE <= away || this.isTheirs(s.paneId, hit));
   }
-  tappedAt = (seen: Sighting[], point: { x: number; y: number }) => whoIsMeant(seen, point, this.canvas.clientHeight, null, FINGERTIP);
+
+  private isTheirs(paneId: string, { x, z }: { x: number; z: number }) {
+    if (paneId === this.speaker) return inside(around(LECTERN.x, LECTERN.z, 0.9, 0.7), x, z);
+    // In the desk's own frame, up to its far edge and not as far as the dividers.
+    const { worker } = this.desks.get(paneId)!;
+    const { x: cx, z: cz, angle } = deskAt(worker);
+    const [dx, dz] = [x - cx, z - cz];
+    const across = dx * Math.cos(angle) - dz * Math.sin(angle), ahead = dx * Math.sin(angle) + dz * Math.cos(angle);
+    return Math.abs(across) < 0.915 && ahead > 0 && ahead < 1.36;
+  }
+
+  /** Whoever you're looking at, or near enough, with nothing in between. `held` is whoever it was a moment ago. */
+  aimedAt(camera: THREE.PerspectiveCamera, seen: Sighting[], held: string | null) {
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    const middle = { x: w / 2, y: h / 2 };
+    return whoIsMeant(this.inFront(camera, seen, middle), middle, h, held);
+  }
+  tappedAt = (camera: THREE.PerspectiveCamera, seen: Sighting[], point: { x: number; y: number }) =>
+    whoIsMeant(this.inFront(camera, seen, point), point, this.canvas.clientHeight, null, FINGERTIP);
 
   /** Where the top of the radio is on screen, if it's in reach and at a point on the screen: the middle, unless you say otherwise. */
   radioAt(camera: THREE.PerspectiveCamera, point = { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight / 2 }): { x: number; y: number } | null {

@@ -17,19 +17,30 @@ test("looking somewhere else is not", () => {
   expect(look([at("a", 15, 700)], 700 + 100)).toBeNull();
 });
 
-test("between two it's whoever is less far off, however near the other is", () => {
+test("between two it's whoever you're clearly nearer to, however near the other is", () => {
   const two = [at("a", 3, 400), at("b", 8, 700)];
   expect(look(two, 700)).toBe("b");
-  expect(look(two, 560)).toBe("a");
+  expect(look(two, 550)).toBe("a");
+});
+
+test("halfway between two neighbours it's neither, whoever it was before", () => {
+  for (const away of [2, 3, 6, 10]) {
+    const apart = (1.9 * FOCAL) / away;
+    const two = [at("a", away, 700 - apart / 2), at("b", away, 700 + apart / 2)];
+    for (const held of [null, "a", "b"]) expect(look(two, 700, held)).toBeNull();
+    expect(look(two, 700 - apart * 0.35)).toBe("a");
+    expect(look(two, 700 + apart * 0.35)).toBe("b");
+  }
 });
 
 test("right on two at once, it's the nearer one", () => {
   expect(look([at("far", 6, 700), at("near", 3, 700)], 700)).toBe("near");
 });
 
-test("it doesn't flicker halfway between two, and lets go once you're on the other", () => {
+test("it doesn't flicker where someone stops being who you mean, and lets go once you're on the other", () => {
   const two = [at("a", 6, 500), at("b", 6, 760)];
-  for (const held of ["a", "b"]) for (const x of [622, 630, 638]) expect(look(two, x, held)).toBe(held);
+  expect(look(two, 598)).toBeNull();
+  expect(look(two, 598, "a")).toBe("a");
   expect(look(two, 760, "a")).toBe("b");
 });
 
