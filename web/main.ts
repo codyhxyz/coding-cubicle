@@ -293,6 +293,7 @@ function toggleMic() {
   drawBar();
 }
 
+const PAGE = crypto.randomUUID();
 /** `wide` is with Shift. At the microphone it's always everyone. */
 async function speak(wide: boolean) {
   const crowd = wide || world.live;
@@ -308,7 +309,10 @@ async function speak(wide: boolean) {
   say(""); // the button says it all until you're done
   reach();
   drawBar();
-  const talking = new EventSource("/talking"); // for as long as this is open, the office won't restart
+  // For as long as it hears this, the office won't restart. If it can't hear it, it's restarting already.
+  const talking = (on: boolean) => void post("/talking", { page: PAGE, on }).catch(() => {});
+  const still = setInterval(talking, 1500, true);
+  talking(true);
   try {
     if (!crowd) pickable(worker);
     muzak.mute(true);
@@ -321,7 +325,8 @@ async function speak(wide: boolean) {
   } catch (error) {
     say(`Nothing was sent: ${(error as Error).message}`);
   } finally {
-    talking.close();
+    clearInterval(still);
+    talking(false);
     speech = null;
     drawBar();
   }
