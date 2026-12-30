@@ -1,22 +1,9 @@
 import type { Prompt, Section, Worker } from "../bridge/types.ts";
-import { carry, quickFor, type Gesture, type Reaction } from "./reactions.ts";
 import { fingers } from "./touch.ts";
 import { ago, briefOf, el, goalOf, letter, needsYou, own, post, roleTag, span, stateOf } from "./words.ts";
 
-type Handlers = {
-  pictures: Record<Gesture, string>;
-  close: () => void;
-  word: () => void;
-  react: (reaction: Reaction) => void;
-  /** All of the reactions, on the wheel. */
-  more: () => void;
-};
-
-/** When what they're asking changes under your finger, the paws take this long to work again. */
-const SETTLE_MS = 600;
-
 /**
- * Beside whoever you're talking to. First a card: what they're after, what they need with your paws right under it, how far along they are.
+ * Beside whoever you're talking to. First a card: what they're after, what's in the way, how far along they are.
  * Their words and a box for yours only come once you have a word with them.
  */
 export class Panel {
@@ -26,33 +13,17 @@ export class Panel {
   private prompt: Prompt | null = null;
   private body = el("div");
   private asked = el("div");
-  /** The parts of the card that change by themselves. */
-  private readonly top = el("div", { className: "top" });
-  private readonly ask = el("div");
-  private readonly tasks = el("ul", { className: "tasks" });
-  private readonly reacts = el("div", { className: "reacts" });
-  /** Where the wheel rests while it's part of the card. */
-  private readonly spot = el("span", { className: "spot" });
-  /** What the paws would be answering. */
-  private topic = "";
-  private settling: Timer | undefined;
   /** Whether their whole message is folded out. */
   private unfolded = false;
   private readonly result = el("p", { className: "result", role: "status" });
   /** Having a word, instead of only looking at their card. */
   chatting = false;
 
-  constructor(readonly el: HTMLElement, private readonly on: Handlers) {}
+  constructor(readonly el: HTMLElement, private readonly on: { close: () => void; word: () => void }) {}
 
   get box() {
     const { offsetLeft: x, offsetTop: y, offsetWidth: w, offsetHeight: h } = this.el;
     return { x, y, w, h };
-  }
-
-  /** The middle of the wheel's place on the card, or null when there's nothing to react to. */
-  get dock() {
-    const { x, y, width, height } = this.spot.getBoundingClientRect();
-    return width ? { x: x + width / 2, y: y + height / 2, size: width } : null;
   }
 
   show(worker: Worker | null, section: Section | null, portrait: string) {
@@ -67,8 +38,6 @@ export class Panel {
       this.el.focus({ preventScroll: true });
       return;
     }
-    this.offer(worker);
-    if (!this.chatting) return this.fill(worker);
     // Only what they say is replaced on live updates, so a half-written message is never touched.
     const body = this.bodyOf(worker);
     const top = this.body.scrollTop;
@@ -76,7 +45,7 @@ export class Panel {
     this.body = body;
     body.scrollTop = top;
     // Left alone until it changes, or a click could land on a button that was just replaced.
-    if (JSON.stringify(worker.prompt) === JSON.stringify(this.prompt)) return;
+    if (!this.chatting || JSON.stringify(worker.prompt) === JSON.stringify(this.prompt)) return;
     const asked = this.question(worker);
     this.asked.replaceWith(asked);
     this.asked = asked;
@@ -88,7 +57,8 @@ export class Panel {
     this.chatting = true;
     const { form, text } = this.form(worker);
     const [body, asked] = [this.bodyOf(worker), this.question(worker)];
-    this.el.replaceChildren(this.el.firstElementChild!, body, asked, this.reacts, form);
+    this.body.replaceWith(body, asked);
+    this.el.lastElementChild!.replaceWith(form);
     Object.assign(this, { body, asked });
     this.el.dataset.view = "chat";
     this.result.textContent = "";
@@ -96,68 +66,33 @@ export class Panel {
   }
 
   private build(worker: Worker, section: Section, portrait: string) {
-    this.fill(worker);
-    this.offer(worker);
-    this.el.classList.remove("wordless");
+    this.body = this.bodyOf(worker);
     this.el.dataset.view = "card";
     this.el.replaceChildren(
       el("header", {}, el("img", { src: portrait, alt: "" }), el("span", {}, section.name), ...roleTag(worker), el("button", { className: "close", onclick: this.on.close }, "Walk away ", el("kbd", {}, "Esc"))),
-      this.top,
-      el("div", { className: "answer" }, this.ask, this.reacts),
-      el("button", { className: "word", onclick: this.on.word }, "Have a word ", el("kbd", {}, "Enter")),
-      this.tasks);
+      this.body,
+      el("button", { className: "word", onclick: this.on.word }, "Have a word ", el("kbd", {}, "Enter")));
   }
 
-  private bodyOf = (worker: Worker) => el("div", { className: "body" }, ...this.theirWords(worker));
+  private bodyOf = (worker: Worker) => el("div", { className: "body" }, ...(this.chatting ? this.theirWords(worker) : this.card(worker)));
 
   /** Enough to decide whether they're worth your time now, and nothing to read. */
-  private fill(worker: Worker) {
+  private card(worker: Worker) {
     const { digest, digestError, helpers } = worker;
     const { ask, heldUp } = briefOf(worker);
     const waited = worker.since ? `, ${needsYou(worker) ? span(worker.since) : `last active ${ago(worker.since)}`}` : "";
-    this.top.replaceChildren(
+    return [
       el("h1", {}, goalOf(worker)),
       el("p", { className: "state" }, stateOf(worker) + waited),
       ...(digestError ? [el("p", {}, digestError)] : []),
-      ...(helpers.length ? [el("p", {}, `${helpers.length} ${helpers.length > 1 ? "helpers" : "helper"} at work`)] : []));
-    this.ask.className = ask ? "ask" : "";
-    this.ask.replaceChildren(...(ask ? [el("p", {}, ask)] : []), ...(ask && heldUp ? [el("small", {}, "Holding up"), el("b", {}, heldUp)] : []));
-    this.tasks.replaceChildren(...(digest?.tasks ?? []).map(({ text, state }) => {
-      const item = el("li", {}, text);
-      item.dataset.state = state;
-      return item;
-    }));
-  }
-
-  /** The paws that fit now, and the wheel for the rest. Left alone until what you'd be answering changes. */
-  private offer(worker: Worker) {
-    const quick = quickFor(worker);
-    const topic = JSON.stringify([worker.paneId, briefOf(worker).ask, worker.prompt, quick.map(({ id }) => id)]);
-    if (topic === this.topic) return;
-    const sameFace = this.topic.startsWith(`[${JSON.stringify(worker.paneId)},`);
-    this.topic = topic;
-    clearTimeout(this.settling);
-    this.reacts.hidden = !quick.length;
-    const paws = quick.map((reaction, i) => {
-      const paw = el("button", { type: "button", title: carry(reaction, worker)!.words, disabled: sameFace },
-        el("kbd", {}, `${i + 1}`), el("img", { src: this.on.pictures[reaction.id], alt: "" }), reaction.label.split(";")[0]!);
-      paw.style.setProperty("--color", reaction.color);
-      paw.onpointerdown = (event) => event.preventDefault(); // the keyboard stays where it was, or the next Enter would send this again
-      paw.onanimationend = () => paw.classList.remove("sent");
-      paw.onclick = () => {
-        paw.classList.add("sent");
-        this.on.react(reaction);
-      };
-      return paw;
-    });
-    // The wheel itself is the button; this is its place, and its name.
-    this.reacts.replaceChildren(...paws, el("div", { className: "more", onclick: this.on.more, ariaHidden: "true" }, this.spot, "More"));
-    if (sameFace) this.settling = setTimeout(() => paws.forEach((paw) => (paw.disabled = false)), SETTLE_MS);
-  }
-
-  /** A number key, on the card. While you're having a word it's something you type. */
-  press(digit: number) {
-    if (!this.chatting) this.reacts.querySelectorAll("button")[digit - 1]?.click();
+      ...(ask ? [el("div", { className: "ask" }, el("p", {}, ask), ...(heldUp ? [el("small", {}, "Holding up"), el("b", {}, heldUp)] : []))] : []),
+      ...(helpers.length ? [el("p", {}, `${helpers.length} ${helpers.length > 1 ? "helpers" : "helper"} at work`)] : []),
+      ...(digest?.tasks.length ? [el("ul", { className: "tasks" }, ...digest.tasks.map(({ text, state }) => {
+        const item = el("li", {}, text);
+        item.dataset.state = state;
+        return item;
+      }))] : []),
+    ];
   }
 
   /** What you need to answer them. The rest of what they said stays folded away. */

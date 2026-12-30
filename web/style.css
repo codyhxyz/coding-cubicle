@@ -146,7 +146,7 @@ body:not([data-mode="paused"]) #how { display: none; }
 
 /* Beside whoever you're talking to: a card first, and a conversation once you ask for one. */
 #panel {
-  position: fixed; right: 14px; top: 14px; width: min(392px, 44vw); max-height: calc(100% - 28px);
+  position: fixed; right: 14px; top: 14px; width: min(340px, 44vw); max-height: calc(100% - 28px);
   display: flex; flex-direction: column; overflow: hidden; outline: none;
   border-radius: 8px; background: var(--paper); line-height: 1.4;
 }
@@ -156,49 +156,21 @@ body:not([data-mode="paused"]) #how { display: none; }
 #panel header .close { margin-left: auto; padding: 4px 6px; font-weight: 650; white-space: nowrap; }
 #panel .body { flex: 0 1 auto; min-height: 0; display: grid; gap: 14px; padding: 4px 20px 18px; overflow-y: auto; overscroll-behavior: contain; }
 #panel h1 { font-size: 22px; font-weight: 700; font-stretch: 106%; line-height: 1.18; text-wrap: balance; overflow-wrap: anywhere; }
-#panel .top { flex: none; display: grid; gap: 14px; padding: 4px 20px 14px; }
 #panel .state { margin-top: -10px; color: var(--mood-ink); font-weight: 600; }
-#panel .answer { flex: none; margin: 0 20px; border-radius: 6px; }
-#panel .answer:has(.ask) { background: var(--mood-ink); color: #fff; }
-#panel .ask { padding: 12px 14px 13px; }
-#panel .ask p { font-size: 17px; font-weight: 650; line-height: 1.28; text-wrap: balance; }
+#panel .ask { padding: 12px 14px 13px; border-radius: 6px; background: var(--mood-ink); color: #fff; }
+#panel .ask p { font-size: 17px; font-weight: 650; line-height: 1.28; }
 #panel .ask :is(small, b) { display: block; }
 #panel .ask small { margin-top: 10px; font-size: 13px; }
 #panel .ask b { font-weight: 700; }
-
-/* Your paws, right under what they'd answer: the wheel's slices laid out flat, and the wheel itself at the end. */
-#panel .reacts { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
-#panel .ask + .reacts { padding: 0 4px 4px; }
-#panel .reacts > * { position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; padding: 17px 1px 7px; border-radius: 4px; background: #e6eeea; color: var(--ink); font-size: 12px; font-weight: 650; letter-spacing: -0.01em; line-height: 1.15; text-align: center; cursor: pointer; transition: background 0.12s, color 0.12s; }
-#panel .ask + .reacts > * { background: var(--paper); }
-#panel .reacts :is(img, .spot) { width: 46px; height: 46px; transition: transform 0.18s cubic-bezier(0.2, 1.8, 0.4, 1); }
-#panel .reacts kbd { position: absolute; left: 3px; top: 3px; min-width: 17px; padding: 0 3px; font-size: 11px; line-height: 15px; }
-#panel .reacts button:is(:hover, :focus-visible, .sent):not(:disabled) { background: var(--color); color: #fff; }
-#panel .reacts button:is(:hover, :focus-visible, .sent):not(:disabled) img { transform: scale(1.18) translateY(-2px); }
-#panel .reacts button:disabled { cursor: default; opacity: 0.55; }
-#panel .reacts .sent { animation: sent 0.9s; } /* it stays lit for as long as this takes */
-@keyframes sent { 12% { transform: scale(0.9); } 30% { transform: scale(1.04); } 45% { transform: none; } }
-#panel[data-view="chat"] .reacts { padding: 14px 20px 0; border-top: 1px solid var(--line); }
-#panel[data-view="chat"]:not(.wordless) .reacts:not([hidden]) + form { border-top: 0; padding-top: 8px; }
-#panel[data-view="chat"] .reacts > * { padding-top: 6px; }
-#panel[data-view="chat"] .reacts :is(img, .spot) { width: 38px; height: 38px; }
-#panel[data-view="chat"] .reacts kbd, body:has(#panel[data-view="chat"]:not([hidden])) #wheel .hub kbd { visibility: hidden; } /* you'd be typing it */
-#panel[data-view="chat"].wordless .reacts { display: none; } /* the options are right there */
-@media (prefers-reduced-motion: reduce) { #panel .reacts, #panel .reacts * { transition: none !important; animation-name: still !important; } }
-@keyframes still { to { opacity: 1; } }
-
 #panel ul { display: grid; gap: 4px; padding: 0; list-style: none; }
-#panel .tasks { flex: 0 1 auto; min-height: 0; margin-top: 14px; padding: 0 20px 18px; overflow-y: auto; overscroll-behavior: contain; }
-#panel .tasks:empty { padding: 0; margin-top: 20px; }
 #panel .tasks li { display: grid; grid-template-columns: 16px 1fr; gap: 6px; }
 #panel .tasks li::before { content: "○"; color: var(--quiet); }
 #panel .tasks li[data-state="done"] { color: var(--quiet); }
 #panel .tasks li[data-state="done"]::before { content: "✓"; }
 #panel .tasks li[data-state="doing"] { font-weight: 650; }
 #panel .tasks li[data-state="doing"]::before { content: "▸"; color: var(--working-ink); }
-/* It opens into the message box, so that's what it looks like. */
-#panel .word { flex: none; display: flex; align-items: center; justify-content: space-between; margin: 8px 20px 0; padding: 9px 10px 9px 13px; border: 1px solid #a9bab5; border-radius: 6px; background: #fff; color: var(--quiet); font-size: 15px; }
-#panel .word:hover { border-color: var(--ink); color: var(--ink); }
+#panel .word { flex: none; display: flex; justify-content: space-between; margin: 0 20px 20px; padding: 11px 14px; border-radius: 6px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 650; }
+#panel .word:hover { background: #24504e; }
 
 #panel .facts { gap: 7px; font-size: 16px; line-height: 1.35; }
 #panel .facts li { padding-left: 14px; text-indent: -14px; }
@@ -230,7 +202,6 @@ body:not([data-mode="paused"]) #how { display: none; }
 
 /* The reaction wheel. Its own middle is at 0, 0. */
 #wheel { position: fixed; z-index: 4; left: 0; top: 0; width: 0; height: 0; transition: transform 0.42s cubic-bezier(0.2, 1.25, 0.35, 1); }
-#wheel.away:not(.open) { visibility: hidden; }
 #wheel:not(.open) { transition: transform 0.24s cubic-bezier(0.4, 0, 0.2, 1); }
 body:is([data-mode="queue"], [data-mode="map"], [data-mode="menu"], [data-mode="settings"]) #wheel { visibility: hidden; }
 #wheel svg { position: absolute; left: -250px; top: -250px; width: 500px; height: 500px; overflow: visible; pointer-events: none; filter: drop-shadow(0 6px 22px rgb(23 48 47 / 0.28)); }
@@ -268,7 +239,6 @@ body:is([data-mode="queue"], [data-mode="map"], [data-mode="menu"], [data-mode="
 @keyframes bloom { from { transform: translateY(150px) scale(0.3); } }
 .wheeling :is(#labels, #aim, #keys) { opacity: 0; }
 .wheeling #how { display: none; }
-.wheeling .reacts { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { #wheel, #wheel * { transition: none !important; animation: none !important; } }
 
 /* Who is stuck. */
@@ -341,12 +311,11 @@ body:is([data-mode="queue"], [data-mode="map"], [data-mode="menu"], [data-mode="
 /* Phones and tablets. */
 @media (pointer: fine) { .finger { display: none !important; } }
 @media (pointer: coarse) {
-  .mouse, #aim, #gear kbd, #bar kbd, .close kbd, .card kbd, .word kbd, .hub kbd, .row kbd, .reacts kbd { display: none !important; }
+  .mouse, #aim, #gear kbd, #bar kbd, .close kbd, .card kbd, .word kbd, .hub kbd, .row kbd { display: none !important; }
   #world { touch-action: none; }
   #bar > button { padding: 9px 12px; }
   #bar .pair button { padding: 9px 8px; }
   #bar .next { padding: 6px 12px 6px 8px; }
-  #panel .reacts > * { padding-top: 7px; }
   #panel textarea, #menu input { font-size: 16px; } /* any smaller and iOS zooms in */
 }
 @media (max-width: 700px) {

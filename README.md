@@ -26,9 +26,8 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | Hold `C` or `Z` | Zoom in. Whoever you point at can be clicked and can hear you, however far away they are. |
 | Look at an agent | See what they need from you, even if that's nothing |
 | Click an agent | Go to them and see their goal, what they need from you and what that holds up |
-| `1` to `4` on their card | React with the paw under the question. Which ones are there depends on what the agent is up to. |
 | `Enter` | Have a word: the question, the facts you need to answer it, and a box to type in |
-| `R` | Open the reaction wheel, which has all ten. Hold it, flick the mouse and let go, or tap it and click. |
+| `R` | Open the reaction wheel. Hold it, flick the mouse and let go, or tap it and click. |
 | `B` | See who's blocked and what it holds up, longest wait first |
 | Hold `V` | Talk out loud to the agent you're with or looking at, or else the nearest one within 5 metres. It's sent when you let go. |
 | Hold `Shift` + `V` | Talk to every agent within 5 metres, and the one you're looking at. You can add or let go of `Shift` while you talk. Whoever will get it lights up. |
