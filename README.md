@@ -4,7 +4,7 @@ A first-person office where every coding agent you run in [herdr](https://herdr.
 
 ![Walking out of the elevator to a cat holding up a letter, answering its question, and opening the map](docs/demo.gif)
 
-Raised hands are questions. Click someone to talk to them, and what you type goes to that agent.
+Raised hands are questions. Click an agent to talk to it, and what you type goes straight there.
 
 ## Run it
 
@@ -23,13 +23,13 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | Do this | To |
 |---|---|
 | `W` `A` `S` `D` and the mouse | Walk and look. Hold `Shift` to run. |
-| Click someone | Go to them and talk |
+| Click an agent | Go to them and talk |
 | Hold `V` | Talk out loud to the nearest agent within 5 metres. It's sent when you let go. |
 | `,` | Settings, where you can change how far your voice carries |
 | `N` | Go to whoever has waited longest |
 | `M` | Open the map |
 | `H` | Hire a manager or an employee for the area you're in. Anywhere else, a manager for the entire office or a new branch. |
-| `F` | Fire someone. This ends their session at once. |
+| `F` | Fire an agent. This ends their session at once. |
 | `Esc` | Walk away, or get your mouse back |
 
 To talk with `V`, run `brew install whisper-cpp` and `bun run voice` once. The second one downloads a 574 MB speech model.
@@ -46,7 +46,7 @@ To talk with `V`, run `brew install whisper-cpp` and `bun run voice` once. The s
 | Asleep | Nothing needed |
 | Lost in grey cloud | herdr can't tell |
 
-Every herdr workspace has its own patch of carpet, and nobody ever changes desks. Managers sit at the wooden ones. Talk to them to get a report or hand out work; when someone is fired they get a post-mortem to review. [How it works](docs/how-it-works.md).
+Every herdr workspace has its own patch of carpet, and nobody ever changes desks. Managers sit at the wooden ones. Talk to them to get a report or hand out work; when an agent is fired they get a post-mortem to review. [How it works](docs/how-it-works.md).
 
 ## Limits
 

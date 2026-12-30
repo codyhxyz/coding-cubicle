@@ -121,7 +121,7 @@ let newcomer: { paneId: string; where: string; x: number; z: number } | null = n
 async function hire(opening: Opening, where: string) {
   const { x, z } = destination ?? player.bound;
   resume();
-  say(`Hiring ${opening.role === "manager" ? "a manager" : "someone"} for ${where}…`, true);
+  say(`Hiring ${opening.role === "manager" ? "a manager" : "an employee"} for ${where}…`, true);
   try {
     const { paneId } = await post<{ paneId: string }>("/hire", opening);
     newcomer = { paneId, where, x, z };
