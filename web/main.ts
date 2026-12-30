@@ -14,7 +14,7 @@ import { CREDIT, Muzak } from "./muzak.ts";
 import { Panel } from "./panel.ts";
 import { focalOf, fovOf, Player, type View } from "./player.ts";
 import { lineUp, Queue } from "./queue.ts";
-import { carry, REACTIONS, type Gesture, type Reaction } from "./reactions.ts";
+import { carry, type Reaction } from "./reactions.ts";
 import { Settings } from "./settings.ts";
 import { fingers, touch } from "./touch.ts";
 import { Wheel } from "./wheel.ts";
@@ -52,9 +52,7 @@ let arrived = false;
 
 const world = new World(canvas);
 const labels = new Labels($("labels"));
-const hands = new Hands(world.renderer);
-const pictures = Object.fromEntries(REACTIONS.map(({ id }) => [id, hands.pictureOf(id)])) as Record<Gesture, string>;
-const panel = new Panel($("panel"), { pictures, close: resume, word: haveWord, react, more: () => wheel.show() });
+const panel = new Panel($("panel"), { close: resume, say, talk: (event) => speak(event.shiftKey) });
 const queue = new Queue($("queue"), { portraitOf: world.portraitOf, visit, close: resume });
 const map = new FloorMap($("map"), {
   portraitOf: world.portraitOf,
@@ -86,6 +84,7 @@ const player = new Player(canvas, {
   looking: () => !wheel.open,
   laden: () => grab.busy,
 });
+const hands = new Hands(world.renderer);
 const grab = new Grab(player, world, {
   async put(target, place) {
     world.leave(target, place);
@@ -104,7 +103,7 @@ let within: Target | null = null;
 const muzak = new Muzak({ changed: showChannel, trouble: say });
 showChannel();
 const wheel = new Wheel($("wheel"), {
-  pictures,
+  pictureOf: (gesture) => hands.pictureOf(gesture),
   audience() {
     const worker = watching();
     return worker && { goal: goalOf(worker), wordsOf: (reaction) => carry(reaction, worker)?.words ?? null };
@@ -131,19 +130,24 @@ function resume() {
   if (!fingers) player.lock().catch(() => enter("paused")); // refused: the card stays up and says to click
 }
 
+/** When you last walked up to someone. The second half of a double click comes right after, and shouldn't walk you off again. */
+let metAt = 0;
+const DOUBLE_CLICK_MS = 500;
+
 function visit(paneId: string) {
   player.stop();
   picked = paneId;
+  metAt = performance.now();
   enter("talking");
   travel(world.meet(paneId, panel.box));
 }
 
-/** They have your attention, and now you want theirs. */
-function haveWord() {
-  panel.chat();
+/** What they say takes more room, or less, so look up or down a little. */
+new ResizeObserver(() => {
+  if (!picked) return;
   placeWheel();
-  travel(world.meet(picked!, panel.box)); // the panel just grew
-}
+  if (!destination) player.stroll(world.meet(picked, panel.box));
+}).observe(panel.el);
 
 /** Whoever would see what your paws do: who you're with, or who you're looking straight at. */
 const watching = () => town.workers.find((w) => w.paneId === (picked ?? aimed)) ?? null;
@@ -160,18 +164,15 @@ async function react(reaction: Reaction) {
   }
 }
 
-/** The part of the screen the panel leaves open. */
-function free() {
-  const [w, h] = [canvas.clientWidth, canvas.clientHeight];
-  const { box } = panel;
-  if (mode !== "talking") return { x: 0, y: 0, w, h };
-  return box.w > w / 2 ? { x: 0, y: 0, w, h: box.y } : { x: 0, y: 0, w: box.x, h };
-}
+/** The part of the screen a conversation leaves open. */
+const free = () => ({ x: 0, y: 0, w: canvas.clientWidth, h: mode === "talking" ? panel.box.y : canvas.clientHeight });
 
-/** On the card of whoever you're with. On foot it's in the bottom right corner, or above the bar or the clipboard where one is in the way. */
+/** The wheel opens over someone's face. When what they say leaves less than this, it covers a bit of that too, or you couldn't read it. */
+const WHEEL_ROOM = 390;
+/** In your line of a conversation. On foot it's in the bottom right corner, or above the bar or the clipboard where one is in the way. */
 function placeWheel() {
   const space = free();
-  if (mode === "talking") return wheel.place(panel.dock, space);
+  if (mode === "talking") return wheel.place(panel.dock, { ...space, h: Math.min(canvas.clientHeight, Math.max(space.h, WHEEL_ROOM)) });
   const x = space.w - 50;
   const floor = bar.offsetLeft + bar.offsetWidth > x - 40 ? bar.offsetTop : space.h;
   wheel.place({ x, y: Math.min(floor, space.h, onFoot() ? clipboard.top : space.h) - 50, size: 65 }, space);
@@ -275,6 +276,11 @@ async function fire(worker: Worker) {
 const onFoot = () => mode === "walking" || mode === "paused";
 /** Close enough to turn the dial, and looking at it. Not from the podium, where E is the microphone. */
 const atRadio = () => (onFoot() && !onStage ? world.radioAt(player.camera) : null);
+/** What a click or E does with whatever you're looking at. */
+function use() {
+  if (atRadio()) muzak.next();
+  else if (aimed) visit(aimed);
+}
 /** Whoever would hear you if you spoke now: who you're with, else who you're looking at, else the nearest. */
 let near: string | null = null;
 /**
@@ -305,6 +311,7 @@ function toggleMic() {
   drawBar();
 }
 
+const PAGE = crypto.randomUUID();
 /** `wide` is with Shift. At the microphone it's always everyone. */
 async function speak(wide: boolean) {
   const crowd = wide || world.live;
@@ -320,17 +327,24 @@ async function speak(wide: boolean) {
   say(""); // the button says it all until you're done
   reach();
   drawBar();
+  // For as long as it hears this, the office won't restart. If it can't hear it, it's restarting already.
+  const talking = (on: boolean) => void post("/talking", { page: PAGE, on }).catch(() => {});
+  const still = setInterval(talking, 1500, true);
+  talking(true);
   try {
     if (!crowd) pickable(worker);
     muzak.mute(true);
     const sound = await record(mine.release.signal, () => now("")).finally(() => muzak.mute(false));
     if (!sound) return say("Hold V for as long as you talk");
     now("Writing down what you said…");
+    while (events.readyState !== EventSource.OPEN) await new Promise((later) => setTimeout(later, 100)); // it's just restarting
     const { text } = await post<{ text: string }>("/hear", sound);
     say(text ? await deliver(mine, text) : "Nothing was sent: no words in that");
   } catch (error) {
     say(`Nothing was sent: ${(error as Error).message}`);
   } finally {
+    clearInterval(still);
+    talking(false);
     speech = null;
     drawBar();
   }
@@ -380,18 +394,24 @@ function widen(crowd: boolean) {
   else narrowing = setTimeout(change, 300);
 }
 
-/** In the reply box V is a letter, unless the box is empty and you hold it. */
+/** With someone, letters are words. Hold one of these while you haven't written any, and it does what it does on foot. */
+const HOLDS: Record<string, (event: KeyboardEvent) => void> = {
+  KeyV: (event) => speak(event.shiftKey),
+  KeyR: () => wheel.press(),
+  KeyN: goNext,
+};
 let holding: Timer | undefined;
-function holdToTalk(event: KeyboardEvent) {
-  const box = event.target;
+/** Whichever has done that. It types nothing until it's up. */
+let held: string | null = null;
+function hold(event: KeyboardEvent) {
   if (event.key === "Shift" || event.repeat) return;
   clearTimeout(holding);
-  if (event.code !== "KeyV" || event.metaKey || event.ctrlKey || event.altKey || mode !== "talking") return;
-  if (!(box instanceof HTMLTextAreaElement) || box.value) return;
+  const act = HOLDS[event.code];
+  if (!act || event.metaKey || event.ctrlKey || event.altKey || !panel.blank) return;
   holding = setTimeout(() => {
-    box.value = "";
-    box.dispatchEvent(new Event("input")); // so it isn't kept as a draft either
-    speak(event.shiftKey);
+    held = event.code;
+    panel.clear();
+    act(event);
   }, 300);
 }
 
@@ -401,7 +421,6 @@ function pickable({ prompt }: Worker) {
 }
 
 function hush() {
-  clearTimeout(holding);
   reach(); // whoever is lit now is who gets it
   speech?.release.abort();
 }
@@ -433,27 +452,35 @@ function next(): Worker | undefined {
   return [...blocked, ...finished].find((w) => w.paneId !== picked);
 }
 
+function goNext() {
+  const worker = next();
+  if (worker) visit(worker.paneId);
+}
+
 function drawBar() {
   const worker = next();
   const section = town.sections.find((s) => s.id === worker?.sectionId);
   const focused = [...bar.querySelectorAll("button")].indexOf(document.activeElement as HTMLButtonElement);
   const waiting = town.workers.filter(needsYou).length;
-  const buttons = [
-    ...(worker && section ? [el("button", { className: "next", onclick: () => visit(worker.paneId) },
-      el("kbd", {}, "N"),
-      el("img", { src: world.portraitOf(section.emblem), alt: "" }),
-      el("span", {}, el("b", {}, section.name), el("small", {}, `${needsYou(worker) ? "waiting" : "finished"}${worker.since ? ` ${span(worker.since)}` : ""}`)))] : []),
+  const onward = worker && section ? [el("button", { className: "next", onclick: goNext },
+    el("kbd", {}, mode === "talking" && typing() ? "Hold N" : "N"),
+    el("img", { src: world.portraitOf(section.emblem), alt: "" }),
+    el("span", {}, el("b", {}, section.name), el("small", {}, `${needsYou(worker) ? "waiting" : "finished"}${worker.since ? ` ${span(worker.since)}` : ""}`)))] : [];
+  if (worker && onward[0]) onward[0].dataset.mood = worker.mood;
+  // With someone, the only other thing to do is go on to the next.
+  const buttons = mode === "talking" ? onward : [
+    ...onward,
     el("button", { onclick: () => (queue.open ? resume() : openQueue()) }, el("kbd", {}, "B"), waiting ? `${waiting} blocked` : "Blocked"),
     el("button", { onclick: () => (map.open ? resume() : openMap()) }, el("kbd", {}, "M"), "Map"),
     el("div", { className: "pair" },
       el("kbd", { onclick: () => openMenu("hire") }, "H"), el("kbd", { onclick: () => openMenu("fire") }, "F"),
       el("button", { onclick: () => openMenu("hire") }, "Hire"), "/", el("button", { onclick: () => openMenu("fire") }, "Fire")),
-    el("button", { onclick: toggleClipboard, ariaPressed: String(clipboard.held) }, ...(mode === "talking" ? [] : [el("kbd", {}, "1")]), "Clipboard"), // on a card, 1 is a paw
+    el("button", { onclick: toggleClipboard, ariaPressed: String(clipboard.held) }, el("kbd", {}, "1"), "Clipboard"),
     ...(onStage && onFoot() ? [el("button", { className: "mic", onclick: toggleMic, ariaPressed: String(world.live) }, el("kbd", {}, "E"), "Microphone")] : []),
     ...(speech || near ? [el("button", { className: `voice${speech ? " on" : ""}`, onpointerdown: (event: PointerEvent) => speak(event.shiftKey) }, el("kbd", {}, "V"), talkText())] : []),
   ];
-  if (worker) buttons[0]!.dataset.mood = worker.mood;
   bar.replaceChildren(...buttons);
+  panel.hear(speech && talkText());
   bar.querySelectorAll("button")[focused]?.focus();
   placeWheel();
 }
@@ -470,8 +497,8 @@ function redraw() {
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Shift") widen(true);
-  if (event.code === "KeyV" && speech) event.preventDefault(); // or it types itself while you talk
-  holdToTalk(event);
+  if (event.code === held) return event.preventDefault();
+  hold(event);
   if (event.key === "Escape" && mode === "menu" && menu.back()) return;
   if (event.key === "Escape" && (mode === "talking" || mode === "queue" || mode === "map" || mode === "menu" || mode === "settings")) return resume();
   if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || typing()) return;
@@ -479,16 +506,15 @@ document.addEventListener("keydown", (event) => {
   else if (event.code === "KeyG" && within) grab.take(within);
   if (event.code === "KeyR" && grab.busy) grab.turn();
   else if (event.code === "KeyR" && (onFoot() || mode === "talking")) wheel.press();
-  if (event.code === "Enter" && mode === "talking" && !panel.chatting && document.activeElement?.tagName !== "BUTTON") {
-    event.preventDefault(); // or it sends an empty line
-    haveWord();
-  }
   if (event.code === "KeyB") queue.open ? resume() : openQueue();
   if (event.code === "KeyM") map.open ? resume() : openMap();
   if (event.code === "KeyV") speak(event.shiftKey);
-  if (event.code === "KeyE" && onStage && onFoot()) toggleMic();
+  if (event.code === "KeyE") {
+    event.preventDefault(); // or it's the first letter you write to them
+    if (onStage && onFoot()) toggleMic();
+    else use();
+  }
   if (event.code === "Comma") toggleSettings();
-  if (event.code === "KeyE" && atRadio()) muzak.next();
   if (event.code === "KeyH") openMenu("hire");
   if (event.code === "KeyF") openMenu("fire");
   const digit = Number(event.code.match(/^(?:Digit|Numpad)([1-9])$/)?.[1]);
@@ -496,28 +522,31 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault(); // or the 2 lands in the name box
     menu.press(digit);
   } else if (digit && mode === "queue") {
+    event.preventDefault(); // or it's the first thing you say to them
     queue.press(digit);
-  } else if (digit && mode === "talking") {
-    panel.press(digit);
   } else if (digit === 1) {
     event.preventDefault();
     toggleClipboard();
   }
   if (event.code === "KeyN") {
-    const worker = next();
-    if (!worker) return;
-    event.preventDefault(); // or the N lands in the reply box
-    visit(worker.paneId);
+    event.preventDefault(); // or it's the first thing you say to them
+    goNext();
   }
 });
 
 document.addEventListener("keyup", (event) => {
+  clearTimeout(holding);
+  if (event.code === held) held = null;
   if (event.code === "KeyV") hush();
   if (event.key === "Shift") widen(false);
 });
 addEventListener("pointerup", hush);
 addEventListener("pointercancel", hush);
-addEventListener("blur", hush);
+addEventListener("blur", () => {
+  clearTimeout(holding);
+  held = null;
+  hush();
+});
 
 /** Music from the moment you walk in. On the way up, because a finger touching down doesn't count as a yes to sound yet. */
 const strikeUp = () => mode !== "paused" && navigator.userActivation.hasBeenActive && muzak.start();
@@ -543,10 +572,10 @@ if (fingers) {
 } else {
   canvas.addEventListener("pointerdown", (event) => {
     event.preventDefault();
+    if (mode === "talking" && performance.now() - metAt < DOUBLE_CLICK_MS) return;
     if (!player.locked) resume();
     else if (grab.busy) grab.drop();
-    else if (atRadio()) muzak.next();
-    else if (aimed) visit(aimed);
+    else use();
   });
 }
 
@@ -572,10 +601,10 @@ function followLock() {
   if (locked && mode !== "walking") player.stop(); // you opened something before the browser was done
   if (!locked && mode === "walking") enter("paused");
 }
-/** What you can press, for whatever you're looking at or holding. */
+/** What you can press, for whatever you're looking at or holding. On the podium E is the microphone. */
 let pressable = "";
 function showKeys() {
-  const hints = grab.busy ? [["R", "Turn"], ["G", "Put down"]] : [...(aimed ? [["Click", "Talk"], ["R", "React"]] : []), ...(within ? [["G", "Grab"]] : [])];
+  const hints = grab.busy ? [["R", "Turn"], ["G", "Put down"]] : [...(aimed ? [[onStage ? "Click" : "E", "Talk"], ["R", "React"]] : []), ...(within ? [["G", "Grab"]] : [])];
   keys.hidden = !hints.length;
   if (String(hints) === pressable) return;
   pressable = String(hints);
@@ -583,6 +612,7 @@ function showKeys() {
 }
 /** The browser stops calling this when the page is hidden, so nothing is drawn then. */
 function frame(ms: number) {
+  if (outdated && !speech && !grab.busy && !status.textContent && !typing()) return location.reload();
   requestAnimationFrame(frame);
   if (!arrived || (!moving && !hands.busy && mode !== "walking" && ms - last < 1000 / CALM_FPS - 3)) return;
   const dt = Math.min(0.1, (ms - last) / 1000);
@@ -591,7 +621,6 @@ function frame(ms: number) {
   moving = player.update(dt);
   grab.frame(dt);
   followStage();
-  if (picked) placeWheel(); // the card moves it along whenever anything above it grows
   const seen = world.inView(player.camera);
   const dial = atRadio();
   tag.hidden = !dial;
@@ -632,9 +661,26 @@ const complain = (message: string | null) => {
   trouble.textContent = message;
 };
 
-const events = new EventSource("/events");
-events.onmessage = ({ data }) => {
-  const update: Town = JSON.parse(data);
+/** When the office this page came from opened, and whether another has taken its place since. */
+let opened = "";
+let outdated = false;
+let events: EventSource;
+function follow() {
+  events = new EventSource("/events");
+  events.onmessage = ({ data }) => arrive(JSON.parse(data));
+  events.addEventListener("opened", ({ data }) => {
+    opened ||= data;
+    outdated = data !== opened;
+  });
+  events.addEventListener("news", ({ data }) => say(JSON.parse(data)));
+  events.onerror = () => {
+    complain("The bridge stopped, so this place is out of date. Run bun start in coding-cubicle.");
+    if (events.readyState === EventSource.CLOSED) setTimeout(follow, 1000); // a tunnel says so itself, and then the browser doesn't try again
+  };
+}
+follow();
+
+function arrive(update: Town) {
   complain(update.error);
   if (update.error) return;
   town = update;
@@ -645,6 +691,4 @@ events.onmessage = ({ data }) => {
   if (!arrived) player.jump(START);
   arrived = true;
   greet();
-};
-events.addEventListener("news", ({ data }) => say(JSON.parse(data)));
-events.onerror = () => complain("The bridge stopped, so this place is out of date. Run bun start in coding-cubicle.");
+}

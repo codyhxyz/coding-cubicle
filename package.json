@@ -8,6 +8,7 @@
     "voice": "bun bridge/voice.ts",
     "film": "bun demo/film.ts",
     "check": "tsc --noEmit",
+    "ship": "./ship.sh",
     "test": "bun test"
   },
   "dependencies": {

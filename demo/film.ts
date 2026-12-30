@@ -29,13 +29,13 @@ const settle = (s: Stage) => s.page.waitForTimeout(100);
 /** Opens the wheel, looks round it, and says yes. */
 async function thumbUp(s: Stage) {
   const { page } = s;
-  await page.keyboard.press("KeyR");
+  await page.locator("#wheel .hub").click();
   await s.frames(40);
   const middle = (await page.locator("#wheel .hole").boundingBox())!;
   const [x, y] = [middle.x + middle.width / 2, middle.y + middle.height / 2];
   for (const angle of [2, 1, 0]) {
     const a = (angle * Math.PI) / 5; // five steps from yes round to no
-    await page.mouse.move(x + Math.sin(a) * 160, y - Math.cos(a) * 160);
+    await page.mouse.move(x + Math.sin(a) * middle.width, y - Math.cos(a) * middle.width);
     await s.frames(16);
   }
   await page.mouse.down();
@@ -64,9 +64,7 @@ async function film() {
   const aimed = await page.locator(".label.open b").textContent({ timeout: 1000 });
   if (!aimed?.startsWith(OFFICE[0]!.hires[0]!.goal)) throw new Error(`Looking at the wrong person: ${aimed}`);
   await click(s);
-  await s.frames(95);
-  await page.keyboard.press("Enter");
-  await s.frames(50);
+  await s.frames(120);
   for (const letter of "keep 1.5, bakers own scales") {
     await page.keyboard.type(letter);
     await s.frames(3);
@@ -103,7 +101,7 @@ async function stills() {
   await s.page.keyboard.press("KeyN");
   await s.frames(60);
   await save("talking");
-  await s.page.keyboard.press("KeyR");
+  await s.page.locator("#wheel .hub").click();
   await s.frames(30);
   await save("wheel");
   await s.page.keyboard.press("Escape");
@@ -125,7 +123,8 @@ async function social() {
   const s = await open({ width: 1280, height: 640 }, 30, 2);
   await s.page.addStyleTag({ content: `
     #bar, #wheel, #gear { display: none; }
-    #panel { left: 2090px; right: auto; } /* they stand left of it, so this puts them on the right */
+    #world { width: 1900px; } /* they stand in the middle of it, so this puts them on the right */
+    #panel { bottom: -300px; opacity: 0; }
     #title { position: fixed; left: 64px; top: 0; width: 600px; padding: 40px 44px 42px; background: #f8fbf9; border-bottom: 12px solid #d9674f; }
     #title::before, #title::after { content: ""; position: absolute; }
     #title h1 { font: 800 86px/1.04 "Archivo Variable"; font-stretch: 112%; letter-spacing: -0.02em; }

@@ -386,10 +386,9 @@ export class World {
     const { worker, head } = this.desks.get(paneId)!;
     const { x, z } = paneId === this.speaker ? { x: MIC.x + 1.6, z: MIC.z + 0.7 } : this.beside(worker, head);
     const bearing = Math.atan2(head.x - x, -(head.z - z));
-    const { clientWidth: w, clientHeight: h } = this.canvas;
+    const h = this.canvas.clientHeight;
     const focal = focalOf(this.canvas);
-    if (panel.w > w / 2) return { x, z, yaw: bearing, pitch: Math.atan2(head.y - EYE - groundAt(x, z), Math.hypot(head.x - x, head.z - z)) - Math.atan((h / 2 - panel.y * 0.22) / focal) };
-    return { x, z, pitch: -0.13, yaw: bearing + Math.atan((w / 2 - panel.x * 0.44) / focal) };
+    return { x, z, yaw: bearing, pitch: Math.atan2(head.y - EYE - groundAt(x, z), Math.hypot(head.x - x, head.z - z)) - Math.atan((h / 2 - panel.y * 0.22) / focal) };
   }
 
   /** The area you're standing at. */

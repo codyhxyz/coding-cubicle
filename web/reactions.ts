@@ -1,4 +1,4 @@
-import type { Mood, Worker } from "../bridge/types.ts";
+import type { Worker } from "../bridge/types.ts";
 import { letter, own } from "./words.ts";
 
 /**
@@ -20,20 +20,6 @@ export const REACTIONS = [
 
 export type Reaction = (typeof REACTIONS)[number];
 export type Gesture = Reaction["id"];
-
-/** The ones with a place on someone's card, by what they're up to. All ten are on the wheel. */
-const QUICK: Record<Mood, Gesture[]> = {
-  blocked: ["up", "down", "shrug", "you"],
-  asking: ["up", "down", "shrug", "you"],
-  finished: ["clap", "point", "you", "pinch"],
-  reading: [],
-  working: ["wave", "clap", "point", "stop"],
-  resting: ["clap", "point", "wave", "out"],
-  unknown: ["wave", "point", "stop", "out"],
-};
-/** Without any they couldn't take now, and none at all until it's clear what they stopped for. */
-export const quickFor = (worker: Worker): Reaction[] =>
-  worker.reading ? [] : QUICK[worker.mood].map((id) => REACTIONS.find((r) => r.id === id)!).filter((reaction) => carry(reaction, worker));
 
 /** How a reaction reaches someone, or null if their terminal is at a menu with nothing in it that means this. */
 export function carry(reaction: Reaction, { paneId, prompt }: Worker): { words: string; send: [path: string, body: object] } | null {

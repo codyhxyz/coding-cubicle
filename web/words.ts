@@ -96,6 +96,16 @@ export function waitOf(worker: Worker) {
   return needsYou(worker) ? `waiting ${span(worker.since)}` : goneQuiet(worker) ? `quiet for ${span(worker.since)}` : "";
 }
 
+/** How far along they are: a little bar for every step. */
+export function steps({ digest }: Worker) {
+  const tasks = digest?.tasks ?? [];
+  return el("span", { className: "steps", title: `${tasks.filter(({ state }) => state === "done").length} of ${tasks.length} steps done` }, ...tasks.map(({ state }) => {
+    const step = el("i");
+    step.dataset.state = state;
+    return step;
+  }));
+}
+
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: (Node | string)[]) {
   const node: HTMLElementTagNameMap[K] = document.createElement(tag);
   Object.assign(node, props);

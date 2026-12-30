@@ -18,7 +18,7 @@ An agent with a menu open counts as blocked, even when herdr calls it idle, as i
 
 ## Reactions
 
-`web/reactions.ts` says what each one tells an agent, `web/wheel.ts` is the wheel, and `web/hands.ts` is your paws, drawn over the room from their own camera. The pictures on the wheel and on the cards are the same paws. A card has the few that fit the agent's mood, right under its question, and the closed wheel rests at the end of that row. When the question changes while you're looking at it, those paws do nothing for 0.6 seconds, so a click meant for the old question never answers the new one. A reaction is sent like a typed message, except at a menu, where a thumb can only pick an option that is exactly "Yes" or starts with "No".
+`web/reactions.ts` says what each one tells an agent, `web/wheel.ts` is the wheel, and `web/hands.ts` is your paws, drawn over the room from their own camera. The pictures on the wheel are the same paws. A reaction is sent like a typed message, except at a menu, where a thumb can only pick an option that is exactly "Yes" or starts with "No".
 
 ## Hiring and firing
 
@@ -31,6 +31,8 @@ Firing closes the pane. The transcript stays on disk, and Haiku writes a post-mo
 ## Voice
 
 While you hold `V`, `web/microphone.ts` records; when you let go, `bridge/voice.ts` hands the recording to whisper.cpp and the words go to the agent like a typed message. The recording is never saved. If the agent's terminal is waiting on a choice that takes no words of yours, nothing is sent. With `Shift`, everyone in range gets the same message, except agents that are waiting at a prompt: what you tell everyone isn't an answer to it. The hearing range is kept in the browser.
+
+Asked to stop with `SIGTERM`, which is how `ship.sh` restarts it, the office waits until nobody is talking: from when you press `V` until your words have been delivered. The page says so every 1.5 seconds, so one that disappears holds nothing up for more than 5. Don't restart it with `launchctl kickstart -k`: launchd kills whatever hasn't stopped after a minute, also in the middle of a sentence. An open page gets itself a new copy after a restart, once you aren't talking or typing and have had time to read what they heard.
 
 ## The radio
 

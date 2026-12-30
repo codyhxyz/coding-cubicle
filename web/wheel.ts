@@ -2,13 +2,13 @@ import { REACTIONS, type Gesture, type Reaction } from "./reactions.ts";
 import { el } from "./words.ts";
 
 /**
- * The reaction wheel. Closed, it's a pinwheel turning by itself, on the card of whoever you're with or else in a corner. Open, it blooms where you're looking and you
+ * The reaction wheel. Closed, it's a pinwheel turning by itself, in your line of a conversation or else in a corner. Open, it blooms where you're looking and you
  * pick by direction, like a buy wheel: with the mouse given to your head it's a flick, otherwise you point.
  */
 
 type Spot = { x: number; y: number; scale: number };
 type Handlers = {
-  pictures: Record<Gesture, string>;
+  pictureOf: (gesture: Gesture) => string;
   /** Who it's for and what each reaction would tell them, or null when nobody's looking. */
   audience: () => { goal: string; wordsOf: (reaction: Reaction) => string | null } | null;
   pick: (reaction: Reaction) => void;
@@ -68,7 +68,7 @@ export class Wheel {
   constructor(private readonly el: HTMLElement, private readonly on: Handlers) {
     this.spokes = REACTIONS.map((reaction, i) => {
       const face = svg("g", { class: "face", transform: `translate(0 ${-(INNER + OUTER) / 2}) rotate(${-ANGLES[i]!})` },
-        svg("image", { href: on.pictures[reaction.id], x: -32, y: -42, width: 66, height: 66 }),
+        svg("image", { href: on.pictureOf(reaction.id), x: -32, y: -42, width: 66, height: 66 }),
         svg("text", { "text-anchor": "middle" }, ...reaction.label.split(/(?<=;) /).map((line, n, { length }) => svg("tspan", { x: 0, y: 42 - (length - 1 - n) * 18 }, line))));
       const wedge = svg("g", { class: "wedge", style: `--color: ${reaction.color}; --i: ${i}` }, svg("path", { d: slice(i), "stroke-width": CORNER }), face);
       return svg("g", { transform: `rotate(${ANGLES[i]!})` }, wedge);
@@ -79,6 +79,7 @@ export class Wheel {
     this.spin = this.turn();
     this.hub.onpointerenter = () => (this.spin.playbackRate = 5);
     this.hub.onpointerleave = () => (this.spin.playbackRate = 1);
+    this.hub.onmousedown = (event) => event.preventDefault(); // you may be in the middle of typing
     this.listen();
   }
 
@@ -88,10 +89,9 @@ export class Wheel {
     return spin;
   }
 
-  /** Where it rests and how wide it is there, or null to put it away, and where it would open. */
-  place(dock: { x: number; y: number; size: number } | null, free: { x: number; y: number; w: number; h: number }) {
-    this.el.classList.toggle("away", !dock);
-    if (dock) this.dock = { x: dock.x, y: dock.y, scale: dock.size / SIZE };
+  /** Where it rests and how wide it is there, and where it would open. */
+  place(dock: { x: number; y: number; size: number }, free: { x: number; y: number; w: number; h: number }) {
+    this.dock = { x: dock.x, y: dock.y, scale: dock.size / SIZE };
     this.stage = { x: free.x + free.w / 2, y: free.y + free.h / 2, scale: Math.min(1, (Math.min(free.w, free.h) - 12) / (OUTER * 2 + 24)) };
     this.move();
   }

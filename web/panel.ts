@@ -1,228 +1,185 @@
-import type { Prompt, Section, Worker } from "../bridge/types.ts";
-import { carry, quickFor, type Gesture, type Reaction } from "./reactions.ts";
+import type { Section, Worker } from "../bridge/types.ts";
 import { fingers } from "./touch.ts";
-import { ago, briefOf, cross, el, goalOf, letter, needsYou, own, post, roleTag, span, stateOf } from "./words.ts";
+import { briefOf, cross, el, goalOf, letter, lineFor, own, post, roleTag, stateOf, steps, waitOf } from "./words.ts";
 
 type Handlers = {
-  pictures: Record<Gesture, string>;
   close: () => void;
-  word: () => void;
-  react: (reaction: Reaction) => void;
-  /** All of the reactions, on the wheel. */
-  more: () => void;
+  say: (text: string) => void;
+  /** For as long as the button is down. */
+  talk: (event: PointerEvent) => void;
 };
 
-/** When what they're asking changes under your finger, the paws take this long to work again. */
-const SETTLE_MS = 600;
+const MIC = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11.5" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5" /></svg>`;
+const SEND = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19.5V5M5.5 11.5 12 5l6.5 6.5" /></svg>`;
 
 /**
- * Beside whoever you're talking to. First a card: what they're after, what they need with your paws right under it, how far along they are.
- * Their words and a box for yours only come once you have a word with them.
+ * A conversation with whoever you're with: what they say in a bubble, and under it a line of yours that is already listening.
+ * There is nothing to open first. You walk up, and you type. Talking and reacting are in that same line.
  */
 export class Panel {
   /** Half-written messages, kept per villager until they're sent. */
   private readonly drafts = new Map<string, string>();
   private worker: Worker | null = null;
-  private prompt: Prompt | null = null;
-  private body = el("div");
-  private asked = el("div");
-  /** The parts of the card that change by themselves. */
-  private readonly top = el("div", { className: "top" });
-  private readonly ask = el("div");
-  private readonly tasks = el("ul", { className: "tasks" });
-  private readonly reacts = el("div", { className: "reacts" });
-  /** Where the wheel rests while it's part of the card. */
-  private readonly spot = el("span", { className: "spot" });
-  /** What the paws would be answering. */
-  private topic = "";
-  private settling: Timer | undefined;
-  /** Whether their whole message is folded out. */
+  private bubble = el("div");
+  /** Whether everything they said is folded out. */
   private unfolded = false;
-  private readonly result = el("p", { className: "result", role: "status" });
-  /** Having a word, instead of only looking at their card. */
-  chatting = false;
+  private readonly text = el("textarea", { ariaLabel: "Message", rows: 1 });
+  private readonly voice = el("span");
+  private readonly mic = el("button", { type: "button", className: "mic", ariaLabel: "Hold to talk", innerHTML: MIC }, el("kbd", {}, "V"), this.voice);
+  /** Where the reaction wheel rests while you're with someone. */
+  private readonly spot = el("span", { className: "spot" });
+  private readonly line = el("form", {}, this.text, this.mic, this.spot, el("button", { type: "submit", ariaLabel: "Send", innerHTML: SEND }));
 
-  constructor(readonly el: HTMLElement, private readonly on: Handlers) {}
+  constructor(readonly el: HTMLElement, private readonly on: Handlers) {
+    this.mic.onpointerdown = on.talk;
+    el.append(this.bubble, this.line);
+    this.text.oninput = () => this.worker && this.drafts.set(this.worker.paneId, this.text.value);
+    this.text.onkeydown = (event) => {
+      if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+      event.preventDefault();
+      this.line.requestSubmit();
+    };
+    this.line.onsubmit = (event) => {
+      event.preventDefault();
+      this.send();
+    };
+    // Whatever you click here, you can go on typing. Only a selection keeps the keyboard, so you can copy it, until you type.
+    el.addEventListener("mousedown", (event) => {
+      if ((event.target as Element).closest("button, summary")) event.preventDefault();
+    });
+    el.addEventListener("mouseup", () => {
+      if (getSelection()!.isCollapsed) this.focus();
+    });
+    el.addEventListener("keydown", ({ key, metaKey, ctrlKey }) => {
+      if (key.length === 1 && !metaKey && !ctrlKey) this.focus();
+    });
+  }
 
   get box() {
     const { offsetLeft: x, offsetTop: y, offsetWidth: w, offsetHeight: h } = this.el;
     return { x, y, w, h };
   }
 
-  /** The middle of the wheel's place on the card, or null when there's nothing to react to. */
+  /** The middle of the wheel's place in your line. */
   get dock() {
     const { x, y, width, height } = this.spot.getBoundingClientRect();
-    return width ? { x: x + width / 2, y: y + height / 2, size: width } : null;
+    return { x: x + width / 2, y: y + height / 2, size: width };
+  }
+
+  /** You could type now, and haven't. */
+  get blank() {
+    return document.activeElement === this.text && !this.text.value;
+  }
+
+  private focus() {
+    if (!fingers) (this.text.disabled ? this.el : this.text).focus({ preventScroll: true }); // or a keyboard covers them
   }
 
   show(worker: Worker | null, section: Section | null, portrait: string) {
-    this.el.hidden = !worker;
-    const same = this.worker?.paneId === worker?.paneId;
+    const arriving = worker?.paneId !== this.worker?.paneId;
     this.worker = worker;
-    if (!same) this.chatting = this.unfolded = false;
+    this.el.hidden = !worker;
     if (!worker) return;
     this.el.dataset.mood = worker.mood;
-    if (!same) {
-      this.build(worker, section!, portrait);
-      this.el.focus({ preventScroll: true });
-      return;
+    if (arriving) {
+      this.unfolded = false;
+      this.text.value = this.drafts.get(worker.paneId) ?? "";
     }
-    this.offer(worker);
-    if (!this.chatting) return this.fill(worker);
-    // Only what they say is replaced on live updates, so a half-written message is never touched.
-    const body = this.bodyOf(worker);
-    const top = this.body.scrollTop;
-    this.body.replaceWith(body);
-    this.body = body;
-    body.scrollTop = top;
+    // Words typed at a menu that takes none would press its keys.
+    const deaf = worker.prompt !== null && !own(worker.prompt);
+    const freed = this.text.disabled && !deaf;
+    this.text.disabled = deaf;
+    this.text.placeholder = deaf ? "Pick one of these first" : this.invite(worker);
     // Left alone until it changes, or a click could land on a button that was just replaced.
-    if (JSON.stringify(worker.prompt) === JSON.stringify(this.prompt)) return;
-    const asked = this.question(worker);
-    this.asked.replaceWith(asked);
-    this.asked = asked;
+    const bubble = this.says(worker, section!, portrait);
+    if (!bubble.isEqualNode(this.bubble)) {
+      const top = arriving ? 0 : (this.bubble.querySelector(".words")?.scrollTop ?? 0);
+      this.bubble.replaceWith(bubble);
+      this.bubble = bubble;
+      bubble.querySelector(".words")!.scrollTop = top;
+    }
+    if (arriving || freed) this.focus();
   }
 
-  /** From their card to a conversation. */
-  chat() {
-    const worker = this.worker!;
-    this.chatting = true;
-    const { form, text } = this.form(worker);
-    const [body, asked] = [this.bodyOf(worker), this.question(worker)];
-    this.el.replaceChildren(this.el.firstElementChild!, body, asked, this.reacts, form);
-    Object.assign(this, { body, asked });
-    this.el.dataset.view = "chat";
-    this.result.textContent = "";
-    if (!fingers) text.focus({ preventScroll: true }); // or a keyboard covers them
+  private invite(worker: Worker) {
+    if (briefOf(worker).ask) return "Answer them";
+    if (worker.lastPrompt) return "Tell them something";
+    return worker.role === "manager" ? "Say what they should take care of" : "Say what they should work on";
   }
 
-  private build(worker: Worker, section: Section, portrait: string) {
-    this.fill(worker);
-    this.offer(worker);
-    this.el.classList.remove("wordless");
-    this.el.dataset.view = "card";
-    this.el.replaceChildren(
-      el("header", {}, el("img", { src: portrait, alt: "" }), el("span", {}, section.name), ...roleTag(worker), cross(this.on.close)),
-      this.top,
-      el("div", { className: "answer" }, this.ask, this.reacts),
-      el("button", { className: "word", onclick: this.on.word }, "Have a word ", el("kbd", {}, "Enter")),
-      this.tasks);
+  /** What's going on while you talk out loud, or null when you don't. */
+  hear(doing: string | null) {
+    this.mic.classList.toggle("on", doing !== null);
+    this.voice.textContent = doing;
   }
 
-  private bodyOf = (worker: Worker) => el("div", { className: "body" }, ...this.theirWords(worker));
-
-  /** Enough to decide whether they're worth your time now, and nothing to read. */
-  private fill(worker: Worker) {
-    const { digest, digestError, helpers } = worker;
-    const { ask, heldUp } = briefOf(worker);
-    const waited = worker.since ? `, ${needsYou(worker) ? span(worker.since) : `last active ${ago(worker.since)}`}` : "";
-    this.top.replaceChildren(
-      el("h1", {}, goalOf(worker)),
-      el("p", { className: "state" }, stateOf(worker) + waited),
-      ...(digestError ? [el("p", {}, digestError)] : []),
-      ...(helpers.length ? [el("p", {}, `${helpers.length} ${helpers.length > 1 ? "helpers" : "helper"} at work`)] : []));
-    this.ask.className = ask ? "ask" : "";
-    this.ask.replaceChildren(...(ask ? [el("p", {}, ask)] : []), ...(ask && heldUp ? [el("small", {}, "Holding up"), el("b", {}, heldUp)] : []));
-    this.tasks.replaceChildren(...(digest?.tasks ?? []).map(({ text, state }) => {
-      const item = el("li", {}, text);
-      item.dataset.state = state;
-      return item;
-    }));
+  /** Takes back the letter you held down. */
+  clear() {
+    this.text.value = "";
+    this.drafts.delete(this.worker!.paneId);
   }
 
-  /** The paws that fit now, and the wheel for the rest. Left alone until what you'd be answering changes. */
-  private offer(worker: Worker) {
-    const quick = quickFor(worker);
-    const topic = JSON.stringify([worker.paneId, briefOf(worker).ask, worker.prompt, quick.map(({ id }) => id)]);
-    if (topic === this.topic) return;
-    const sameFace = this.topic.startsWith(`[${JSON.stringify(worker.paneId)},`);
-    this.topic = topic;
-    clearTimeout(this.settling);
-    this.reacts.hidden = !quick.length;
-    const paws = quick.map((reaction, i) => {
-      const paw = el("button", { type: "button", title: carry(reaction, worker)!.words, disabled: sameFace },
-        el("kbd", {}, `${i + 1}`), el("img", { src: this.on.pictures[reaction.id], alt: "" }), reaction.label.split(";")[0]!);
-      paw.style.setProperty("--color", reaction.color);
-      paw.onpointerdown = (event) => event.preventDefault(); // the keyboard stays where it was, or the next Enter would send this again
-      paw.onanimationend = () => paw.classList.remove("sent");
-      paw.onclick = () => {
-        paw.classList.add("sent");
-        this.on.react(reaction);
-      };
-      return paw;
-    });
-    // The wheel itself is the button; this is its place, and its name.
-    this.reacts.replaceChildren(...paws, el("div", { className: "more", onclick: this.on.more, ariaHidden: "true" }, this.spot, "More"));
-    if (sameFace) this.settling = setTimeout(() => paws.forEach((paw) => (paw.disabled = false)), SETTLE_MS);
+  private async send() {
+    const { paneId, prompt } = this.worker!;
+    const message = this.text.value.trim();
+    if (!message || !(await this.ask(...letter(paneId, prompt, message)))) return;
+    // Anything typed while it was sending is the next message, and by now you may be with someone else.
+    if (this.drafts.get(paneId)?.trim() === message) this.drafts.delete(paneId);
+    if (this.worker?.paneId === paneId) this.text.value = this.drafts.get(paneId) ?? "";
   }
 
-  /** A number key, on the card. While you're having a word it's something you type. */
-  press(digit: number) {
-    if (!this.chatting) this.reacts.querySelectorAll("button")[digit - 1]?.click();
-  }
-
-  /** What you need to answer them. The rest of what they said stays folded away. */
-  private theirWords(worker: Worker) {
-    const { lastSaid, lastPrompt } = worker;
-    const { ask, facts } = briefOf(worker);
-    const whole = el("details", { open: this.unfolded },
-      el("summary", {}, "Everything they said"),
-      el("p", { className: "said" }, ...marked(lastSaid)),
-      ...(lastPrompt ? [el("p", { className: "yours" }, el("b", {}, "You said "), lastPrompt)] : []));
-    whole.ontoggle = () => (this.unfolded = whole.open);
-    return [
-      el("h1", {}, ask || goalOf(worker)),
-      ...(facts.length ? [el("ul", { className: "facts" }, ...facts.map((fact) => el("li", {}, fact)))] : []),
-      ...(lastSaid ? [whole] : []),
-    ];
-  }
-
-  private async send(path: string, body: object, success: string) {
-    this.result.textContent = "Sending…";
+  private async ask(path: string, body: object, success = "They got it") {
     const problem = await post(path, body).then(() => "", (error: Error) => error.message);
-    this.result.textContent = problem ? `Not sent: ${problem}` : success;
+    this.on.say(problem ? `Not sent: ${problem}` : success);
     return !problem;
   }
 
-  /** What their terminal is asking, with its options as buttons. The one you fill in is the message box. */
-  private question({ paneId, prompt }: Worker) {
-    this.prompt = prompt;
-    // Words typed at a menu that takes none would press its keys.
-    this.el.classList.toggle("wordless", prompt !== null && !own(prompt));
-    if (!prompt) return el("div", { hidden: true });
-    const { text, options } = prompt;
-    return el("div", { className: "prompt" },
-      el("p", {}, text),
-      ...options.filter((option) => !option.typed).map(({ label, detail, checked }) =>
-        el("button", { type: "button", onclick: () => this.send("/answer", { paneId, text, label }, "They got it") },
-          ...(checked === null ? [] : [checked ? "☑ " : "☐ "]), label, ...(detail ? [el("small", {}, detail)] : []))),
-      ...(options.length ? [] : [el("small", {}, "This one can only be answered in herdr.")]));
+  /** Their side of it: the one thing they want, and what you have to know. Everything else is folded away. */
+  private says(worker: Worker, section: Section, portrait: string) {
+    const { paneId, digest, digestError, helpers, lastSaid, lastPrompt, mood, prompt } = worker;
+    const { ask, facts, heldUp } = briefOf(worker);
+    const wait = waitOf(worker);
+    const now = ask ? "" : lineFor(worker);
+    const tasks = digest?.tasks ?? [];
+    const rest = el("details", { open: this.unfolded },
+      el("summary", {}, "Everything they said"),
+      ...(tasks.length ? [el("ul", { className: "tasks" }, ...tasks.map(({ text, state }) => {
+        const item = el("li", {}, text);
+        item.dataset.state = state;
+        return item;
+      }))] : []),
+      ...(lastSaid ? [el("p", { className: "said" }, ...marked(lastSaid))] : []),
+      ...(lastPrompt ? [el("p", { className: "yours" }, el("b", {}, "You said "), lastPrompt)] : []));
+    rest.ontoggle = () => (this.unfolded = rest.open);
+    return el("div", { className: "bubble" },
+      el("header", {}, el("img", { src: portrait, alt: "" }), el("span", {}, section.name), ...roleTag(worker), ...(ask ? [el("b", {}, goalOf(worker))] : [])),
+      el("div", { className: "words" },
+        el("p", { className: "state" }, stateOf(worker) + (wait && `, ${wait}`), steps(worker)),
+        el("h1", {}, ask || goalOf(worker)),
+        ...(digestError ? [el("p", {}, digestError)] : []),
+        ...(facts.length || heldUp || prompt ? [el("div", { className: "know" },
+          el("ul", { className: "facts" }, ...facts.map((fact) => el("li", {}, fact)), ...(heldUp ? [el("li", { className: "held" }, "Holding up ", el("b", {}, heldUp))] : [])),
+          ...(prompt ? [el("p", { className: "prompt" }, prompt.text.replace(/\n{2,}/g, "\n"))] : []))] : []),
+        ...(now ? [el("p", {}, now)] : []),
+        ...(helpers.length ? [el("p", {}, `${helpers.length} ${helpers.length > 1 ? "helpers" : "helper"} at work`)] : []),
+        ...(mood === "working" && lastPrompt ? [el("p", { className: "yours short" }, el("b", {}, "You said "), lastPrompt)] : []),
+        ...this.options(worker),
+        el("div", { className: "more" },
+          ...(lastSaid || tasks.length ? [rest] : []),
+          el("button", { type: "button", onclick: () => this.ask("/open", { paneId }, "Opened in herdr") }, "Open in herdr"))),
+      cross(this.on.close));
   }
 
-  private form({ paneId, role, lastPrompt }: Worker) {
-    const invite = lastPrompt ? "Tell them something" : role === "manager" ? "What should they take care of?" : "What should they work on?";
-    const text = el("textarea", { placeholder: invite, ariaLabel: "Message", value: this.drafts.get(paneId) ?? "", rows: 2 });
-    const form = el("form", {}, text,
-      el("div", { className: "buttons" },
-        el("button", { type: "button", onclick: () => this.send("/open", { paneId }, "Opened in herdr") }, "Open in herdr"),
-        this.result,
-        el("button", { type: "submit" }, "Send")));
-    text.oninput = () => this.drafts.set(paneId, text.value);
-    form.onsubmit = async (event: SubmitEvent) => {
-      event.preventDefault();
-      const message = text.value.trim();
-      if (!message) return;
-      if (!(await this.send(...letter(paneId, this.prompt, message), "They got it"))) return;
-      // Anything typed while it was sending is the next message.
-      text.value = text.value.trim() === message ? "" : text.value;
-      this.drafts.set(paneId, text.value);
-    };
-    text.onkeydown = (event: KeyboardEvent) => {
-      if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
-        event.preventDefault();
-        form.requestSubmit();
-      }
-    };
-    return { form, text };
+  /** What you can pick in their terminal. The one you fill in is your line. */
+  private options({ paneId, prompt }: Worker) {
+    if (!prompt) return [];
+    const { text, options } = prompt;
+    return [
+      el("div", { className: "options" }, ...options.filter((option) => !option.typed).map(({ label, detail, checked }) =>
+        el("button", { type: "button", onclick: () => this.ask("/answer", { paneId, text, label }) },
+          ...(checked === null ? [] : [checked ? "☑ " : "☐ "]), label, ...(detail ? [el("small", {}, detail)] : [])))),
+      ...(options.length ? [] : [el("p", {}, "This one can only be answered in herdr.")]),
+    ];
   }
 }
 

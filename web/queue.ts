@@ -1,5 +1,5 @@
 import type { Section, Town, Worker } from "../bridge/types.ts";
-import { briefOf, cross, el, goalOf, goneQuiet, MOODS, needsYou, span, taskOf } from "./words.ts";
+import { briefOf, cross, el, goalOf, goneQuiet, MOODS, needsYou, span, steps, taskOf } from "./words.ts";
 
 type Handlers = { portraitOf: (emblem: number) => string; visit: (paneId: string) => void; close: () => void };
 
@@ -37,18 +37,12 @@ export class Queue {
     this.order = [...blocked, ...quiet, ...finished].map(({ paneId }) => paneId);
     const row = (worker: Worker, title: string, line: string) => {
       const section = town.sections.find(({ id }) => id === worker.sectionId) as Section;
-      const tasks = worker.digest?.tasks ?? [];
       const place = this.order.indexOf(worker.paneId) + 1;
-      const steps = el("span", { className: "steps", title: `${tasks.filter(({ state }) => state === "done").length} of ${tasks.length} steps done` }, ...tasks.map(({ state }) => {
-        const step = el("i");
-        step.dataset.state = state;
-        return step;
-      }));
       const button = el("button", { className: "row", onclick: () => this.on.visit(worker.paneId) },
         el("kbd", {}, place < 10 ? String(place) : ""),
         el("img", { src: this.on.portraitOf(section.emblem), alt: section.name, title: section.name }),
         el("span", {}, el("b", {}, title), ...(line ? [el("small", {}, line)] : [])),
-        el("span", { className: "wait" }, worker.since ? span(worker.since) : "", steps));
+        el("span", { className: "wait" }, worker.since ? span(worker.since) : "", steps(worker)));
       button.dataset.mood = worker.mood;
       return button;
     };
