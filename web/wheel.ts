@@ -19,8 +19,8 @@ const INNER = 106, OUTER = 226, GAP = 5, CORNER = 9;
 const STEP = 360 / REACTIONS.length;
 /** Shut, it's this much of itself. */
 const SHUT = 0.13;
-/** Pixels of flick before it counts, and the most it remembers, so changing your mind is quick. */
-const DEAD = 26, LEASH = 90;
+/** Pixels of flick before it counts, and as far out as the cursor goes: onto the pictures, never off the wheel. */
+const DEAD = 26, LEASH = 170;
 /** Holding the key this long means letting go picks. */
 const HOLD_MS = 220;
 const TURN_MS = 16_000;
@@ -52,7 +52,9 @@ export class Wheel {
   private readonly still = matchMedia("(prefers-reduced-motion: reduce)");
   private spin: Animation;
   private picked: number | null = null;
-  /** Where the flick has got to, from the middle. */
+  /** While the mouse is your head the browser hides its cursor, so the wheel draws one. */
+  private readonly cursor = svg("svg", { class: "cursor", viewBox: "0 0 24 30", "aria-hidden": "true" }, svg("path", { d: "M2 2 L2 23 L7.4 18.2 L11.2 27 L15.4 25.2 L11.6 16.6 L19 16.2Z" }));
+  /** Where the cursor has got to, from the middle. */
   private readonly flick = { x: 0, y: 0 };
   private travelled = 0;
   private pressed = 0;
@@ -70,7 +72,7 @@ export class Wheel {
     });
     this.needle = svg("path", { class: "needle", d: `M-9 ${-INNER + 14} L0 ${-INNER + 2} L9 ${-INNER + 14}Z` });
     this.disc = svg("g", { class: "disc" }, ...this.spokes);
-    el.append(svg("svg", { viewBox: `${-SIZE / 2} ${-SIZE / 2} ${SIZE} ${SIZE}`, "aria-hidden": "true" }, this.disc, this.needle), this.hole, this.hub);
+    el.append(svg("svg", { viewBox: `${-SIZE / 2} ${-SIZE / 2} ${SIZE} ${SIZE}`, "aria-hidden": "true" }, this.disc, this.needle), this.hole, this.cursor, this.hub);
     this.spin = this.turn();
     this.hub.onpointerenter = () => (this.spin.playbackRate = 5);
     this.hub.onpointerleave = () => (this.spin.playbackRate = 1);
@@ -98,7 +100,8 @@ export class Wheel {
   show() {
     if (this.open) return;
     this.open = true;
-    Object.assign(this.flick, { x: 0, y: 0 });
+    this.el.classList.toggle("steered", document.pointerLockElement !== null);
+    this.steer(0, 0);
     this.travelled = 0;
     // The last of its turning carries into the bloom.
     const angle = ((Number(this.spin.currentTime) / TURN_MS) % 1) * 360;
@@ -129,6 +132,15 @@ export class Wheel {
     const to = audience ? audience.goal : "Nobody is looking";
     const words = reaction && audience ? (audience.wordsOf(reaction) ?? "They need you to pick an option") : (reaction?.label ?? "");
     this.hole.replaceChildren(...(words ? [el("b", {}, words)] : []), el("small", {}, to));
+  }
+
+  /** Puts the cursor somewhere, in pixels from the middle. */
+  private steer(x: number, y: number) {
+    const { scale } = this.stage;
+    const over = Math.max(1, Math.hypot(x, y) / (LEASH * scale));
+    Object.assign(this.flick, { x: x / over, y: y / over });
+    // The wheel may be shrunk to fit; the cursor moves and looks the same regardless.
+    this.cursor.style.transform = `translate(${this.flick.x / scale}px, ${this.flick.y / scale}px) scale(${1 / scale})`;
   }
 
   private select(index: number | null) {
@@ -167,13 +179,8 @@ export class Wheel {
       if (!this.open) return;
       this.travelled += Math.hypot(event.movementX, event.movementY);
       if (document.pointerLockElement) {
-        const { flick } = this;
-        flick.x += event.movementX;
-        flick.y += event.movementY;
-        const over = Math.max(1, Math.hypot(flick.x, flick.y) / LEASH);
-        flick.x /= over;
-        flick.y /= over;
-        this.point(flick.x, flick.y, DEAD);
+        this.steer(this.flick.x + event.movementX, this.flick.y + event.movementY);
+        this.point(this.flick.x, this.flick.y, DEAD);
       } else this.point(event.clientX - this.stage.x, event.clientY - this.stage.y, INNER * 0.55 * this.stage.scale);
     }, true);
     window.addEventListener("pointerdown", (event) => {
@@ -199,6 +206,7 @@ export class Wheel {
         take(event);
         const next = this.picked === null ? 0 : (this.picked + turn + REACTIONS.length) % REACTIONS.length;
         const a = next * STEP * (Math.PI / 180);
+        this.steer(Math.sin(a) * LEASH, -Math.cos(a) * LEASH);
         this.point(Math.sin(a), -Math.cos(a), 0);
       }
       if (event.key === "Enter" || event.key === " ") {

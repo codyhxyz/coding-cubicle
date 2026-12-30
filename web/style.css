@@ -180,6 +180,10 @@ body:is([data-mode="queue"], [data-mode="map"], [data-mode="menu"], [data-mode="
 #wheel .hub:focus-visible { outline-width: 16px; outline-offset: 8px; }
 #wheel .hub kbd { position: absolute; left: 50%; top: 50%; translate: -50% -50%; min-width: 0; width: 208px; padding: 0; border: 0; border-radius: 50%; background: var(--paper); font-size: 130px; line-height: 208px; color: var(--ink); }
 
+#wheel .cursor { display: none; left: -2px; top: -2px; width: 24px; height: 30px; transform-origin: 2px 2px; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.45)); }
+#wheel .cursor path { fill: #111; stroke: #fff; stroke-width: 2; stroke-linejoin: round; }
+#wheel.open.steered .cursor { display: block; }
+
 #wheel.open .hub { display: none; }
 #wheel.open :is(.face, .hole) { opacity: 1; transition-delay: 0.1s; }
 #wheel.open .wedge { animation: bloom 0.36s calc(var(--i) * 18ms) cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
