@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Worker } from "../bridge/types.ts";
-import { audience } from "./words.ts";
+import { audience, briefOf, lineFor, needsYou } from "./words.ts";
 
 const worker = (paneId: string, prompt: object | null = null) => ({ paneId, prompt }) as Worker;
 const everyone = [worker("cat"), worker("dog"), worker("frog", { text: "Run it?", options: [] }), worker("bear")];
@@ -18,4 +18,19 @@ test("everyone in range hears you, except whoever is at a prompt", () => {
 
 test("one agent at a prompt still hears you, because that may be the answer", () => {
   expect(names(audience(everyone, { to: "frog", crowd: false }, []).hears)).toEqual(["frog"]);
+});
+
+const digest = { goal: "Ship it", needs: "answer", ask: "An old question", heldUp: "A page", facts: ["An old fact"], tasks: [] };
+
+test("someone who just stopped doesn't count as needing you, and doesn't repeat an old question", () => {
+  const stopped = { ...worker("cat"), mood: "reading", reading: true, digest } as unknown as Worker;
+  expect(needsYou(stopped)).toBe(false);
+  expect(briefOf(stopped).ask).toBe("");
+  expect(lineFor(stopped)).toBe("Reading what they need…");
+});
+
+test("someone at a prompt shows its question at once, before their session has been read", () => {
+  const stuck = { ...worker("frog", { text: "rm -r old\nRun it?", options: [] }), mood: "blocked", reading: true, digest } as unknown as Worker;
+  expect(needsYou(stuck)).toBe(true);
+  expect(briefOf(stuck)).toEqual({ ask: "Run it?", heldUp: "", facts: [] });
 });

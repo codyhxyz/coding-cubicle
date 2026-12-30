@@ -5,6 +5,7 @@ export const MOODS: Record<Mood, { count: string; state: string; mark: string }>
   blocked: { count: "need a decision", state: "Waiting for your decision", mark: "!" },
   asking: { count: "asking", state: "Waiting for your answer", mark: "?" },
   finished: { count: "finished", state: "Finished, not looked at yet", mark: "✓" },
+  reading: { count: "just stopped", state: "Reading what they need", mark: "…" },
   working: { count: "working", state: "Working", mark: "" },
   resting: { count: "resting", state: "Nothing needed from you", mark: "z" },
   unknown: { count: "unclear", state: "herdr can't tell what they're doing", mark: "~" },
@@ -60,10 +61,9 @@ export const ago = (since: number) => (Date.now() - since < 60_000 ? "just now" 
 export function briefOf(worker: Worker): { ask: string; heldUp: string; facts: string[] } {
   const { mood, prompt, digest, digestError, reading } = worker;
   if (!needsYou(worker) && mood !== "finished") return { ask: "", heldUp: "", facts: [] };
-  if (reading) return { ask: "Reading what they need…", heldUp: "", facts: [] };
-  // Terminals end with the question itself. It's all there is for agents whose sessions can't be read.
+  // Terminals end with the question itself. It's all there is until their session has been read, and for good if it can't be.
   const question = prompt?.text.split("\n").at(-1) ?? "";
-  if (!digest || digestError) return { ask: question, heldUp: "", facts: [] };
+  if (!digest || digestError || reading) return { ask: question, heldUp: "", facts: [] };
   return { ask: digest.ask || question, heldUp: digest.heldUp, facts: digest.facts };
 }
 
@@ -74,6 +74,7 @@ export const goneQuiet = ({ mood, since }: Worker) => mood === "working" && sinc
 
 export function lineFor(worker: Worker) {
   if (worker.mood === "working") return goneQuiet(worker) ? `Quiet for ${span(worker.since!)}` : worker.now;
+  if (worker.mood === "reading") return `${MOODS.reading.state}…`;
   return worker.mood === "unknown" ? "herdr can't tell" : briefOf(worker).ask;
 }
 

@@ -359,7 +359,7 @@ export class Villager {
     if (this.mood === "blocked") return { ...p, turn: -0.3, right: [0, 0, -2.85] };
     if (this.mood === "finished") return { ...p, turn: -0.3, head: [-0.05, 0, 0.08], face: "happy" };
     if (this.mood === "resting") return { ...p, lean: 0.16, head: [0.42 + Math.sin(t * 0.9) * 0.03, 0, 0.16], face: "asleep" };
-    return { ...p, face: "blank" };
+    return this.mood === "reading" ? p : { ...p, face: "blank" };
   }
 
   /** They know. */

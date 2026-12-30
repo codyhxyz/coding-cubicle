@@ -110,8 +110,9 @@ function startDigest(desk: Desk, agent: HerdrAgent, { key, working, prompt }: { 
     });
 }
 
-function moodOf(status: HerdrAgent["agent_status"], digest: Digest | null): Mood {
+function moodOf(status: HerdrAgent["agent_status"], digest: Digest | null, reading: boolean): Mood {
   if (status === "blocked" || status === "working" || status === "unknown") return status;
+  if (reading) return "reading"; // or they'd still look the way they did before
   if (digest?.needs === "answer") return "asking";
   if (status === "done" && digest?.needs !== "nothing") return "finished";
   return "resting";
@@ -148,7 +149,7 @@ async function workerFor(agent: HerdrAgent, prompt: Prompt | null): Promise<Work
     desk: seat.desk,
     look: seat.look,
     agent: agent.agent,
-    mood: settlingIn ? "resting" : moodOf(agent.agent_status, desk?.digest ?? null),
+    mood: settlingIn ? "resting" : moodOf(agent.agent_status, desk?.digest ?? null, reading),
     activity: transcript?.activity ?? "think",
     now: working ? (transcript?.now ?? "") : "",
     prompt,

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import type { Vitals } from "../bridge/types.ts";
+import type { Mood, Vitals } from "../bridge/types.ts";
 import type { Area } from "./areas.ts";
 import { signsAt, trimOf } from "./building.ts";
 import { picture } from "./kit.ts";
@@ -10,7 +10,7 @@ import { goalOf, MOODS, needsYou } from "./words.ts";
 
 const FONT = `"Archivo Variable"`;
 const INK = "#17302f", RED = "#c23c1c";
-const MOOD_INK = { asking: RED, blocked: "#a3195b", finished: "#2a5fa8", working: "#2e7d5b", resting: "#8b9a97", unknown: "#5b6164" };
+const MOOD_INK: Record<Mood, string> = { asking: RED, blocked: "#a3195b", finished: "#2a5fa8", reading: "#4d6b78", working: "#2e7d5b", resting: "#8b9a97", unknown: "#5b6164" };
 
 /** The lettering for one area: its name overhead, readable from every side, what it costs under that, and its goals on a board at the corner. */
 export class Signage {
