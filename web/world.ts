@@ -3,6 +3,7 @@ import { areaAt, areaNear, around, besides, deskAt, fromDesk, FRONT_DESK, furnit
 import type { Town, Vitals, Worker } from "../bridge/types.ts";
 import { areasOf } from "./areas.ts";
 import { Building, onAir, trimOf } from "./building.ts";
+import { Ejection } from "./ejection.ts";
 import { emblemShape } from "./emblems.ts";
 import { Cast, type Part, HAZE, merge, picture, snap, solid } from "./kit.ts";
 import type { Box, Sighting } from "./labels.ts";
@@ -13,10 +14,11 @@ import { Poofs } from "./poof.ts";
 import { Signage } from "./signage.ts";
 import { bust, SEAT, TALL, Villager, type Stand } from "./villager.ts";
 import { clear } from "./walk.ts";
+import { goalOf } from "./words.ts";
 
 /** Sharp enough to read a goal board, soft enough to look like a console. */
 const MOST_PIXELS = 1.5;
-/** You can pick out one person from about two areas away. */
+/** You can pick out one person from about two areas away, and from as much further as you zoom in. */
 const EYESIGHT = 18;
 const AT_MIC: Stand = { ...MIC, y: groundAt(MIC.x, MIC.z) };
 
@@ -37,6 +39,8 @@ export class World {
   private fixed: Rect[] = [];
   private speaker: string | null = null;
   private readonly desks = new Map<string, Desk>();
+  /** Everyone on their way out through the ceiling. */
+  private ejections: Ejection[] = [];
   private readonly signs = new Map<number, Signage>();
   private readonly pictures = new Map<string, { canvas: HTMLCanvasElement; url: string }>();
   private areas: number[] = [];
@@ -82,13 +86,19 @@ export class World {
       desk.villager.go(speaking ? AT_MIC : null);
       const { x, z } = speaking ? AT_MIC : fromDesk(worker, SEAT[0], SEAT[2]);
       desk.head.set(x, TALL + (speaking ? AT_MIC.y - SEAT[1] : 0), z);
-      const key = JSON.stringify([worker.mood, worker.now, worker.digest, worker.reading, worker.prompt]);
+      const key = JSON.stringify([worker.mood, goalOf(worker), worker.digest, worker.reading, worker.prompt]);
       if (key === desk.screenKey) continue;
       desk.screenKey = key;
       drawScreen(desk.screen, worker);
       desk.glass.material.uniforms.map!.value.needsUpdate = true;
     }
     return moved || rebuilt;
+  }
+
+  /** They panic from when you fire them until their session has really ended, and then up they go. */
+  doom(paneId: string, doomed: boolean) {
+    const desk = this.desks.get(paneId);
+    if (desk) desk.villager.doomed = doomed;
   }
 
   /** Hangs what each area costs under its sign, or takes it all down. */
@@ -101,10 +111,14 @@ export class World {
     for (const [id, desk] of this.desks) {
       const { area, desk: at } = desk.worker;
       if (workers.some((w) => w.paneId === id && w.area === area && w.desk === at)) continue;
-      desk.villager.vanish();
-      this.leaving.add(desk.villager);
       desk.glass.removeFromParent();
       desk.glass.material.uniforms.map!.value.dispose();
+      // The ejector seat only works on whoever is sitting in it.
+      if (desk.villager.doomed && !desk.villager.away && !workers.some((w) => w.paneId === id)) this.ejections.push(new Ejection(this.cast, desk.villager));
+      else {
+        desk.villager.vanish();
+        this.leaving.add(desk.villager);
+      }
       this.desks.delete(id);
     }
     for (const [area, signage] of this.signs) {
@@ -169,23 +183,25 @@ export class World {
     }
     this.poofs.animate(dt);
     this.light.show(this.live || this.speaker !== null);
+    this.ejections = this.ejections.filter((ejection) => ejection.animate(dt));
     this.scene.updateMatrixWorld();
     this.cast.sync();
     this.renderer.render(this.scene, camera);
   }
 
-  /** Everyone in plain view: in front of you, near enough, and not across a divider. */
+  /** Everyone in plain view: in front of you, near enough, and not across a divider, unless you zoom in on what shows over it. */
   inView(camera: THREE.PerspectiveCamera): Sighting[] {
     const [w, h] = [this.canvas.clientWidth, this.canvas.clientHeight];
-    const focal = focalOf(this.canvas);
+    const focal = focalOf(this.canvas) * camera.zoom;
     const { x: cx, z: cz } = camera.position;
     const seen = new THREE.Vector3();
     return [...this.desks].flatMap(([paneId, { worker, head }]) => {
       const away = Math.hypot(head.x - cx, head.z - cz);
       seen.copy(head).applyMatrix4(camera.matrixWorldInverse);
-      if (away > EYESIGHT || seen.z > -0.5) return [];
+      if (away > EYESIGHT * camera.zoom || seen.z > -0.5) return [];
       const x = w / 2 + (seen.x / -seen.z) * focal, y = h / 2 - (seen.y / -seen.z) * focal;
-      return x < -40 || x > w + 40 || !clear(cx, cz, head.x, head.z, this.building.dividers) ? [] : [{ paneId, area: worker.area, x, y, away }];
+      const behind = !clear(cx, cz, head.x, head.z, this.building.dividers);
+      return x < -40 || x > w + 40 || (behind && camera.zoom === 1) ? [] : [{ paneId, area: worker.area, x, y, away, behind }];
     });
   }
 
@@ -209,10 +225,10 @@ export class World {
     const ray = this.rayTo(camera, point);
     const middle = new THREE.Vector3();
     return seen
-      .filter(({ paneId }) => {
+      .filter(({ paneId, behind }) => {
         const { head } = this.desks.get(paneId)!;
-        // Anywhere from the seat to the ears.
-        const height = THREE.MathUtils.clamp(camera.position.y + ray.ray.direction.y * head.distanceTo(camera.position), 0.4, head.y + 0.25);
+        // Anywhere from the seat to the ears, or only the head over a divider.
+        const height = THREE.MathUtils.clamp(camera.position.y + ray.ray.direction.y * head.distanceTo(camera.position), behind ? 1.9 : 0.4, head.y + 0.25);
         return ray.ray.distanceToPoint(middle.copy(head).setY(height)) < 0.55;
       })
       .sort((a, b) => a.away - b.away)[0]?.paneId ?? null;

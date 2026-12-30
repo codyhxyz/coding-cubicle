@@ -186,7 +186,7 @@ body:is([data-mode="queue"], [data-mode="map"], [data-mode="menu"], [data-mode="
 /* Drawn at full size and shrunk with the rest, so these are eight times what you see. */
 #wheel .hub { position: absolute; left: -250px; top: -250px; width: 500px; height: 500px; border-radius: 50%; }
 #wheel .hub:focus-visible { outline-width: 16px; outline-offset: 8px; }
-#wheel .hub kbd { position: absolute; left: 50%; top: 50%; translate: -50% -50%; min-width: 0; width: 208px; padding: 0; border: 0; border-radius: 50%; background: var(--paper); font-size: 130px; line-height: 208px; color: var(--ink); }
+#wheel .hub kbd { position: absolute; left: 50%; top: 50%; translate: -50% -50%; min-width: 0; width: 228px; padding: 0; border: 0; border-radius: 50%; background: var(--paper); font-size: 140px; line-height: 228px; color: var(--ink); }
 
 #wheel .cursor { display: none; left: -2px; top: -2px; width: 24px; height: 30px; transform-origin: 2px 2px; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.45)); }
 #wheel .cursor path { fill: #111; stroke: #fff; stroke-width: 2; stroke-linejoin: round; }
@@ -245,6 +245,11 @@ body:is([data-mode="queue"], [data-mode="map"], [data-mode="menu"], [data-mode="
 .card b { font-size: 15px; font-weight: 700; line-height: 1.22; text-wrap: balance; overflow-wrap: anywhere; }
 .card small { margin-top: 4px; font-size: 13px; font-weight: 550; line-height: 1.25; color: var(--mood, var(--quiet)); }
 .card kbd { position: absolute; left: 12px; top: 12px; min-width: 26px; border-radius: 8px; font-size: 15px; line-height: 22px; color: var(--ink); }
+.card:not(:has(img)) { padding: 16px 14px 16px 44px; align-items: flex-start; text-align: left; }
+#menu .about { display: grid; justify-items: center; width: 350px; max-width: 100%; margin: 14px auto 0; text-align: center; }
+#menu .about img { width: 150px; height: 150px; }
+#menu .about b { margin-top: 6px; font-size: 20px; font-weight: 700; line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; }
+#menu .about small { margin-top: 4px; font-size: 14px; font-weight: 550; color: var(--mood, var(--quiet)); }
 [data-kind="hire"] .card { width: 208px; padding: 18px 18px 20px; }
 [data-kind="hire"] .card img { width: 156px; height: 156px; }
 [data-kind="hire"] .card b { font-size: 19px; }

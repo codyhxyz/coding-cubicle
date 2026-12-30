@@ -5,7 +5,7 @@ import { ASSISTANT, el, goalOf, post, roleTag, stateOf } from "./words.ts";
 
 type Pictures = { portraitOf: (emblem: number) => string; faceOf: (look: number) => string; deskOf: (manager: boolean) => string };
 type Handlers = Pictures & { hire: (opening: Opening, where: string) => void; fire: (worker: Worker) => void; close: () => void };
-type Card = { key: string; picture: string; title: (Node | string)[]; note?: string; mood?: Worker["mood"]; off?: boolean; pick: () => void };
+type Card = { key: string; picture?: string; title: (Node | string)[]; note?: string; mood?: Worker["mood"]; off?: boolean; /** Not about anybody, so nobody leaving crosses it off. */ always?: boolean; pick: () => void };
 
 /** Cards to hire or fire with, each with its number. Hiring and firing are always about where you're standing. */
 export class Menu {
@@ -46,6 +46,20 @@ export class Menu {
     ]);
   }
 
+  /** Whoever you were looking at when you asked, so there's only yes or no left to say. */
+  confirm(worker: Worker, section: Section) {
+    this.kind = "fire";
+    const about = el("div", { className: "about" },
+      el("img", { src: this.on.faceOf(worker.look), alt: "" }),
+      el("b", {}, ...roleTag(worker), goalOf(worker)),
+      el("small", {}, stateOf(worker)));
+    about.dataset.mood = worker.mood;
+    this.show(section.id === OFFICE ? null : section, "Fire", [
+      { key: worker.paneId, title: ["Yes, fire them"], note: worker.hostsOffice ? "This office closes with them" : "Ends their session now", pick: () => this.on.fire(worker) },
+      { key: "no", title: ["No"], note: "They can stay", always: true, pick: this.on.close },
+    ], { about });
+  }
+
   /** In an area: everyone there. In the general office: the assistant manager, and the areas to choose from. */
   fire(town: Town, section: Section | null) {
     this.kind = "fire";
@@ -79,7 +93,7 @@ export class Menu {
   update(town: Town) {
     if (this.kind !== "fire") return;
     for (const card of this.cards) {
-      if (town.workers.some((w) => w.paneId === card.key) || town.sections.some((s) => s.id === card.key)) continue;
+      if (card.always || town.workers.some((w) => w.paneId === card.key) || town.sections.some((s) => s.id === card.key)) continue;
       card.off = true;
       const button = this.el.querySelector<HTMLButtonElement>(`[data-key="${card.key}"]`)!;
       button.disabled = true;
@@ -87,15 +101,16 @@ export class Menu {
     }
   }
 
-  private show(zone: Section | null, verb: string, cards: Card[], { warning, up }: { warning?: string; up?: () => void } = {}) {
+  private show(zone: Section | null, verb: string, cards: Card[], { warning, about, up }: { warning?: string; about?: HTMLElement; up?: () => void } = {}) {
     this.cards = cards;
     this.up = up ?? null;
     this.el.replaceChildren(
       this.header(zone, verb),
       ...(warning ? [el("p", { className: "warning", role: "status" }, warning)] : []),
+      ...(about ? [about] : []),
       el("div", { className: "cards" }, ...cards.map((card, i) => {
         const button = el("button", { className: "card", disabled: card.off ?? false, onclick: card.pick },
-          el("img", { src: card.picture, alt: "" }),
+          ...(card.picture ? [el("img", { src: card.picture, alt: "" })] : []),
           el("b", {}, ...card.title),
           el("small", {}, card.note ?? ""),
           ...(i < 9 ? [el("kbd", {}, String(i + 1))] : []));

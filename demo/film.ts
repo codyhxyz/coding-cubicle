@@ -34,7 +34,7 @@ async function thumbUp(s: Stage) {
   const middle = (await page.locator("#wheel .hole").boundingBox())!;
   const [x, y] = [middle.x + middle.width / 2, middle.y + middle.height / 2];
   for (const angle of [2, 1, 0]) {
-    const a = (angle * Math.PI) / 4;
+    const a = (angle * Math.PI) / 5; // five steps from yes round to no
     await page.mouse.move(x + Math.sin(a) * 160, y - Math.cos(a) * 160);
     await s.frames(16);
   }

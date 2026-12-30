@@ -64,6 +64,11 @@ const MOVES: Record<Gesture, Move> = {
     hold: { fingers: [0, 1, 1], thumb: [0.2, 1.1], at: [0.1, 0.17, 0], fingersTo: [-0.5, 0.55, -0.65], palmTo: [-0.5, -0.8, -0.3] },
     act: (t, hand) => { hand.position.add(new THREE.Vector3(-0.03, 0.035, -0.07).multiplyScalar(pulse(t, 2))); },
   },
+  you: {
+    seconds: 1.15,
+    hold: { fingers: [0, 1, 1], thumb: [-0.35, 0.75], at: [0.06, 0.19, 0.04], fingersTo: [-0.2, 0.66, -0.72], palmTo: [0, -0.72, -0.66] },
+    act: (t, hand) => { hand.position.z -= pulse(t, 2) * 0.12; },
+  },
   shrug: {
     seconds: 1.3, both: true,
     hold: { fingers: [0.18, 0.14, 0.2], spread: 0.16, thumb: [0.9, 0], at: [0.17, 0.13, 0], fingersTo: [0.62, 0.42, -0.62], palmTo: [-0.1, 0.9, 0.5] },
@@ -81,6 +86,17 @@ const MOVES: Record<Gesture, Move> = {
     seconds: 1.2,
     hold: { fingers: OPEN, thumb: [0.45, 0.1], at: [0.04, 0.17, 0.05], fingersTo: [0, 1, -0.05], palmTo: [0, -0.05, -1] },
     act: (t, hand) => { hand.position.z -= Math.min(1, t * 5) * 0.12; },
+  },
+  /** A thumb jerked over your shoulder. */
+  out: {
+    seconds: 1.2,
+    hold: { fingers: FIST, thumb: [1.5, 0], at: [0.05, 0.19, 0], fingersTo: [-0.36, 0.93, -0.05], palmTo: [-0.42, -0.12, 0.9] },
+    act: (t, hand) => {
+      const jerk = pulse(t, 2);
+      hand.position.add(new THREE.Vector3(0.075, 0.02, 0.07).multiplyScalar(jerk));
+      hand.rotateZ(jerk * 0.3);
+      hand.rotateY(-jerk * 0.6);
+    },
   },
   wave: {
     seconds: 1.4,

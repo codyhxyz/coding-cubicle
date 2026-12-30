@@ -127,9 +127,9 @@ const SCREEN_INK: Record<Mood, [background: string, ink: string]> = {
 };
 const FONT = `"Archivo Variable"`;
 
-/** What's on the monitor is what the agent is really doing, or really asking. */
+/** What's on the monitor is what the agent is really after and how far along it is, or what it's really asking. */
 export function drawScreen(canvas: HTMLCanvasElement, worker: Worker) {
-  const { mood, now, digest } = worker;
+  const { mood, digest } = worker;
   const [w, h] = [(canvas.width = 320), (canvas.height = 242)];
   const g = canvas.getContext("2d")!;
   const [background, ink] = SCREEN_INK[mood];
@@ -154,8 +154,13 @@ export function drawScreen(canvas: HTMLCanvasElement, worker: Worker) {
       g.fillRect((i * 613) % w, (i * 389) % h, 8, 3);
     }
   } else {
-    g.font = `700 24px ${FONT}`;
-    wrap(g, now || "Thinking", w - 34).slice(0, 2).forEach((line, i) => g.fillText(line, 18, 38 + i * 28));
+    // As big as two lines allow.
+    let size = 25, lines: string[];
+    do {
+      g.font = `700 ${--size}px ${FONT}`;
+      lines = wrap(g, goalOf(worker), w - 34);
+    } while (size > 17 && (lines.length > 2 || lines.some((line) => g.measureText(line).width > w - 34)));
+    lines.slice(0, 2).forEach((line, i) => g.fillText(line, 18, 38 + i * 28));
     g.globalAlpha = 0.4;
     g.fillRect(18, 80, w - 36, 2);
     (digest?.tasks ?? []).slice(0, 5).forEach((task, i) => {
