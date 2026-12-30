@@ -20,18 +20,7 @@ const ACTIVITY: [RegExp, Activity][] = [
 export const activityOf = (tool: string): Activity =>
   ACTIVITY.find(([pattern]) => pattern.test(tool))?.[1] ?? "build";
 
-function describeTool(name: string, input: Record<string, unknown>): string {
-  const text = (key: string) => (typeof input[key] === "string" ? (input[key] as string) : "");
-  const file = text("file_path") || text("path");
-  if (text("description")) return text("description");
-  if (/^(Write|Edit|apply_patch)$/.test(name) && file) return `Editing ${basename(file)}`;
-  if (/^read$/i.test(name) && file) return `Reading ${basename(file)}`;
-  if (text("query")) return `Searching for ${text("query")}`;
-  if (text("command")) return `Running ${text("command").split("\n")[0]}`;
-  return `Using ${name.split("__").at(-1)!.replaceAll("_", " ")}`;
-}
-
-type Block = { type: string; text?: string; name?: string; input?: object; arguments?: object };
+type Block = { type: string; text?: string; name?: string };
 const textOf = (content: string | Block[]) =>
   typeof content === "string"
     ? content
@@ -42,7 +31,6 @@ export class Transcript {
   turns: Turn[] = [];
   recap = "";
   activity: Activity = "think";
-  now = "";
   since: number | null = null;
   private offset = 0;
   private partial = Buffer.alloc(0);
@@ -115,14 +103,10 @@ export class Transcript {
       this.say("user", textOf(message.content));
       this.recap = "";
       this.activity = "think";
-      this.now = "";
     } else if (message.role === "assistant") {
       for (const block of message.content as Block[]) {
         if (block.type === "text" && block.text?.trim()) this.say("agent", block.text);
-        if (block.type === "tool_use" || block.type === "toolCall") {
-          this.activity = activityOf(block.name!);
-          this.now = describeTool(block.name!, (block.input ?? block.arguments ?? {}) as Record<string, unknown>);
-        }
+        if (block.type === "tool_use" || block.type === "toolCall") this.activity = activityOf(block.name!);
       }
     }
   }

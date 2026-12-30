@@ -16,7 +16,6 @@ export type Hire = {
   said?: string;
   asked?: string;
   activity?: Activity;
-  now?: string;
   tasks?: Task[];
   helpers?: string[];
 };
@@ -37,24 +36,24 @@ export const OFFICE: { name: string; hires: Hire[] }[] = [
         asked: "let me change how many people a recipe is for",
         tasks: tasks("x Parse amounts and units", "x Scale weights and volumes", "> Decide what to do with eggs", "- Add the guest slider"),
       },
-      { agent: "claude", mood: "working", quiet: 0, goal: "Import recipes from a photo", activity: "build", now: "Editing photo-import.ts", tasks: tasks("x Read text from the photo", "> Split steps from ingredients", "- Handle grandma's handwriting") },
-      { agent: "codex", mood: "working", quiet: 0, goal: "Find out why search is slow", activity: "read", now: "Reading search-index.ts", tasks: tasks("x Time a search", "> Read the index code", "- Fix the slow part") },
+      { agent: "claude", mood: "working", quiet: 0, goal: "Import recipes from a photo", activity: "build", tasks: tasks("x Read text from the photo", "> Split steps from ingredients", "- Handle grandma's handwriting") },
+      { agent: "codex", mood: "working", quiet: 0, goal: "Find out why search is slow", activity: "read", tasks: tasks("x Time a search", "> Read the index code", "- Fix the slow part") },
       { agent: "claude", mood: "resting", quiet: 95, goal: "Add a dark theme", said: "The dark theme is live.", asked: "looks great, thanks" },
     ],
   },
   {
     name: "tide-clock",
     hires: [
-      { agent: "claude", mood: "working", quiet: 0, goal: "Draw the moon's phase on the dial", activity: "build", now: "Editing moon.ts", tasks: tasks("x Work out the phase", "> Draw the shadow", "- Test a full year") },
+      { agent: "claude", mood: "working", quiet: 0, goal: "Draw the moon's phase on the dial", activity: "build", tasks: tasks("x Work out the phase", "> Draw the shadow", "- Test a full year") },
       { agent: "claude", mood: "finished", quiet: 14, goal: "Show tides for 40 harbours", ask: "Have a look at the harbour list.", facts: ["All 40 harbours show today's tides"], said: "All 40 harbours show today's tides. Have a look at the list and tell me if one is missing.", tasks: tasks("x Fetch the tide tables", "x Match harbours to stations", "x Draw 40 dials") },
-      { agent: "pi", mood: "working", quiet: 0, goal: "Compare three tide data sources", activity: "browse", now: "Searching for tide prediction accuracy", tasks: tasks("x List the sources", "> Compare them to real readings") },
+      { agent: "pi", mood: "working", quiet: 0, goal: "Compare three tide data sources", activity: "browse", tasks: tasks("x List the sources", "> Compare them to real readings") },
     ],
   },
   {
     name: "plant-sitter",
     hires: [
-      { agent: "claude", mood: "working", quiet: 0, goal: "Plan the watering reminders", activity: "think", now: "", tasks: tasks("> Pick a schedule for each plant", "- Send the reminders") },
-      { agent: "claude", mood: "working", quiet: 0, goal: "Name every plant from its leaves", activity: "delegate", now: "Checking 300 leaf photos", helpers: ["Check the ferns", "Check the succulents", "Check the orchids"], tasks: tasks("x Collect leaf photos", "> Check the names") },
+      { agent: "claude", mood: "working", quiet: 0, goal: "Plan the watering reminders", activity: "think", tasks: tasks("> Pick a schedule for each plant", "- Send the reminders") },
+      { agent: "claude", mood: "working", quiet: 0, goal: "Name every plant from its leaves", activity: "delegate", helpers: ["Check the ferns", "Check the succulents", "Check the orchids"], tasks: tasks("x Collect leaf photos", "> Check the names") },
       { agent: "codex", mood: "resting", quiet: 180, goal: "Fix the wilting animation", said: "The leaves droop smoothly now." },
     ],
   },
@@ -72,14 +71,14 @@ export const OFFICE: { name: string; hires: Hire[] }[] = [
         },
         tasks: tasks("x Copy the old mail", "> Run the migration", "- Switch over"),
       },
-      { agent: "claude", mood: "working", quiet: 0, goal: "Undo send for ten seconds", activity: "build", now: "Running the send tests", tasks: tasks("x Hold mail for ten seconds", "> Add the undo button") },
-      { agent: "claude", mood: "working", quiet: 0, goal: "Group mail by conversation", activity: "read", now: "Reading threads.ts", tasks: tasks("> Read how threads are stored", "- Group by subject and people") },
+      { agent: "claude", mood: "working", quiet: 0, goal: "Undo send for ten seconds", activity: "build", tasks: tasks("x Hold mail for ten seconds", "> Add the undo button") },
+      { agent: "claude", mood: "working", quiet: 0, goal: "Group mail by conversation", activity: "read", tasks: tasks("> Read how threads are stored", "- Group by subject and people") },
     ],
   },
   {
     name: "donut-radio",
     hires: [
-      { agent: "claude", mood: "working", quiet: 0, goal: "Crossfade between songs", activity: "build", now: "Editing crossfade.ts", tasks: tasks("x Find where songs end", "> Fade one into the next") },
+      { agent: "claude", mood: "working", quiet: 0, goal: "Crossfade between songs", activity: "build", tasks: tasks("x Find where songs end", "> Fade one into the next") },
       { agent: "pi", mood: "resting", quiet: 40, goal: "Pick songs for a rainy day", said: "There are 60 songs in the rainy day list." },
       { agent: "claude", mood: "finished", quiet: 22, goal: "Make the play button bigger", ask: "Try the new play button on your phone.", facts: ["It's twice as big"], said: "The play button is twice as big. Try it on your phone." },
     ],

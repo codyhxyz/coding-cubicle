@@ -22,7 +22,6 @@ export function invent(changed: () => void) {
         agent: hire.agent,
         mood: hire.mood,
         activity: hire.activity ?? "think",
-        now: hire.now ?? "",
         prompt: hire.prompt ?? null,
         digest: digestOf(hire),
         digestError: null,
@@ -69,7 +68,7 @@ export function invent(changed: () => void) {
     const paneId = `hire:${++hired}`;
     change([...town.workers, {
       paneId, sectionId: sectionId ?? (role === "manager" ? GENERAL : name!), area: 0, desk: 0, look: 0, role, hostsOffice: false, agent: "claude",
-      mood: "resting", activity: "think", now: "", prompt: null, digest: null, digestError: null, reading: false, lastPrompt: "", lastSaid: "", since: null, helpers: [],
+      mood: "resting", activity: "think", prompt: null, digest: null, digestError: null, reading: false, lastPrompt: "", lastSaid: "", since: null, helpers: [],
     }]);
     return { paneId };
   };

@@ -30,7 +30,7 @@ needs: "answer" if the agent's latest message leaves a question or decision for 
 ask: when needs is "answer" or "check", the one thing the person should decide or do, taken only from the agent's latest message (never from an earlier message or from what the person asked for), in at most 12 words and 70 characters, plain words, spoken by the agent to the person. Otherwise "".
 heldUp: when needs is "answer", the output that can't exist until the person replies. Name the thing itself, as a noun phrase of at most 7 words and 45 characters, so they can weigh it against what their other agents are stuck on: "The recipe box's guest slider", never "the next step" or the question again. Otherwise "".
 facts: when needs is "answer" or "check", what the person must know to respond, and nothing else: the options, what the agent recommends, the catch. 1 to 3 facts from the agent's latest message or the terminal prompt, most important first, each at most 14 words, plain words. Never repeat the ask, and never report progress. Otherwise [].
-tasks: the concrete steps toward the goal, 2 to 6 of them, each at most 8 words, in order. Only steps the conversation shows. "doing" only for a step under way now.`;
+tasks: the concrete steps toward the goal, 2 to 6 of them, each at most 8 words, in order. Only steps the conversation shows. While the agent is working, exactly one step is "doing": the latest one it has got to. Everything before it is "done". While it is stopped, "doing" only for a step it left half finished.`;
 
 const clip = (text: string, max: number) =>
   text.length <= max ? text : `${text.slice(0, max / 3)}\n[…]\n${text.slice(-(max * 2) / 3)}`;

@@ -55,8 +55,6 @@ export type Worker = {
   agent: string;
   mood: Mood;
   activity: Activity;
-  /** Live description of the current tool call. */
-  now: string;
   prompt: Prompt | null;
   digest: Digest | null;
   digestError: string | null;

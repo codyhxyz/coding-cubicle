@@ -137,7 +137,6 @@ async function workerFor(agent: HerdrAgent, prompt: Prompt | null): Promise<Work
   const transcript = desk?.transcript;
   await transcript?.poll();
   const reading = desk ? refreshDigest(desk, agent, prompt?.text ?? "") : false;
-  const working = agent.agent_status === "working";
   // herdr has nothing to go on for the first seconds after a hire.
   const settlingIn = agent.agent_status === "unknown" && agent.name && !transcript?.turns.length;
   return {
@@ -151,7 +150,6 @@ async function workerFor(agent: HerdrAgent, prompt: Prompt | null): Promise<Work
     agent: agent.agent,
     mood: settlingIn ? "resting" : moodOf(agent.agent_status, desk?.digest ?? null, reading),
     activity: transcript?.activity ?? "think",
-    now: working ? (transcript?.now ?? "") : "",
     prompt,
     digest: desk?.digest ?? null,
     digestError: desk?.digestError ?? null,

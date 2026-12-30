@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Worker } from "../bridge/types.ts";
-import { audience, briefOf, lineFor, needsYou } from "./words.ts";
+import { audience, briefOf, lineFor, needsYou, taskOf } from "./words.ts";
 
 const worker = (paneId: string, prompt: object | null = null) => ({ paneId, prompt }) as Worker;
 const everyone = [worker("cat"), worker("dog"), worker("frog", { text: "Run it?", options: [] }), worker("bear")];
@@ -33,4 +33,12 @@ test("someone at a prompt shows its question at once, before their session has b
   const stuck = { ...worker("frog", { text: "rm -r old\nRun it?", options: [] }), mood: "blocked", reading: true, digest } as unknown as Worker;
   expect(needsYou(stuck)).toBe(true);
   expect(briefOf(stuck)).toEqual({ ask: "Run it?", heldUp: "", facts: [] });
+});
+
+test("someone at work shows the latest step they've got to", () => {
+  const steps = (...states: string[]) => ({ ...worker("cat"), mood: "working", since: Date.now(), digest: { ...digest, tasks: states.map((state, i) => ({ text: `Step ${i + 1}`, state })) } }) as unknown as Worker;
+  expect(lineFor(steps("done", "doing", "todo"))).toBe("Step 2");
+  expect(lineFor(steps("doing", "doing", "todo"))).toBe("Step 2");
+  expect(lineFor(steps("done", "done", "todo"))).toBe("Step 2");
+  expect(taskOf(steps())).toBe("");
 });

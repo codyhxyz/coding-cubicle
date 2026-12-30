@@ -72,8 +72,11 @@ const QUIET_MS = 5 * 60_000;
 
 export const goneQuiet = ({ mood, since }: Worker) => mood === "working" && since !== null && Date.now() - since > QUIET_MS;
 
+/** The step they've got to, as their monitor has it: the job they're on, not the tool they happen to be using. */
+export const taskOf = ({ digest }: Worker) => digest?.tasks.findLast(({ state }) => state !== "todo")?.text ?? "";
+
 export function lineFor(worker: Worker) {
-  if (worker.mood === "working") return goneQuiet(worker) ? `Quiet for ${span(worker.since!)}` : worker.now;
+  if (worker.mood === "working") return goneQuiet(worker) ? `Quiet for ${span(worker.since!)}` : taskOf(worker);
   if (worker.mood === "reading") return `${MOODS.reading.state}…`;
   return worker.mood === "unknown" ? "herdr can't tell" : briefOf(worker).ask;
 }

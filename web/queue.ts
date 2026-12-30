@@ -1,5 +1,5 @@
 import type { Section, Town, Worker } from "../bridge/types.ts";
-import { briefOf, el, goalOf, goneQuiet, MOODS, needsYou, span } from "./words.ts";
+import { briefOf, el, goalOf, goneQuiet, MOODS, needsYou, span, taskOf } from "./words.ts";
 
 type Handlers = { portraitOf: (emblem: number) => string; visit: (paneId: string) => void; close: () => void };
 
@@ -62,7 +62,7 @@ export class Queue {
         const { heldUp, ask } = briefOf(worker);
         return [heldUp || goalOf(worker), ask || MOODS[worker.mood].state];
       }),
-      ...group("Working, but gone quiet", quiet, (worker) => [goalOf(worker), worker.now]),
+      ...group("Working, but gone quiet", quiet, (worker) => [goalOf(worker), taskOf(worker)]),
       ...group("Finished, not looked at yet", finished, (worker) => [goalOf(worker), briefOf(worker).ask]));
     this.el.hidden = false;
     this.el.scrollTop = scrollTop;

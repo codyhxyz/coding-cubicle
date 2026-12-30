@@ -1,6 +1,6 @@
 import type { Prompt, Section, Worker } from "../bridge/types.ts";
 import { fingers } from "./touch.ts";
-import { ago, briefOf, el, goalOf, letter, lineFor, needsYou, own, post, roleTag, span, stateOf } from "./words.ts";
+import { ago, briefOf, el, goalOf, goneQuiet, letter, lineFor, needsYou, own, post, roleTag, span, stateOf } from "./words.ts";
 
 /**
  * Beside whoever you're talking to. First a card: what they're after, what's in the way, how far along they are.
@@ -78,16 +78,15 @@ export class Panel {
 
   /** Enough to decide whether they're worth your time now, and nothing to read. */
   private card(worker: Worker) {
-    const { digest, digestError, mood, helpers } = worker;
+    const { digest, digestError, helpers } = worker;
     const { ask, heldUp } = briefOf(worker);
     const waited = worker.since ? `, ${needsYou(worker) ? span(worker.since) : `last active ${ago(worker.since)}`}` : "";
-    const now = mood === "working" ? lineFor(worker) : "";
     return [
       el("h1", {}, goalOf(worker)),
       el("p", { className: "state" }, stateOf(worker) + waited),
       ...(digestError ? [el("p", {}, digestError)] : []),
       ...(ask ? [el("div", { className: "ask" }, el("p", {}, ask), ...(heldUp ? [el("small", {}, "Holding up"), el("b", {}, heldUp)] : []))] : []),
-      ...(now ? [el("p", {}, now)] : []),
+      ...(goneQuiet(worker) ? [el("p", {}, lineFor(worker))] : []),
       ...(helpers.length ? [el("p", {}, `${helpers.length} ${helpers.length > 1 ? "helpers" : "helper"} at work`)] : []),
       ...(digest?.tasks.length ? [el("ul", { className: "tasks" }, ...digest.tasks.map(({ text, state }) => {
         const item = el("li", {}, text);
