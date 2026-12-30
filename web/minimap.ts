@@ -7,23 +7,27 @@ import { colorOf } from "./signage.ts";
 import type { World } from "./world.ts";
 
 type You = { x: number; z: number; yaw: number; camera: THREE.PerspectiveCamera };
-type Handlers = { visit: (paneId: string) => void; enter: (area: number) => void; podium: () => void };
+export type Going = { visit: (paneId: string) => void; enter: (area: number) => void; podium: () => void };
 
-/** Pixels, at most, and never more than this much of the screen's width. */
-const MOST = { w: 300, h: 230, share: 0.4 };
+/** Pixels. */
+type Size = { w: number; h: number };
+/** In the corner, and never more than this much of the screen's width. */
+const CORNER = { w: 300, h: 230, share: 0.4 };
+const inCorner = (): Size => ({ w: Math.min(CORNER.w, innerWidth * CORNER.share), h: CORNER.h });
 /** Metres: the walls and a bit of paper round them, how big a head is, and how far you can see on here. */
 const EDGE = 1, HEAD = 2.5, SIGHT = 9;
 
-/** The office from above, always in the corner, elevator at the bottom: who sits where, where you are and which way you're looking. */
+/** The office from above, elevator at the bottom: who sits where, where you are and which way you're looking. */
 export class Minimap {
   private readonly g: CanvasRenderingContext2D;
   /** The floor and the furniture, painted again only when they change. */
   private readonly floor = document.createElement("canvas");
   private painted = "";
   private hall: Rect = hallFor([]);
-  private scale = 1;
+  /** Pixels in a metre. */
+  scale = 1;
 
-  constructor(private readonly el: HTMLCanvasElement, private readonly world: World, on: Handlers) {
+  constructor(private readonly el: HTMLCanvasElement, private readonly world: World, on: Going, /** The most room it can take. */ private readonly most = inCorner) {
     this.g = el.getContext("2d")!;
     el.onclick = ({ offsetX, offsetY }) => {
       const x = offsetX / this.scale + this.hall.x0, z = offsetY / this.scale + this.hall.z0;
@@ -33,6 +37,12 @@ export class Minimap {
       if (area !== null) on.enter(area);
       else if (inside(STEPS[0]!, x, z)) on.podium();
     };
+  }
+
+  /** Where an area is on here, in pixels. */
+  placeOf(area: number): Rect {
+    const { x0, z0, x1, z1 } = areaAt(area).floor, { hall, scale } = this;
+    return { x0: (x0 - hall.x0) * scale, x1: (x1 - hall.x0) * scale, z0: (z0 - hall.z0) * scale, z1: (z1 - hall.z0) * scale };
   }
 
   /** Everything that stays put: carpets with their emblems, and all you can bump into. */
@@ -70,15 +80,18 @@ export class Minimap {
   private fit(areas: Area[]) {
     const hall = (this.hall = grow(hallFor(areas.map(({ area }) => area)), EDGE));
     const [w, h] = [hall.x1 - hall.x0, hall.z1 - hall.z0];
-    this.scale = Math.min(Math.min(MOST.w, innerWidth * MOST.share) / w, MOST.h / h);
+    const most = this.most();
+    this.scale = Math.min(most.w / w, most.h / h);
     Object.assign(this.el.style, { width: `${w * this.scale}px`, height: `${h * this.scale}px` });
     for (const canvas of [this.el, this.floor]) Object.assign(canvas, { width: Math.round(w * this.scale * devicePixelRatio), height: Math.round(h * this.scale * devicePixelRatio) });
   }
 
-  draw({ workers }: Town, areas: Area[], you: You) {
+  /** Returns true if it was laid out anew. */
+  draw({ workers }: Town, areas: Area[], you: You): boolean {
     const { g, world } = this;
-    const now = JSON.stringify([innerWidth, devicePixelRatio, areas.map(({ area, section }) => [area, section.emblem]), world.solids]);
-    if (now !== this.painted) {
+    const now = JSON.stringify([this.most(), devicePixelRatio, areas.map(({ area, section }) => [area, section.emblem]), world.solids]);
+    const anew = now !== this.painted;
+    if (anew) {
       this.painted = now;
       this.fit(areas);
       this.paint(areas);
@@ -129,5 +142,6 @@ export class Minimap {
     g.fillStyle = "#17302f";
     g.fill();
     g.restore();
+    return anew;
   }
 }

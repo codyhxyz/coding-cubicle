@@ -13,7 +13,10 @@
     <div id="fade"></div>
     <div id="aim"></div>
     <p id="keys" hidden></p>
-    <canvas id="map" role="img" aria-label="Map: who sits where, and where you are"></canvas>
+    <div id="corner">
+      <canvas id="map" role="img" aria-label="Map: who sits where, and where you are"></canvas>
+      <button id="unfold"><kbd>M</kbd> Fast travel</button>
+    </div>
     <button id="gear" aria-label="Settings">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.4" /><path d="M12 2.6v3M12 18.4v3M2.6 12h3M18.4 12h3M5.35 5.35l2.1 2.1M16.55 16.55l2.1 2.1M5.35 18.65l2.1-2.1M16.55 7.45l2.1-2.1" /></svg>
       <span>Settings <kbd>,</kbd></span>
@@ -28,6 +31,7 @@
         <dt>Hold <kbd>C</kbd></dt><dd>Zoom in</dd>
         <dt><kbd>E</kbd> or click</dt><dd>Talk to the agent you're pointing at, or sit in an armchair</dd>
         <dt><kbd>Tab</kbd></dt><dd>See who needs you, and go to anyone</dd>
+        <dt><kbd>M</kbd></dt><dd>Open the map, and press a workspace's number to go there</dd>
         <dt>Hold <kbd>R</kbd></dt><dd>React with your paws: flick the mouse and let go</dd>
         <dt><kbd>G</kbd></dt><dd>Grab furniture, and <kbd>Q</kbd> <kbd>E</kbd> to turn it</dd>
         <dt>Hold <kbd>V</kbd></dt><dd>Talk out loud to an agent, or with Shift to everyone nearby</dd>
@@ -55,6 +59,7 @@
     </button>
     <div id="wheel"></div>
     <div id="people" role="dialog" aria-label="Everyone" tabindex="-1" hidden></div>
+    <div id="travel" role="dialog" aria-label="Fast-travel Map" tabindex="-1" hidden></div>
     <div id="menu" role="dialog" aria-label="Hire or fire" hidden></div>
     <div id="settings" role="dialog" aria-label="Settings" hidden></div>
     <p id="status" role="status"></p>

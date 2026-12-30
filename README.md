@@ -38,6 +38,7 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | `E` at the radio | Next channel: Elevator, Bossa, On hold, Quiet, off. The radio is on your left as you come out of the elevator, and it plays all over the office. You can click it too. |
 | `,`, or the gear in the corner | Settings, where you can change the hearing range |
 | Look at the map in the corner | See who sits where, how they're doing, where you are and which way you're facing. With your mouse free, click anyone or any area on it to go there. |
+| `M` | Open the Fast-travel Map: the entire office, with a key on every workspace. Press it, or click, and you're there. The first nine have `1` to `9`, and after that come letters. A workspace keeps its key for as long as it's open. |
 | `H` | Hire a manager or an employee for the area you're in. Anywhere else, the assistant manager, who runs the entire office and reports to you, or a new branch. |
 | `F` | Fire whoever you're with or looking at: `1` for yes, `2` for no. Looking at nobody, you get to pick. This ends their session at once. |
 | `Esc` | Walk away, or get your mouse back |
