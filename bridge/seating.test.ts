@@ -1,0 +1,90 @@
+import { expect, test } from "bun:test";
+import { clear, GIRTH, keepClear } from "../web/walk.ts";
+import { AREAS, areaAt, areaNear, DESKS, ELEVATOR, fromDesk, furniture, hallFor, inside, wallsOf } from "./floor.ts";
+import { Seating } from "./seating.ts";
+
+const herd = (sections: Record<string, string[]>) =>
+  [Object.keys(sections), new Map(Object.entries(sections).flatMap(([id, panes]) => panes.map((pane) => [pane, id] as const)))] as const;
+const team = (id: string, size: number) => Array.from({ length: size }, (_, i) => `${id}-${i}`);
+
+test("every section has an area to itself, nearest the elevator first", () => {
+  const seating = new Seating();
+  seating.update(...herd({ a: team("a", 5), b: team("b", 1), c: team("c", 2) }));
+  expect(Object.values(seating.homes).map((home) => home.area)).toEqual([0, 1, 2]);
+  for (const seat of Object.values(seating.seats)) expect(seat.area).toBe(seating.homes[seat.sectionId]!.area);
+});
+
+test("nobody moves when someone leaves or a section closes, and a hire takes the free desk", () => {
+  const seating = new Seating();
+  seating.update(...herd({ a: ["a1"], b: ["b1", "b2", "b3"], c: ["c1"] }));
+  const before = structuredClone(seating.toJSON());
+  seating.update(...herd({ b: ["b1", "b3"], c: ["c1"] }));
+  expect(seating.homes).toEqual({ b: before.homes.b!, c: before.homes.c! });
+  expect(seating.seats).toEqual({ b1: before.seats.b1!, b3: before.seats.b3!, c1: before.seats.c1! });
+  seating.update(...herd({ b: ["b1", "b3", "b4"], c: ["c1"], d: ["d1"] }));
+  expect(seating.seats.b4!.desk).toBe(before.seats.b2!.desk);
+  expect(seating.homes.d!.area).toBe(before.homes.a!.area);
+});
+
+test("a section that outgrows its area gets a second one, not somebody else's", () => {
+  const seating = new Seating();
+  seating.update(...herd({ a: team("a", DESKS.length + 2), b: team("b", 1) }));
+  const areas = (id: string) => [...new Set(Object.values(seating.seats).filter((seat) => seat.sectionId === id).map((seat) => seat.area))];
+  expect(areas("a")).toHaveLength(2);
+  expect(areas("a")).not.toContain(areas("b")[0]);
+});
+
+test("you can walk from the elevator to everyone, and the walls hold", () => {
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let round = 0; round < 12; round++) {
+    const seating = new Seating();
+    const sizes = Array.from({ length: 1 + Math.floor(random() * 18) }, () => 1 + Math.floor(random() * 7));
+    seating.update(...herd(Object.fromEntries(sizes.map((size, i) => [`s${i}`, team(`s${i}`, size)]))));
+    const seats = Object.values(seating.seats);
+    const areas = [...new Set([...Object.values(seating.homes), ...seats].map((held) => held.area))];
+    const hall = hallFor(areas);
+    const solids = [...wallsOf(hall), ...furniture(areas, seats)];
+
+    // Flood the floor in steps of 30 cm.
+    const step = 0.3;
+    const key = (i: number, j: number) => `${i},${j}`;
+    const start: [number, number] = [0, Math.round((ELEVATOR.z - 1) / step)];
+    const reached = new Set([key(...start)]);
+    const queue = [start];
+    while (queue.length) {
+      const [i, j] = queue.pop()!;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const [x, z] = [(i + di) * step, (j + dj) * step];
+        if (reached.has(key(i + di, j + dj)) || solids.some((s) => inside({ x0: s.x0 - GIRTH, x1: s.x1 + GIRTH, z0: s.z0 - GIRTH, z1: s.z1 + GIRTH }, x, z))) continue;
+        if (!inside(hall, x, z)) throw new Error(`Outside at ${x}, ${z}`);
+        reached.add(key(i + di, j + dj));
+        queue.push([i + di, j + dj]);
+      }
+    }
+    for (const seat of seats) {
+      const visit = fromDesk(seat, 0.05, -2.7);
+      expect(reached.has(key(Math.round(visit.x / step), Math.round(visit.z / step)))).toBe(true);
+      expect(areaNear(visit.x, visit.z, areas)).toBe(seat.area);
+    }
+  }
+});
+
+test("you're at one area at most, and at none in the middle of an aisle", () => {
+  const all = AREAS.map((_, area) => area);
+  expect(areaNear(ELEVATOR.x, ELEVATOR.z - 1, all)).toBeNull();
+  for (const a of all) for (const b of all) {
+    const [from, to] = [areaAt(a), areaAt(b)];
+    if (a === b || Math.abs(from.row - to.row) + Math.abs(from.x - to.x) / 12.3 > 1) continue;
+    expect(areaNear((from.x + to.x) / 2, (from.z + to.z) / 2, all)).toBeNull();
+  }
+});
+
+test("walking into things slides you along them and never through", () => {
+  const wall = [{ x0: 0, z0: 0, x1: 4, z1: 0.2 }];
+  expect(keepClear(2, -0.1, wall)).toEqual({ x: 2, z: -GIRTH });
+  expect(keepClear(2, -1, wall)).toEqual({ x: 2, z: -1 });
+  expect(keepClear(2, 0.15, wall).z).toBeCloseTo(0.2 + GIRTH);
+  expect(clear(2, -1, 2, 1, wall)).toBe(false);
+  expect(clear(5, -1, 5, 1, wall)).toBe(true);
+});

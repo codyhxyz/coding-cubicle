@@ -1,0 +1,24 @@
+{
+  "name": "coding-cubicle",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun bridge/server.ts",
+    "demo": "bun demo/server.ts",
+    "film": "bun demo/film.ts",
+    "check": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.1",
+    "@fontsource/m-plus-rounded-1c": "^6.0.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/three": "^0.188.0",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2"
+  },
+  "license": "AGPL-3.0-only"
+}

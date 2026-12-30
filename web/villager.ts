@@ -1,0 +1,283 @@
+import * as THREE from "three";
+import type { Activity, Mood } from "../bridge/types.ts";
+import { armShape, bodyShape, FACE_GRID, FACES, faceShape, headShape, lookOf, paintFace, tailShape, type Face } from "./animals.ts";
+import { chair, DESK_TOP } from "./office.ts";
+import { both, merge, piece, picture, shapes, type Cast, type Part, type Vec } from "./kit.ts";
+
+/**
+ * One villager at their desk. Shape says who they are and never changes;
+ * pose says what they're doing and is only ever driven by a real signal.
+ * They mind their own work: the only one who ever turns to you is the one you're talking to.
+ */
+
+/** In the chair. See office.ts for the desk's frame: they face +z. */
+export const SEAT: Vec = [0.4, 0.2, 0];
+/** Top of the head, where the goal floats. */
+export const TALL = 2.12;
+const JOB: Vec = [0.52, DESK_TOP, 0.98];
+const PARCEL: Vec = [1.02, 0, -0.12];
+const MOST_HELPERS = 6;
+
+const { ball, bead, block, box, cone, ring, rod } = shapes;
+const WOOD = "#a8703f", STEEL = "#97a1b3", BRASS = "#d9a441", PAPER = "#fdfaf0";
+
+const PROPS = {
+  hammer: () => merge([
+    piece(rod, { color: WOOD }, { at: [0, 0, 0.2], size: [0.028, 0.5, 0.028], turn: [Math.PI / 2, 0, 0] }),
+    piece(block, { color: STEEL, gloss: 0.8 }, { at: [0, -0.02, 0.44], size: [0.12, 0.27, 0.12] }),
+  ]),
+  /** A little machine that grows on the desk while they build. */
+  job: () => merge([
+    piece(block, { color: "#d9854a", on: "wood" }, { at: [0, 0.09, 0], size: [0.42, 0.18, 0.4] }),
+    piece(block, { color: "#4f8fc0" }, { at: [-0.05, 0.26, 0.02], size: [0.24, 0.16, 0.24], turn: [0, 0.4, 0] }),
+    piece(rod, { color: BRASS, gloss: 0.8 }, { at: [0.12, 0.24, 0.1], size: [0.07, 0.12, 0.07] }),
+  ]),
+  book: () => merge(both((s) => [
+    piece(box, { color: "#b8443a" }, { at: [0.15 * s, 0, -0.02], size: [0.3, 0.38, 0.02], turn: [0, -0.32 * s, 0] }),
+    piece(box, { color: PAPER, on: "stripes", tile: [1, 2] }, { at: [0.14 * s, 0, 0.005], size: [0.26, 0.34, 0.03], turn: [0, -0.32 * s, 0] }),
+  ])),
+  spyglass: () => merge([
+    piece(rod, { color: BRASS, gloss: 0.9 }, { at: [0, 0, 0.09], size: [0.055, 0.2, 0.055], turn: [Math.PI / 2, 0, 0] }),
+    piece(rod, { color: "#7a4a2c", on: "wood" }, { at: [0, 0, 0.3], size: [0.075, 0.26, 0.075], turn: [Math.PI / 2, 0, 0] }),
+    piece(rod, { color: BRASS, gloss: 0.9 }, { at: [0, 0, 0.45], size: [0.095, 0.06, 0.095], turn: [Math.PI / 2, 0, 0] }),
+    piece(rod, { color: "#bfe4f2", glow: 0.5 }, { at: [0, 0, 0.482], size: [0.075, 0.01, 0.075], turn: [Math.PI / 2, 0, 0] }),
+  ]),
+  megaphone: () => merge([
+    piece(new THREE.CylinderGeometry(0.2, 0.06, 0.4, 12, 1, true), { color: "#f5f0e4" }, { at: [0, 0, 0.24], turn: [Math.PI / 2, 0, 0] }),
+    piece(new THREE.CylinderGeometry(0.06, 0.195, 0.4, 12, 1, true).scale(-1, 1, 1), { color: "#b8443a" }, { at: [0, 0, 0.24], turn: [-Math.PI / 2, 0, 0] }),
+    piece(ring, { color: "#d5523f" }, { at: [0, 0, 0.43], size: [0.195, 0.195, 0.09] }),
+  ]),
+  letter: () => merge([
+    piece(block, { color: PAPER }, { at: [0, 0.12, 0], size: [0.56, 0.38, 0.04] }),
+    ...both((s) => piece(box, { color: "#cfc6b2" }, { at: [0.135 * s, 0.18, 0.022], size: [0.33, 0.018, 0.006], turn: [0, 0, 0.62 * s] })),
+    piece(ball, { color: "#e2431e", gloss: 0.6 }, { at: [0, 0.1, 0.025], size: [0.06, 0.06, 0.03] }),
+  ]),
+  /** A stop sign: nothing moves until you approve. */
+  paddle: () => merge([
+    piece(rod, { color: WOOD }, { at: [0, 0.12, 0], size: [0.026, 0.5, 0.026] }),
+    piece(new THREE.CylinderGeometry(1, 1, 1, 8).rotateY(Math.PI / 8), { color: "#ffffff" }, { at: [0, 0.6, 0], size: [0.36, 0.05, 0.36], turn: [Math.PI / 2, 0, 0] }),
+    piece(new THREE.CylinderGeometry(1, 1, 1, 8).rotateY(Math.PI / 8), { color: "#b3126b", glow: 0.35 }, { at: [0, 0.6, 0], size: [0.32, 0.07, 0.32], turn: [Math.PI / 2, 0, 0] }),
+    piece(block, { color: "#ffffff", glow: 0.5 }, { at: [0, 0.67, 0], size: [0.08, 0.24, 0.1] }),
+    piece(block, { color: "#ffffff", glow: 0.5 }, { at: [0, 0.47, 0], size: [0.08, 0.075, 0.1] }),
+  ]),
+  parcel: () => merge([
+    piece(block, { color: ["#cf9a5c", "#eec48a"] }, { at: [0, 0.2, 0], size: [0.5, 0.4, 0.44] }),
+    piece(box, { color: "#1f6fd1", gloss: 0.4 }, { at: [0, 0.2, 0], size: [0.1, 0.415, 0.455] }),
+    piece(box, { color: "#1f6fd1", gloss: 0.4 }, { at: [0, 0.2, 0], size: [0.515, 0.415, 0.09] }),
+    ...both((s) => piece(ring, { color: "#3f8be6", gloss: 0.4 }, { at: [0.09 * s, 0.46, 0], size: [0.09, 0.06, 0.12], turn: [0, 0, 0.5 * s] })),
+  ]),
+} satisfies Record<string, () => THREE.BufferGeometry>;
+type Prop = keyof typeof PROPS;
+
+const PUFF = () => piece(ball, { color: ["#e4e8f4", "#ffffff"], glow: 0.35 });
+const FOG = () => piece(ball, { color: ["#8f8d9d", "#c6c4d0"], glow: 0.15 });
+const ZED = () => merge([
+  piece(box, { color: "#5b678f", glow: 0.5 }, { at: [0, 0.4, 0], size: [1, 0.2, 0.2] }),
+  piece(box, { color: "#5b678f", glow: 0.5 }, { at: [0, -0.4, 0], size: [1, 0.2, 0.2] }),
+  piece(box, { color: "#5b678f", glow: 0.5 }, { size: [0.2, 1, 0.2], turn: [0, 0, -0.75] }),
+]);
+const SPARK = () => piece(new THREE.OctahedronGeometry(1), { color: "#ffd95a", glow: 1 });
+const CHICK = () => merge([
+  piece(ball, { color: ["#f1c33f", "#ffe37a"], on: "fur" }, { at: [0, 0.16, 0], size: [0.17, 0.15, 0.18] }),
+  piece(ball, { color: "#ffe37a", on: "fur" }, { at: [0, 0.37, 0.05], size: [0.13, 0.12, 0.125] }),
+  piece(cone, { color: "#ef8b2c" }, { at: [0, 0.35, 0.19], size: [0.035, 0.09, 0.035], turn: [Math.PI / 2, 0, 0] }),
+  ...both((s) => [
+    piece(bead, { color: "#23202e" }, { at: [0.06 * s, 0.4, 0.152], size: [0.017, 0.024, 0.014] }),
+    piece(ball, { color: "#f1c33f", on: "fur" }, { at: [0.165 * s, 0.17, -0.01], size: [0.04, 0.09, 0.11] }),
+    piece(bead, { color: "#ef8b2c" }, { at: [0.07 * s, 0.015, 0.05], size: [0.045, 0.018, 0.07] }),
+  ]),
+]);
+
+/** Joint angles in radians. Right and left are the villager's own. */
+type Pose = { turn: number; lean: number; head: Vec; right: Vec; left: Vec; tail: number; face: Face };
+
+export class Villager {
+  readonly root = new THREE.Group();
+  private readonly body = new THREE.Group();
+  private readonly chair: Part;
+  private readonly head = new THREE.Group();
+  private readonly right = new THREE.Group();
+  private readonly left = new THREE.Group();
+  private readonly tail = new THREE.Group();
+  private readonly parts: Part[] = [];
+  private readonly props: Record<Prop, Part>;
+  private readonly puffs: Part[];
+  private readonly fog: Part[];
+  private readonly zeds: Part[];
+  private readonly sparks: Part[];
+  private readonly chicks: Part[];
+  private readonly face: THREE.ShaderMaterial;
+  private mood: Mood = "unknown";
+  private activity: Activity = "think";
+  private helpers = 0;
+  private engaged = false;
+  private readonly phase: number;
+  private readonly toYou = new THREE.Vector3();
+
+  constructor(cast: Cast, look: number, trim: string) {
+    this.phase = look * 1.7;
+    const who = lookOf(look);
+    const put = (key: string, make: () => THREE.BufferGeometry, parent: THREE.Object3D, at: Vec = [0, 0, 0], turn: Vec = [0, 0, 0]) => {
+      const part = cast.add(key, make, parent);
+      part.node.position.set(...at);
+      part.node.rotation.set(...turn);
+      this.parts.push(part);
+      return part;
+    };
+    this.root.add(this.body);
+    this.chair = put(`chair${trim}`, () => chair(trim), this.root, [SEAT[0], 0, SEAT[2]]);
+    this.body.add(this.head, this.right, this.left, this.tail);
+    this.head.position.y = 1.1;
+    this.right.position.set(-0.23, 0.63, 0.03);
+    this.left.position.set(0.23, 0.63, 0.03);
+    this.tail.position.set(0, 0.24, -0.27);
+    put(`body${look}`, () => bodyShape(who), this.body);
+    put(`head${look}`, () => headShape(who), this.head);
+    put(`arm${look}`, () => armShape(who), this.right);
+    put(`arm${look}`, () => armShape(who), this.left);
+    const tail = tailShape(who);
+    if (tail) put(`tail${look}`, () => tail, this.tail);
+
+    this.face = picture(paintFace(who), { frames: FACE_GRID });
+    this.head.add(new THREE.Mesh(faceShape(who), this.face));
+
+    const prop = (name: Prop, parent: THREE.Object3D, at: Vec, turn?: Vec) => put(name, PROPS[name], parent, at, turn);
+    this.props = {
+      hammer: prop("hammer", this.right, [0, -0.39, 0], [0.75, 0, 0]),
+      job: prop("job", this.root, JOB, [0, 0.3, 0]),
+      book: prop("book", this.body, [0, 0.62, 0.42], [-0.75, 0, 0]),
+      spyglass: prop("spyglass", this.head, [-0.17, 0.05, 0.42]),
+      megaphone: prop("megaphone", this.head, [0, -0.2, 0.44], [-0.12, 0, 0]),
+      letter: prop("letter", this.right, [0, -0.42, 0.02], [0, 0, Math.PI]),
+      paddle: prop("paddle", this.right, [0, -0.4, 0.04], [0, 0, Math.PI]),
+      parcel: prop("parcel", this.root, PARCEL, [0, -0.3, 0]),
+    };
+    const several = (n: number, key: string, make: () => THREE.BufferGeometry) => Array.from({ length: n }, () => put(key, make, this.root));
+    this.puffs = several(3, "puff", PUFF);
+    this.fog = several(7, "fog", FOG);
+    this.zeds = several(3, "zed", ZED);
+    this.sparks = several(4, "spark", SPARK);
+    this.chicks = several(MOST_HELPERS, "chick", CHICK);
+    this.chicks.forEach((chick, n) => {
+      chick.node.position.set(0.86 + (n % 3) * 0.34, 0, -0.5 - Math.floor(n / 3) * 0.36);
+      chick.node.rotation.y = -0.6 - (n % 3) * 0.2;
+    });
+  }
+
+  set(mood: Mood, activity: Activity, helpers: number) {
+    Object.assign(this, { mood, activity, helpers });
+    this.dress();
+  }
+
+  /** What they hold. Tools go down while they talk to you. */
+  private dress() {
+    const doing = (which: Activity) => this.mood === "working" && this.activity === which;
+    this.props.hammer.show(doing("build") && !this.engaged);
+    this.props.job.show(doing("build"));
+    this.props.book.show(doing("read") && !this.engaged);
+    this.props.spyglass.show(doing("browse") && !this.engaged);
+    this.props.megaphone.show(doing("delegate") && !this.engaged);
+    this.props.letter.show(this.mood === "asking");
+    this.props.paddle.show(this.mood === "blocked");
+    this.props.parcel.show(this.mood === "finished");
+    const show = (parts: Part[], visible: boolean) => parts.forEach((part) => part.show(visible));
+    show(this.puffs, doing("think") && !this.engaged);
+    show(this.sparks, doing("build") && !this.engaged);
+    show(this.zeds, this.mood === "resting" && !this.engaged);
+    show(this.fog, this.mood === "unknown");
+    this.chicks.forEach((chick, n) => chick.show(n < this.helpers));
+  }
+
+  /** `you` is where your eyes are. `engaged` means you're talking to this one, or standing there looking right at them. */
+  animate(seconds: number, dt: number, you: THREE.Vector3, engaged: boolean) {
+    if (engaged !== this.engaged) {
+      this.engaged = engaged;
+      this.dress();
+    }
+    const t = seconds + this.phase;
+    this.root.worldToLocal(this.toYou.copy(you));
+    // Measured from the desk round to the desk again, so walking behind them never spins them the long way.
+    const facing = (Math.atan2(this.toYou.x - SEAT[0], this.toYou.z - SEAT[2]) + Math.PI * 2) % (Math.PI * 2);
+    const pose = engaged ? this.talking(t, facing) : this.pose(t);
+
+    const k = 1 - Math.exp(-dt * 9);
+    const ease = (euler: THREE.Euler, [x, y, z]: Vec) => euler.set(euler.x + (x - euler.x) * k, euler.y + (y - euler.y) * k, euler.z + (z - euler.z) * k);
+    ease(this.body.rotation, [pose.lean, pose.turn, 0]);
+    ease(this.head.rotation, pose.head);
+    ease(this.right.rotation, pose.right);
+    ease(this.left.rotation, pose.left);
+    this.body.position.set(...SEAT);
+    this.chair.node.rotation.y = this.body.rotation.y;
+    this.tail.rotation.z = pose.tail;
+    const frame = FACES.indexOf(pose.face);
+    // The picture's first row is at the top, but its coordinates start at the bottom.
+    (this.face.uniforms.frame!.value as THREE.Vector2).set(frame % FACE_GRID[0], FACE_GRID[1] - 1 - Math.floor(frame / FACE_GRID[0]));
+
+    this.puffs.forEach(({ node }, n) => {
+      const swell = 1 + Math.sin(t * 2.2 - n * 0.9) * 0.14;
+      node.position.set(SEAT[0] + 0.42 + n * 0.17, 1.72 + n * 0.2, 0);
+      node.scale.setScalar([0.05, 0.085, 0.15][n]! * swell);
+    });
+    this.fog.forEach(({ node }, n) => {
+      const a = t * 0.35 + (n / 7) * Math.PI * 2;
+      const swell = 0.34 + (n % 3) * 0.05 + Math.sin(t + n) * 0.03;
+      node.position.set(SEAT[0] + Math.sin(a) * 0.45, 0.5 + (n % 3) * 0.3, SEAT[2] + Math.cos(a) * 0.45);
+      node.scale.set(swell * 1.15, swell * 0.8, swell * 1.15);
+    });
+    this.zeds.forEach(({ node }, n) => {
+      const rise = (t * 0.22 + n / 3) % 1;
+      node.position.set(SEAT[0] + 0.4 + rise * 0.25, 1.5 + rise * 0.6, SEAT[2]);
+      node.rotation.y = Math.PI;
+      node.scale.setScalar(0.12 * Math.sin(rise * Math.PI) * (0.6 + rise * 0.6));
+    });
+    const sinceHit = (t * 1.2) % 1;
+    this.sparks.forEach(({ node }, n) => {
+      const a = n * 1.7 + 0.4;
+      node.position.set(JOB[0] + Math.sin(a) * sinceHit * 0.4, JOB[1] + 0.42 + sinceHit * 0.4 - sinceHit * sinceHit * 0.5, JOB[2] + Math.cos(a) * sinceHit * 0.3);
+      node.scale.setScalar(0.045 * Math.max(0, 1 - sinceHit * 2.2));
+    });
+    this.chicks.forEach(({ node }, n) => (node.position.y = Math.abs(Math.sin(t * 3 + n * 1.3)) * 0.06));
+  }
+
+  private rest(t: number): Pose {
+    return { turn: 0, lean: 0, head: [0, 0, 0], right: [-0.35, 0, -0.12], left: [-0.35, 0, 0.12], tail: Math.sin(t * 1.5) * 0.12, face: t % 4.3 < 0.13 ? "blink" : "open" };
+  }
+
+  /** Turned round in the chair, with their full attention. */
+  private talking(t: number, facing: number): Pose {
+    const p: Pose = { ...this.rest(t), turn: facing, head: [Math.sin(t * 1.4) * 0.03 - 0.05, 0, 0.05], tail: Math.sin(t * 4) * 0.25 };
+    if (this.mood === "asking") return { ...p, face: p.face === "blink" ? "blink" : "asking", right: [-1.25, 0, -0.5] };
+    if (this.mood === "blocked") return { ...p, face: p.face === "blink" ? "blink" : "asking", right: [0, 0, -2.8] };
+    if (this.mood === "finished") return { ...p, face: "happy" };
+    return this.mood === "unknown" ? { ...p, face: "blank" } : p;
+  }
+
+  private pose(t: number): Pose {
+    const p = this.rest(t);
+    if (this.mood === "working") {
+      if (this.activity === "build") {
+        // One swing per spark, slow up and fast down.
+        const beat = (t * 1.2) % 1;
+        const raised = beat < 0.7 ? Math.sin((beat / 0.7) * Math.PI * 0.5) : Math.cos(((beat - 0.7) / 0.3) * Math.PI * 0.5);
+        return { ...p, turn: 0.15, lean: 0.12 - raised * 0.08, head: [0.16, 0, 0], right: [-0.95 - raised * 0.95, 0, -0.1], left: [-0.95, 0, -0.1] };
+      }
+      if (this.activity === "read") return { ...p, turn: 1.35, head: [0.3, Math.sin(t * 0.9) * 0.15, 0], right: [-1.15, 0, 0.18], left: [-1.15, 0, -0.18] };
+      if (this.activity === "browse") return { ...p, turn: -0.75 + Math.sin(t * 0.4) * 0.25, head: [-0.02, 0, 0.05], right: [-2.05, 0, 0.12], left: [-1.2, 0, -0.3] };
+      if (this.activity === "delegate") return { ...p, turn: 2.15, lean: 0.06, head: [0.22 + Math.sin(t * 4) * 0.03, 0, 0], right: [-1.75, 0, 0.5], left: [-1.1 + Math.sin(t * 2) * 0.25, 0, 0.5] };
+      return { ...p, turn: -0.3, head: [-0.16, 0.2, 0.14 + Math.sin(t * 0.7) * 0.05], right: [-2.0, 0, 0.42], left: [-0.6, 0, 0] };
+    }
+    // One raised hand is enough to find them by.
+    if (this.mood === "asking") return { ...p, turn: -0.3, right: [0, 0, -2.75 + Math.sin(t * 1.6) * 0.1] };
+    if (this.mood === "blocked") return { ...p, turn: -0.3, right: [0, 0, -2.85] };
+    if (this.mood === "finished") return { ...p, turn: -0.3, head: [-0.05, 0, 0.08], face: "happy" };
+    if (this.mood === "resting") return { ...p, lean: 0.16, head: [0.42 + Math.sin(t * 0.9) * 0.03, 0, 0.16], face: "asleep" };
+    return { ...p, face: "blank" };
+  }
+
+  leave() {
+    for (const part of this.parts) part.remove();
+    this.root.removeFromParent();
+    this.face.uniforms.map!.value.dispose();
+    this.face.dispose();
+  }
+}

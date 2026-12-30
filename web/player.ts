@@ -1,0 +1,158 @@
+import * as THREE from "three";
+import { clear, GIRTH, keepClear } from "./walk.ts";
+import type { Rect } from "../bridge/floor.ts";
+
+/**
+ * You. The mouse is your head for as long as you're walking around, and W A S D are your feet.
+ * Arrow keys walk and turn, for a trackpad that goes dead while keys are down.
+ */
+
+const EYE = 1.62;
+export const FOV = 62;
+const WALK = 4.4, RUN = 8;
+const PER_PIXEL = 0.0021;
+/** Being carried further than this makes you dizzy. */
+const STROLL = 12;
+
+export type View = { x: number; z: number; yaw: number; pitch: number };
+type Trip = { from: View; to: View; seconds: number; t: number };
+type Surroundings = { solids: () => Rect[]; typing: () => boolean; step: () => void };
+
+const STEPS: Record<string, [side: number, ahead: number, turn: number]> = {
+  KeyW: [0, 1, 0], KeyS: [0, -1, 0], KeyA: [-1, 0, 0], KeyD: [1, 0, 0],
+  ArrowUp: [0, 1, 0], ArrowDown: [0, -1, 0], ArrowLeft: [0, 0, -1], ArrowRight: [0, 0, 1],
+};
+const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const ease = (t: number) => t * t * (3 - 2 * t);
+
+export class Player {
+  readonly camera = new THREE.PerspectiveCamera(FOV, 1, 0.06, 160);
+  x = 0;
+  z = 0;
+  /** 0 faces north; positive turns right. */
+  yaw = 0;
+  pitch = 0;
+  private readonly pace = new THREE.Vector2();
+  private turning = 0;
+  private readonly keys = new Set<string>();
+  /** Every key pressed while you weren't typing and not let go since. */
+  private readonly held = new Set<string>();
+  private trip: Trip | null = null;
+  private stride = 0;
+  private readonly still = matchMedia("(prefers-reduced-motion: reduce)");
+
+  constructor(private readonly canvas: HTMLCanvasElement, private readonly world: Surroundings) {
+    this.camera.rotation.order = "YXZ";
+    this.listen();
+  }
+
+  get locked() {
+    return document.pointerLockElement === this.canvas;
+  }
+
+  /** Give the mouse to your head. The browser may refuse, most often for a second after Esc. */
+  async lock() {
+    if (!this.locked) await this.canvas.requestPointerLock();
+  }
+
+  stop() {
+    this.keys.clear();
+    this.pace.set(0, 0);
+    this.turning = 0;
+    if (this.locked) document.exitPointerLock();
+  }
+
+  /** Be somewhere else at once. */
+  jump(view: View) {
+    this.trip = null;
+    Object.assign(this, view);
+  }
+
+  /** Walk there if it's near and the way is open. Returns false if not. */
+  stroll(view: View): boolean {
+    if (Math.hypot(view.x - this.x, view.z - this.z) > STROLL) return false;
+    if (!clear(this.x, this.z, view.x, view.z, this.world.solids(), GIRTH * 0.8)) return false;
+    if (this.still.matches) this.jump(view);
+    else {
+      const from = { x: this.x, z: this.z, yaw: this.yaw, pitch: this.pitch };
+      this.trip = { from, to: { ...view, yaw: this.yaw + wrapAngle(view.yaw - this.yaw) }, seconds: Math.min(1, 0.35 + Math.hypot(view.x - this.x, view.z - this.z) * 0.07), t: 0 };
+    }
+    return true;
+  }
+
+  /** Returns true while the view is changing. */
+  update(dt: number): boolean {
+    const before = [this.x, this.z, this.yaw, this.pitch, this.stride].join();
+    if (this.trip) {
+      const { from, to, seconds } = this.trip;
+      const t = Math.min(1, this.trip.t + dt / seconds);
+      const mix = (key: keyof View) => from[key] + (to[key] - from[key]) * ease(t);
+      Object.assign(this, { x: mix("x"), z: mix("z"), yaw: mix("yaw"), pitch: mix("pitch") });
+      this.trip = t < 1 ? { ...this.trip, t } : null;
+    } else this.walk(dt);
+    const bob = this.still.matches ? 0 : Math.sin(this.stride * 3.1) * 0.014 * Math.min(1, this.pace.length() / WALK);
+    this.camera.position.set(this.x, EYE + bob, this.z);
+    this.camera.rotation.set(this.pitch, -this.yaw, 0);
+    this.camera.updateMatrixWorld();
+    return before !== [this.x, this.z, this.yaw, this.pitch, this.stride].join();
+  }
+
+  private walk(dt: number) {
+    let side = 0, ahead = 0, turn = 0;
+    for (const key of this.keys) {
+      const [s, a, t] = STEPS[key] ?? [0, 0, 0];
+      side += s; ahead += a; turn += t;
+    }
+    const speed = (this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") ? RUN : WALK) / Math.max(1, Math.hypot(side, ahead));
+    // Up to speed in about a tenth of a second, and stopped even sooner.
+    this.pace.lerp(new THREE.Vector2(side * speed, ahead * speed), 1 - Math.exp(-dt * (side || ahead ? 18 : 24)));
+    if (this.pace.lengthSq() < 0.001) this.pace.set(0, 0);
+    this.turning += (turn * 2.3 - this.turning) * (1 - Math.exp(-dt * 20));
+    if (Math.abs(this.turning) < 0.01) this.turning = 0;
+    this.yaw += this.turning * dt;
+    if (!this.pace.x && !this.pace.y) return;
+
+    const [sin, cos] = [Math.sin(this.yaw), Math.cos(this.yaw)];
+    // In steps shorter than you are wide, so a slow frame can't carry you through a wall.
+    const steps = Math.ceil((this.pace.length() * dt) / GIRTH);
+    const [across, forward] = [(this.pace.x * dt) / steps, (this.pace.y * dt) / steps];
+    for (let i = 0; i < steps; i++) {
+      const next = { x: this.x + sin * forward + cos * across, z: this.z - cos * forward + sin * across };
+      Object.assign(this, keepClear(next.x, next.z, this.world.solids()));
+    }
+    this.stride += Math.hypot(across, forward) * steps;
+  }
+
+  private listen() {
+    document.addEventListener("keydown", (event) => {
+      if (this.world.typing()) {
+        // A key still down from walking up to someone, or from N, must not type itself into the reply.
+        if (event.repeat && this.held.has(event.code)) event.preventDefault();
+        return;
+      }
+      this.held.add(event.code);
+      const known = STEPS[event.code] || event.code.startsWith("Shift");
+      if (!known || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (STEPS[event.code]) {
+        event.preventDefault();
+        if (event.repeat) return; // still down from before; only a fresh press sets off again
+        this.trip = null;
+        this.world.step();
+      }
+      this.keys.add(event.code);
+    });
+    document.addEventListener("keyup", (event) => {
+      this.keys.delete(event.code);
+      this.held.delete(event.code);
+    });
+    addEventListener("blur", () => {
+      this.keys.clear();
+      this.held.clear();
+    });
+    document.addEventListener("mousemove", (event) => {
+      if (!this.locked || this.trip) return;
+      this.yaw += event.movementX * PER_PIXEL;
+      this.pitch = THREE.MathUtils.clamp(this.pitch - event.movementY * PER_PIXEL, -1.3, 1.3);
+    });
+  }
+}
