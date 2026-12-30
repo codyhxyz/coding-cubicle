@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { areaAt, ELEVATOR, FRONT_DESK, groundAt, hallFor, LECTERN, PODIUM, RADIO, STEPS, wallsOf, type Rect } from "../bridge/floor.ts";
+import { areaAt, CEILING, ELEVATOR, FRONT_DESK, groundAt, hallFor, LECTERN, PODIUM, RADIO, STEPS, wallsOf, type Rect } from "../bridge/floor.ts";
 import type { Area } from "./areas.ts";
 import { EMBLEMS } from "./emblems.ts";
 import { Furniture, softSpot } from "./furniture.ts";
@@ -8,7 +8,6 @@ import { radio } from "./radio.ts";
 
 const { block, box, plane, rod } = shapes;
 const WHITE: [string, string] = ["#ccd4d2", "#f3f6f5"];
-export const CEILING = 3.35;
 
 /** A section's colour, taken down to something you could paint an office. */
 export const trimOf = (emblem: number) => {

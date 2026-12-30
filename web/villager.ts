@@ -184,6 +184,11 @@ export class Villager {
     });
   }
 
+  /** Where their helpers are. */
+  get brood() {
+    return this.chicks.slice(0, this.helpers).map(({ node }) => node.getWorldPosition(new THREE.Vector3()));
+  }
+
   set(mood: Mood, activity: Activity, helpers: number) {
     Object.assign(this, { mood, activity, helpers });
     this.dress();

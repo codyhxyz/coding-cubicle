@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { areaAt, areaNear, around, FRONT_DESK, groundAt, grow, hallFor, inside, LECTERN, MANAGER, MIC, RADIO, wallsOf, type Rect } from "../bridge/floor.ts";
-import { besides, CHAIR, deskAt, dividersOf, furniture, keyOf, kindOf, onDesk, roomAround, standing, type Layout, type Place, type Plan } from "../bridge/layout.ts";
+import { areaAt, areaNear, around, FRONT_DESK, groundAt, grow, hallFor, inside, LECTERN, MANAGER, MIC, RADIO, wallsOf, type Rect, type Solid } from "../bridge/floor.ts";
+import { besides, CHAIR, deskAt, dividersOf, furniture, keyOf, kindOf, onDesk, roomAround, seatsOf, standing, type Layout, type Place, type Plan, type Seat } from "../bridge/layout.ts";
 import type { Town, Vitals, Worker } from "../bridge/types.ts";
 import { FINGERTIP, whoIsMeant } from "./aim.ts";
 import { areasOf } from "./areas.ts";
@@ -38,7 +38,8 @@ type Desk = { worker: Worker; villager: Villager; screen: HTMLCanvasElement; scr
 export class World {
   readonly scene = new THREE.Scene();
   readonly renderer: THREE.WebGLRenderer;
-  solids: Rect[] = [];
+  solids: Solid[] = [];
+  private seats: Seat[] = [];
   readonly dial = new Dial();
   /** You have the microphone on. */
   live = false;
@@ -126,9 +127,11 @@ export class World {
     this.plans = this.plans.map((plan) => ({ ...plan, layout: this.layout }));
     this.building.furniture.arrange(this.layout);
     this.dividers = this.plans.flatMap(dividersOf);
+    const held = this.held && keyOf(this.held.area, this.held.thing);
+    this.seats = this.plans.flatMap((plan) => seatsOf(plan, held));
     this.solids = [
       ...wallsOf(hallFor(this.areas)),
-      ...furniture(this.plans, this.held && keyOf(this.held.area, this.held.thing)),
+      ...furniture(this.plans, held),
       ...(this.speaker ? [around(MIC.x, MIC.z, 0.6, 0.6)] : []),
     ];
   }
@@ -170,14 +173,20 @@ export class World {
   }
 
   /** The furniture you're looking at, if it's near enough to take hold of. At someone, it's their desk. */
-  thingAt(camera: THREE.PerspectiveCamera, aimed: string | null): Target | null {
-    const middle = { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight / 2 };
-    const hit = this.building.furniture.hit(this.rayTo(camera, middle));
+  thingAt(camera: THREE.PerspectiveCamera, aimed: string | null, point = { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight / 2 }): Target | null {
+    const hit = this.building.furniture.hit(this.rayTo(camera, point));
     if (hit && hit.away <= GRASP) return { area: hit.area, thing: hit.thing };
     if (!aimed || aimed === this.speaker || this.distanceTo(aimed, camera) > GRASP) return null;
     const { worker } = this.desks.get(aimed)!;
     return { area: worker.area, thing: `desk${worker.desk}` };
   }
+
+  /** That, if it's a chair nobody works in. */
+  seatOf = (target: Target | null) => (target && this.seats.find(({ key }) => key === keyOf(target.area, target.thing))) ?? null;
+  /** Whether the chair you're in is still where it was. */
+  stands = (seat: Seat) => this.seats.some(({ key, x, z, yaw }) => key === seat.key && x === seat.x && z === seat.z && yaw === seat.yaw);
+  /** The one you're standing on. */
+  seatUnder = ({ x, z }: { x: number; z: number }) => this.seats.find((seat) => Math.hypot(seat.x - x, seat.z - z) < 0.6) ?? null;
 
   /** Where you're looking, on a surface this high up. */
   lookingAt(camera: THREE.PerspectiveCamera, height: number) {
@@ -271,7 +280,11 @@ export class World {
   private emblem = (index: number) => this.pictureOf(`emblem${index}`, () => snap(this.renderer, new THREE.Mesh(emblemShape(index), solid), { at: [0, 0, 0], from: [2, 1.4, 8], reach: 1.65 }));
 
   portraitOf = (emblem: number) => this.emblem(emblem).url;
-  faceOf = (look: number) => this.pictureOf(`face${look}`, () => snap(this.renderer, bust(look), { at: [0, 1.42, 0], from: [1.2, 0.5, 8], reach: 0.86, px: 192 })).url;
+  private face = (look: number) => this.pictureOf(`face${look}`, () => snap(this.renderer, bust(look), { at: [0, 1.42, 0], from: [1.2, 0.5, 8], reach: 0.86, px: 192 }));
+  faceOf = (look: number) => this.face(look).url;
+  emblemOf = (emblem: number) => this.emblem(emblem).canvas;
+  /** Every living creature, and where they are right now. */
+  everyone = () => [...this.desks].map(([paneId, { worker, villager, head }]) => ({ paneId, x: head.x, z: head.z, face: this.face(worker.look).canvas, chicks: villager.brood }));
   deskOf = (manager: boolean) =>
     this.pictureOf(`desk${manager}`, () => {
       const seat = chair(manager ? "#7a3b34" : "#46607e", manager).translate(...([SEAT[0], 0, SEAT[2]] as const));

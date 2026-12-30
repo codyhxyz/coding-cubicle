@@ -1,4 +1,4 @@
-import { AREA, areaAt, around, DESKS, FRONT_DESK, grow, LECTERN, MANAGER, RADIO, type Rect, type Spot } from "./floor.ts";
+import { AREA, areaAt, around, DESKS, FRONT_DESK, grow, LECTERN, MANAGER, RADIO, type Rect, type Solid, type Spot } from "./floor.ts";
 
 /**
  * What stands where, and what you may do about it. Everything in an area can be moved and turned, and nothing ever leaves:
@@ -139,10 +139,10 @@ function nearest(plan: Plan, thing: string, place: Place, reach: number, step: n
   return null;
 }
 
-/** A quarter turn, moved over a little if it has to be. Null if there's no room for it. */
-export function turn(plan: Plan, thing: string): Place | null {
+/** A quarter turn, 1 to the left and -1 to the right, moved over a little if it has to be. Null if there's no room for it. */
+export function turn(plan: Plan, thing: string, by: 1 | -1): Place | null {
   const place = placeOf(plan.layout, plan.area, thing);
-  const next = { ...place, turn: (place.turn + 1) % 4 };
+  const next = { ...place, turn: (place.turn + by + 4) % 4 };
   return onDesk(thing) ? nearest(plan, thing, next, 0.3, 0.02) : nearest(plan, thing, next, 1, 0.05);
 }
 
@@ -180,15 +180,38 @@ const BACK: Rect = { x0: -0.98, z0: 0.85, x1: 0.98, z1: 0.92 };
 export const dividersOf = ({ area, desks, layout }: Plan) =>
   area === FRONT_DESK ? [] : desks.filter((desk) => desk !== MANAGER).map((desk) => turned(onFloor(area, placeOf(layout, area, `desk${desk}`)), BACK));
 
-/** What you bump into: for a desk, that and its chair, and you can stand between its walls. */
-const DESK_SOLIDS: Rect[] = [{ x0: -0.98, z0: 0.03, x1: 0.98, z1: 0.92 }, { x0: 0.05, z0: -0.92, x1: 0.75, z1: -0.12 }];
-export const solidsOf = (area: number, thing: string, place: Place): Rect[] => {
+/** What's in a corner: a plant, a water cooler, filing cabinets or an armchair, as in office.ts. Two areas next to each other never match. */
+export const varietyOf = (area: number, n: number) => (Math.abs(area) * 2 + n + (area % 4 > 1 ? 1 : 0)) % 4;
+const CABINETS = 2, ARMCHAIR = 3;
+
+/** What you bump into, and how high it is if you can get on it: for a desk, that, the walls round it, and whoever sits there. */
+const SITTER: Solid = { x0: 0.05, z0: -0.92, x1: 0.75, z1: -0.12 };
+const MANAGERS_DESK: Solid[] = [{ x0: -0.98, z0: 0.03, x1: 0.98, z1: 0.92, top: 0.62 }, SITTER];
+const BOOTH: Solid[] = [...MANAGERS_DESK, { ...BACK, top: 1.5 }, ...[-0.95, 0.95].map((x) => ({ x0: x - 0.03, z0: 0.03, x1: x + 0.03, z1: 0.85, top: 1.14 }))];
+const CORNERS: Record<number, Solid[]> = {
+  [CABINETS]: [{ x0: -0.46, z0: -0.27, x1: -0.02, z1: 0.27, top: 1.2 }, { x0: -0.02, z0: -0.27, x1: 0.46, z1: 0.27, top: 0.92 }],
+  [ARMCHAIR]: [{ x0: -0.43, z0: -0.38, x1: 0.43, z1: 0.4, top: 0.41 }],
+};
+function partsOf(area: number, thing: string): Solid[] | undefined {
+  if (kindOf(thing) === "desk") return area === FRONT_DESK || numberOf(thing) === MANAGER ? MANAGERS_DESK : BOOTH;
+  return kindOf(thing) === "corner" ? CORNERS[varietyOf(area, numberOf(thing))] : undefined;
+}
+export const solidsOf = (area: number, thing: string, place: Place): Solid[] => {
   const at = onFloor(area, place);
-  return kindOf(thing) === "desk" ? DESK_SOLIDS.map((part) => turned(at, part)) : [footprint(thing, at)];
+  return partsOf(area, thing)?.map((part) => ({ ...turned(at, part), top: part.top })) ?? [footprint(thing, at)];
 };
 
+/** A chair nobody works in. `yaw` is the way you look from it, `top` how high it is, and `exits` where you could put your feet when you get up, best first. */
+export type Seat = { key: string; x: number; z: number; yaw: number; top: number; exits: { x: number; z: number }[] };
+export const seatsOf = ({ area, desks, layout }: Plan, but: string | null = null): Seat[] =>
+  standing(area, desks).filter((thing) => kindOf(thing) === "corner" && varietyOf(area, numberOf(thing)) === ARMCHAIR && keyOf(area, thing) !== but).map((thing) => {
+    const at = onFloor(area, placeOf(layout, area, thing));
+    const exits = [[0, -0.8], [-0.85, 0], [0.85, 0], [0, 0.82]].map(([across, ahead]) => from(at, across!, ahead!));
+    return { key: keyOf(area, thing), x: at.x, z: at.z, yaw: -angleOf(at), top: CORNERS[ARMCHAIR]![0]!.top!, exits };
+  });
+
 /** Everything you can bump into, besides walls. `but` is what you have in your paws. */
-export const furniture = (plans: Plan[], but: string | null = null): Rect[] => [
+export const furniture = (plans: Plan[], but: string | null = null): Solid[] => [
   around(RADIO.x, RADIO.z, RADIO.w, RADIO.d),
   around(LECTERN.x, LECTERN.z, 0.8, 0.5),
   ...plans.flatMap(({ area, desks, layout }) => standing(area, desks).filter((thing) => keyOf(area, thing) !== but).flatMap((thing) => solidsOf(area, thing, placeOf(layout, area, thing)))),
