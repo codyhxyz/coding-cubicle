@@ -2,7 +2,7 @@
 
 `bridge/` polls herdr's socket and follows each session's transcript, then streams one snapshot per change to `web/`. herdr owns sessions, sections and state; the only things stored here, in `data/`, are seats, the last goal per session and post-mortems.
 
-In `web/`, `building.ts` builds the floor, `signage.ts` letters it, `office.ts` the furniture and monitors, `villager.ts` the people, and `player.ts` is you. `kit.ts` holds the shared material and textures. Every model is made in code.
+In `web/`, `building.ts` builds the floor, `signage.ts` letters it, `office.ts` the furniture and monitors, `villager.ts` the people, `poof.ts` the sparkles they come and go in, and `player.ts` is you. `kit.ts` holds the shared material and textures. Every model is made in code.
 
 ## Goals
 
@@ -24,13 +24,25 @@ An agent with a menu open counts as blocked, even when herdr calls it idle, as i
 
 `bridge/staff.ts` does both through herdr. A hire is a `claude` session in a new tab of the area's workspace. A new branch is a new workspace, in the folder of that name beside this project or one level up, or a new folder if there is none.
 
-Jobs are herdr agent names: `employee-2`, `manager-1`, `office-manager`. Managers start with the instructions in `bridge/roles/` added to their system prompt, which let them read, prompt and hire, and tell them never to fire anyone or answer for you. That is an instruction, not a lock.
+Jobs are herdr agent names: `employee-2`, `manager-1`, `assistant-manager`. Hires start with the instructions in `bridge/roles/` added to their system prompt: everyone learns how to use the podium, and managers get their job, which lets them read, prompt and hire, and tells them never to fire anyone or answer for you. That is an instruction, not a lock.
 
-Firing closes the pane. The transcript stays on disk, and Haiku writes a post-mortem from it into `data/post-mortems/`, with the command that brings the session back. The area's manager and the office manager are then asked to review it, once they can be typed to.
+Firing closes the pane. The transcript stays on disk, and Haiku writes a post-mortem from it into `data/post-mortems/`, with the command that brings the session back. The area's manager and the assistant manager are then asked to review it, once they can be typed to.
 
 ## Voice
 
 While you hold `V`, `web/microphone.ts` records; when you let go, `bridge/voice.ts` hands the recording to whisper.cpp and the words go to the agent like a typed message. The recording is never saved. If the agent's terminal is waiting on a choice that takes no words of yours, nothing is sent. With `Shift`, everyone in range gets the same message, except agents that are waiting at a prompt: what you tell everyone isn't an answer to it. The hearing range is kept in the browser.
+
+## The podium
+
+While the podium's microphone is on, your hearing range is the entire office. Everything else about talking stays the same, including that agents at a prompt are left out.
+
+Agents take the podium with a command, from inside their herdr pane:
+
+```bash
+bun bridge/podium.ts http://localhost:4747 "What everyone should know"
+```
+
+They disappear from their desk in a poof, turn up at the microphone, and go back once there's been time to read what they said. Everyone you hire is told about it. Any other agent can use it once you give them that command. Their message says which agent it's from and that it isn't from you. Both ways go through `/address` in `bridge/server.ts`.
 
 ## The clipboard
 
@@ -40,7 +52,7 @@ The numbers mean what they mean in Activity Monitor. 100% CPU is one core, and m
 
 ## Seats
 
-A new section takes the free area nearest the elevator, a hire takes the first free desk in their section's area, and a section with more than six people gets a second area. Its manager sits at the end of the table, and the office manager by the elevator. The floor grows away from the elevator as areas are needed. The rules are in `bridge/seating.ts` and the floor plan in `bridge/floor.ts`.
+A new section takes the free area nearest the elevator, a hire takes the first free desk in their section's area, and a section with more than six people gets a second area. Its manager sits at the end of the table, and the assistant manager by the elevator. The floor grows away from the elevator as areas are needed. The rules are in `bridge/seating.ts` and the floor plan in `bridge/floor.ts`.
 
 ## The lock
 

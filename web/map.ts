@@ -3,7 +3,7 @@ import type { Town } from "../bridge/types.ts";
 import { areasOf } from "./areas.ts";
 import { el, goalOf, MOODS, needsYou, roleTag, span } from "./words.ts";
 
-type Handlers = { portraitOf: (emblem: number) => string; enter: (area: number) => void; visit: (paneId: string) => void };
+type Handlers = { portraitOf: (emblem: number) => string; enter: (area: number) => void; podium: () => void; visit: (paneId: string) => void };
 type You = { x: number; z: number; yaw: number };
 const AISLE = "26px";
 
@@ -52,9 +52,14 @@ export class FloorMap {
       cell.style.gridRow = String(zs.indexOf(z) * 2 + (area === FRONT_DESK ? 4 : 2));
       grid.append(cell);
     }
+    const front = String(zs.length * 2 + 2);
+    const west = xs.filter((x) => x < 0).length * 2; // the column of areas just west of the middle aisle
+    const podium = el("button", { className: "podium", onclick: this.on.podium }, "Podium");
+    Object.assign(podium.style, { gridRow: front, gridColumn: String(west) });
+    grid.append(podium);
     const elevator = el("div", { className: "elevator" }, "Elevator");
-    elevator.style.gridRow = String(zs.length * 2 + 2);
-    elevator.style.gridColumn = `1 / ${xs.filter((x) => x < 0).length * 2 + 2}`; // up to the middle aisle, clear of the general office
+    elevator.style.gridRow = front;
+    elevator.style.gridColumn = `1 / ${west + 2}`; // up to the middle aisle, clear of the general office
     grid.append(elevator);
     if (at === null) {
       const edges = (at: number[], size: number) => at.flatMap((middle) => [middle - size / 2, middle + size / 2]);

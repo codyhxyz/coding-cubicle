@@ -68,7 +68,7 @@ export type Worker = {
   helpers: string[];
 };
 
-/** Section id of the desk by the elevator, where the manager of the entire office sits. */
+/** Section id of the desk by the elevator, where the assistant manager sits: they run the entire office, and report to you. */
 export const OFFICE = "office";
 
 export type Section = {
@@ -83,7 +83,19 @@ export type Town = {
   error: string | null;
   sections: Section[];
   workers: Worker[];
+  /** The agent on the podium, and what they're telling everyone. */
+  speaker: { paneId: string; text: string } | null;
 };
+
+/** The same words for many agents at once. */
+export type Address = {
+  /** The agent who's saying it, from the podium. Without one, it's you. */
+  from?: string;
+  /** Pane ids. Without them, it's for every agent but the one who's saying it. */
+  to?: string[];
+  text: string;
+};
+export type Reception = { heard: number; missed: number; /** Why, for the first of them. */ why: string };
 
 /** What something costs this machine. 100 is one core flat out, as in Activity Monitor; memory is in bytes. */
 export type Load = { cpu: number; memory: number };

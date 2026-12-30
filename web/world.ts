@@ -1,31 +1,41 @@
 import * as THREE from "three";
-import { areaAt, areaNear, besides, deskAt, fromDesk, FRONT_DESK, furniture, hallFor, MANAGER, wallsOf, type Rect } from "../bridge/floor.ts";
+import { areaAt, areaNear, around, besides, deskAt, fromDesk, FRONT_DESK, furniture, groundAt, hallFor, MANAGER, MIC, wallsOf, type Rect } from "../bridge/floor.ts";
 import type { Town, Vitals, Worker } from "../bridge/types.ts";
 import { areasOf } from "./areas.ts";
-import { Building, trimOf } from "./building.ts";
+import { Building, onAir, trimOf } from "./building.ts";
 import { emblemShape } from "./emblems.ts";
-import { Cast, HAZE, merge, picture, snap, solid } from "./kit.ts";
+import { Cast, type Part, HAZE, merge, picture, snap, solid } from "./kit.ts";
 import type { Box, Sighting } from "./labels.ts";
 import type { Trend } from "./load.ts";
 import { chair, desk, drawScreen, SCREEN } from "./office.ts";
 import { EYE, focalOf, type View } from "./player.ts";
+import { Poofs } from "./poof.ts";
 import { Signage } from "./signage.ts";
-import { bust, SEAT, TALL, Villager } from "./villager.ts";
+import { bust, SEAT, TALL, Villager, type Stand } from "./villager.ts";
 import { clear } from "./walk.ts";
 
 /** Sharp enough to read a goal board, soft enough to look like a console. */
 const MOST_PIXELS = 1.5;
 /** You can pick out one person from about two areas away. */
 const EYESIGHT = 18;
+const AT_MIC: Stand = { ...MIC, y: groundAt(MIC.x, MIC.z) };
 
-type Desk = { worker: Worker; villager: Villager; screen: HTMLCanvasElement; screenKey: string; map: THREE.Texture; head: THREE.Vector3 };
+type Desk = { worker: Worker; villager: Villager; screen: HTMLCanvasElement; screenKey: string; glass: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; head: THREE.Vector3 };
 
 export class World {
   readonly scene = new THREE.Scene();
   readonly renderer: THREE.WebGLRenderer;
   solids: Rect[] = [];
+  /** You have the microphone on. */
+  live = false;
   private readonly building = new Building();
   private readonly cast = new Cast();
+  private readonly poofs = new Poofs(this.cast, this.scene);
+  private readonly light: Part = this.cast.add("onAir", onAir, this.scene);
+  private readonly leaving = new Set<Villager>();
+  /** What never moves, and whoever is on the podium. */
+  private fixed: Rect[] = [];
+  private speaker: string | null = null;
   private readonly desks = new Map<string, Desk>();
   private readonly signs = new Map<number, Signage>();
   private readonly pictures = new Map<string, { canvas: HTMLCanvasElement; url: string }>();
@@ -45,28 +55,40 @@ export class World {
     this.renderer.setSize(width, height, false);
   }
 
-  update(town: Town) {
+  /** Returns whether anything you could bump into has come or gone. */
+  update(town: Town): boolean {
     const { sections, workers } = town;
     const areas = areasOf(town);
+    const speaker = town.speaker?.paneId ?? null;
+    const moved = speaker !== this.speaker;
+    this.speaker = speaker;
     const plan = JSON.stringify([sections.map((s) => [s.id, s.area, s.emblem]), workers.map((w) => [w.paneId, w.area, w.desk, w.look])]);
-    if (plan !== this.plan) {
+    const rebuilt = plan !== this.plan;
+    if (rebuilt) {
+      const opening = !this.plan;
       this.plan = plan;
       this.areas = areas.map(({ area }) => area);
       this.building.rebuild(areas);
-      this.solids = [...wallsOf(hallFor(this.areas)), ...furniture(this.areas, workers)];
-      this.settle(town);
+      this.fixed = [...wallsOf(hallFor(this.areas)), ...furniture(this.areas, workers)];
+      this.settle(town, opening);
     }
+    this.solids = speaker ? [...this.fixed, around(MIC.x, MIC.z, 0.6, 0.6)] : this.fixed;
     for (const area of areas) this.signs.get(area.area)!.update(area, this.emblem(area.section.emblem).canvas);
     for (const worker of workers) {
       const desk = this.desks.get(worker.paneId)!;
       desk.worker = worker;
       desk.villager.set(worker.mood, worker.activity, worker.helpers.length);
+      const speaking = worker.paneId === speaker;
+      desk.villager.go(speaking ? AT_MIC : null);
+      const { x, z } = speaking ? AT_MIC : fromDesk(worker, SEAT[0], SEAT[2]);
+      desk.head.set(x, TALL + (speaking ? AT_MIC.y - SEAT[1] : 0), z);
       const key = JSON.stringify([worker.mood, worker.now, worker.digest, worker.reading, worker.prompt]);
       if (key === desk.screenKey) continue;
       desk.screenKey = key;
       drawScreen(desk.screen, worker);
-      desk.map.needsUpdate = true;
+      desk.glass.material.uniforms.map!.value.needsUpdate = true;
     }
+    return moved || rebuilt;
   }
 
   /** Hangs what each area costs under its sign, or takes it all down. */
@@ -74,12 +96,15 @@ export class World {
     for (const { area, section } of areasOf(town)) this.signs.get(area)!.measure(trendOf(section.id), machine);
   }
 
-  private settle({ sections, workers }: Town) {
+  /** Everyone is at their desk when the office opens. After that they come and go in a poof. */
+  private settle({ sections, workers }: Town, opening: boolean) {
     for (const [id, desk] of this.desks) {
       const { area, desk: at } = desk.worker;
       if (workers.some((w) => w.paneId === id && w.area === area && w.desk === at)) continue;
-      desk.villager.leave();
-      desk.map.dispose();
+      desk.villager.vanish();
+      this.leaving.add(desk.villager);
+      desk.glass.removeFromParent();
+      desk.glass.material.uniforms.map!.value.dispose();
       this.desks.delete(id);
     }
     for (const [area, signage] of this.signs) {
@@ -94,13 +119,16 @@ export class World {
       this.scene.add(signage.root);
     }
     for (const worker of workers) {
-      if (!this.desks.has(worker.paneId)) this.desks.set(worker.paneId, this.sit(worker, trimOf(sections.find((s) => s.id === worker.sectionId)!.emblem)));
+      if (this.desks.has(worker.paneId)) continue;
+      const desk = this.sit(worker, trimOf(sections.find((s) => s.id === worker.sectionId)!.emblem));
+      this.desks.set(worker.paneId, desk);
+      if (!opening) desk.villager.appear();
     }
   }
 
   private sit(worker: Worker, trim: string): Desk {
     const { x, z, angle } = deskAt(worker);
-    const villager = new Villager(this.cast, worker.look, trim, worker.desk === MANAGER);
+    const villager = new Villager(this.cast, worker.look, trim, worker.desk === MANAGER, (at) => this.poofs.burst(at));
     villager.root.position.set(x, 0, z);
     villager.root.rotation.y = angle;
     const screen = document.createElement("canvas");
@@ -110,8 +138,7 @@ export class World {
     glass.rotation.y = SCREEN.turn;
     villager.root.add(glass);
     this.scene.add(villager.root);
-    const head = fromDesk(worker, SEAT[0], SEAT[2]);
-    return { worker, villager, screen, screenKey: "", map: material.uniforms.map!.value, head: new THREE.Vector3(head.x, TALL, head.z) };
+    return { worker, villager, screen, screenKey: "", glass, head: new THREE.Vector3() };
   }
 
   private pictureOf(key: string, take: () => HTMLCanvasElement) {
@@ -134,6 +161,14 @@ export class World {
 
   draw(seconds: number, dt: number, camera: THREE.PerspectiveCamera, engaged: string | null) {
     for (const [paneId, { villager }] of this.desks) villager.animate(seconds, dt, camera.position, paneId === engaged);
+    for (const villager of this.leaving) {
+      villager.animate(seconds, dt, camera.position, false);
+      if (!villager.gone) continue;
+      villager.leave();
+      this.leaving.delete(villager);
+    }
+    this.poofs.animate(dt);
+    this.light.show(this.live || this.speaker !== null);
     this.scene.updateMatrixWorld();
     this.cast.sync();
     this.renderer.render(this.scene, camera);
@@ -194,19 +229,22 @@ export class World {
     return near.sort((a, b) => a.away - b.away).map(({ paneId }) => paneId);
   }
 
-  /** Beside someone's chair, with them and their monitor together in what `panel` leaves of the screen: its left, or on a phone its top. */
+  /** Beside someone's chair, or on the podium with whoever is speaking, with them and their monitor together in what `panel` leaves of the screen: its left, or on a phone its top. */
   meet(paneId: string, panel: Box): View {
     const { worker, head } = this.desks.get(paneId)!;
-    const { x, z } = besides(worker);
+    const { x, z } = paneId === this.speaker ? { x: MIC.x + 1.6, z: MIC.z + 0.7 } : besides(worker);
     const bearing = Math.atan2(head.x - x, -(head.z - z));
     const { clientWidth: w, clientHeight: h } = this.canvas;
     const focal = focalOf(this.canvas);
-    if (panel.w > w / 2) return { x, z, yaw: bearing, pitch: Math.atan2(head.y - EYE, Math.hypot(head.x - x, head.z - z)) - Math.atan((h / 2 - panel.y * 0.22) / focal) };
+    if (panel.w > w / 2) return { x, z, yaw: bearing, pitch: Math.atan2(head.y - EYE - groundAt(x, z), Math.hypot(head.x - x, head.z - z)) - Math.atan((h / 2 - panel.y * 0.22) / focal) };
     return { x, z, pitch: -0.13, yaw: bearing + Math.atan((w / 2 - panel.x * 0.44) / focal) };
   }
 
   /** The area you're standing at. */
   areaBy = ({ x, z }: { x: number; z: number }) => areaNear(x, z, this.areas);
+
+  /** Behind the microphone, looking out over everyone. */
+  readonly podium: View = { x: MIC.x, z: MIC.z, yaw: 0, pitch: -0.15 };
 
   /** In front of an area, looking in; a little to the right if there's a manager to fit in. */
   front(area: number): View {

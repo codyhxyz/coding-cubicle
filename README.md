@@ -29,11 +29,12 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | `B` | See who's blocked and what it holds up, longest wait first |
 | Hold `V` | Talk out loud to the agent you're with or looking at, or else the nearest one within 5 metres. It's sent when you let go. |
 | Hold `Shift` + `V` | Talk to every agent within 5 metres. You can add or let go of `Shift` while you talk. Whoever will get it lights up. |
+| `E` on the podium | Turn on the microphone. Every agent in the office is within earshot until you step down, so hold `V` to talk to all of them. |
 | `1` | Hold up your clipboard, or put it away. While you hold it, CPU and memory hang under every workspace's sign and over every agent in the area you're in. Look at an agent to see its processes. |
 | `,` | Settings, where you can change the hearing range |
 | `N` | Go to whoever has waited longest |
 | `M` | Open the map |
-| `H` | Hire a manager or an employee for the area you're in. Anywhere else, a manager for the entire office or a new branch. |
+| `H` | Hire a manager or an employee for the area you're in. Anywhere else, the assistant manager, who runs the entire office and reports to you, or a new branch. |
 | `F` | Fire an agent. This ends their session at once. |
 | `Esc` | Walk away, or get your mouse back |
 

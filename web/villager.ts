@@ -3,11 +3,13 @@ import type { Activity, Mood } from "../bridge/types.ts";
 import { armShape, bodyShape, FACE_GRID, FACES, faceShape, headShape, lookOf, paintFace, tailShape, type Face } from "./animals.ts";
 import { chair, DESK_TOP } from "./office.ts";
 import { both, merge, piece, picture, shapes, solid, type Cast, type Part, type Vec } from "./kit.ts";
+import { PUFF } from "./poof.ts";
 
 /**
  * One villager at their desk. Shape says who they are and never changes;
  * pose says what they're doing and is only ever driven by a real signal.
  * They mind their own work: the only one who ever turns to you is the one you're talking to.
+ * They never walk. Whoever has to be somewhere else goes up in a poof here and comes out of one there.
  */
 
 /** In the chair. See office.ts for the desk's frame: they face +z. */
@@ -69,7 +71,6 @@ const PROPS = {
 } satisfies Record<string, () => THREE.BufferGeometry>;
 type Prop = keyof typeof PROPS;
 
-const PUFF = () => piece(ball, { color: ["#e4e8f4", "#ffffff"], glow: 0.35 });
 const FOG = () => piece(ball, { color: ["#8f8d9d", "#c6c4d0"], glow: 0.15 });
 const ZED = () => merge([
   piece(box, { color: "#5b678f", glow: 0.5 }, { at: [0, 0.4, 0], size: [1, 0.2, 0.2] }),
@@ -87,6 +88,14 @@ const CHICK = () => merge([
     piece(bead, { color: "#ef8b2c" }, { at: [0.07 * s, 0.015, 0.05], size: [0.045, 0.018, 0.07] }),
   ]),
 ]);
+
+/** Somewhere to stand on the floor, or above it. */
+export type Stand = { x: number; y: number; z: number; angle: number };
+/** Seconds to disappear, and to be all there again. */
+const OUT = 0.16, IN = 0.38;
+/** A little too big before they settle. */
+const swell = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
+const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Joint angles in radians. Right and left are the villager's own. */
 type Pose = { turn: number; lean: number; head: Vec; right: Vec; left: Vec; tail: number; face: Face };
@@ -113,8 +122,15 @@ export class Villager {
   private engaged = false;
   private readonly phase: number;
   private readonly toYou = new THREE.Vector3();
+  /** Where they are and where they should be. Null is their chair. */
+  private at: Stand | null = null;
+  private bound: Stand | null = null;
+  private leaving = false;
+  /** How much of them there is, from 0 to 1. */
+  private here = 1;
 
-  constructor(cast: Cast, look: number, trim: string, manager: boolean) {
+  /** `poof` is called with the middle of them, wherever they come or go. */
+  constructor(cast: Cast, look: number, trim: string, manager: boolean, private readonly poof: (at: THREE.Vector3) => void) {
     this.phase = look * 1.7;
     const who = lookOf(look);
     const put = (key: string, make: () => THREE.BufferGeometry, parent: THREE.Object3D, at: Vec = [0, 0, 0], turn: Vec = [0, 0, 0]) => {
@@ -169,23 +185,75 @@ export class Villager {
     this.dress();
   }
 
-  /** What they hold. Tools go down while they talk to you. */
+  /** Be there, or with null, back in their chair. */
+  go(to: Stand | null) {
+    if (to === this.bound) return;
+    this.bound = to;
+    this.dress();
+  }
+
+  /** Come out of nowhere, instead of having been here all along. */
+  appear() {
+    this.here = 0;
+    this.burst();
+  }
+
+  /** Go for good. Everything of theirs goes at once, and they're `gone` when the poof has covered them. */
+  vanish() {
+    this.leaving = true;
+    this.chair.show(false);
+    this.dress();
+  }
+  get gone() {
+    return this.leaving && this.here === 0;
+  }
+
+  /** What they hold. Tools go down while they talk to you, and stay behind when they go somewhere. */
   private dress() {
+    const seated = !this.at && !this.bound && !this.leaving;
+    const busy = seated && !this.engaged;
     const doing = (which: Activity) => this.mood === "working" && this.activity === which;
-    this.props.hammer.show(doing("build") && !this.engaged);
-    this.props.job.show(doing("build"));
-    this.props.book.show(doing("read") && !this.engaged);
-    this.props.spyglass.show(doing("browse") && !this.engaged);
-    this.props.megaphone.show(doing("delegate") && !this.engaged);
-    this.props.letter.show(this.mood === "asking");
-    this.props.paddle.show(this.mood === "blocked");
-    this.props.parcel.show(this.mood === "finished");
+    this.props.hammer.show(doing("build") && busy);
+    this.props.job.show(doing("build") && !this.leaving);
+    this.props.book.show(doing("read") && busy);
+    this.props.spyglass.show(doing("browse") && busy);
+    this.props.megaphone.show(doing("delegate") && busy);
+    this.props.letter.show(this.mood === "asking" && seated);
+    this.props.paddle.show(this.mood === "blocked" && seated);
+    this.props.parcel.show(this.mood === "finished" && !this.leaving);
     const show = (parts: Part[], visible: boolean) => parts.forEach((part) => part.show(visible));
-    show(this.puffs, doing("think") && !this.engaged);
-    show(this.sparks, doing("build") && !this.engaged);
-    show(this.zeds, this.mood === "resting" && !this.engaged);
-    show(this.fog, this.mood === "unknown");
-    this.chicks.forEach((chick, n) => chick.show(n < this.helpers));
+    show(this.puffs, doing("think") && busy);
+    show(this.sparks, doing("build") && busy);
+    show(this.zeds, this.mood === "resting" && busy);
+    show(this.fog, this.mood === "unknown" && seated);
+    this.chicks.forEach((chick, n) => chick.show(n < this.helpers && !this.leaving));
+  }
+
+  private burst() {
+    this.root.updateWorldMatrix(true, false);
+    this.poof(this.root.localToWorld(this.spot().add(new THREE.Vector3(0, 0.75, 0))));
+  }
+
+  /** Where they stand or sit, from their desk. */
+  private spot() {
+    return this.at ? this.root.worldToLocal(new THREE.Vector3(this.at.x, this.at.y, this.at.z)) : new THREE.Vector3(...SEAT);
+  }
+
+  /** A step of being gone from one place, or of being back in another. */
+  private travel(dt: number) {
+    const off = this.leaving || this.bound !== this.at;
+    if (off && this.here === 1) this.burst();
+    this.here = THREE.MathUtils.clamp(this.here + (off ? -dt / OUT : dt / IN), 0, 1);
+    if (!off || this.leaving || this.here > 0) return;
+    this.at = this.bound;
+    this.body.rotation.y = this.ahead;
+    this.dress();
+    this.burst();
+  }
+
+  /** The way they face when they aren't turned to anyone. */
+  private get ahead() {
+    return this.at ? wrapAngle(this.at.angle - this.root.rotation.y) : 0;
   }
 
   /** `you` is where your eyes are. `engaged` means you're talking to this one, or standing there looking right at them. */
@@ -194,11 +262,15 @@ export class Villager {
       this.engaged = engaged;
       this.dress();
     }
+    this.travel(dt);
     const t = seconds + this.phase;
-    this.root.worldToLocal(this.toYou.copy(you));
+    this.body.position.copy(this.spot());
+    this.body.scale.setScalar(Math.max(0.001, swell(this.here)));
+    this.root.worldToLocal(this.toYou.copy(you)).sub(this.body.position);
     // Measured from the desk round to the desk again, so walking behind them never spins them the long way.
-    const facing = (Math.atan2(this.toYou.x - SEAT[0], this.toYou.z - SEAT[2]) + Math.PI * 2) % (Math.PI * 2);
-    const pose = engaged ? this.talking(t, facing) : this.pose(t);
+    const behind = this.at ? this.ahead : Math.PI;
+    const facing = behind + wrapAngle(Math.atan2(this.toYou.x, this.toYou.z) - behind);
+    const pose = engaged ? this.talking(t, facing) : this.at ? this.speaking(t) : this.pose(t);
 
     const k = 1 - Math.exp(-dt * 9);
     const ease = (euler: THREE.Euler, [x, y, z]: Vec) => euler.set(euler.x + (x - euler.x) * k, euler.y + (y - euler.y) * k, euler.z + (z - euler.z) * k);
@@ -206,8 +278,7 @@ export class Villager {
     ease(this.head.rotation, pose.head);
     ease(this.right.rotation, pose.right);
     ease(this.left.rotation, pose.left);
-    this.body.position.set(...SEAT);
-    this.chair.node.rotation.y = this.body.rotation.y;
+    if (!this.at) this.chair.node.rotation.y = this.body.rotation.y;
     this.tail.rotation.z = pose.tail;
     const frame = FACES.indexOf(pose.face);
     // The picture's first row is at the top, but its coordinates start at the bottom.
@@ -250,6 +321,16 @@ export class Villager {
     if (this.mood === "blocked") return { ...p, face: p.face === "blink" ? "blink" : "asking", right: [0, 0, -2.8] };
     if (this.mood === "finished") return { ...p, face: "happy" };
     return this.mood === "unknown" ? { ...p, face: "blank" } : p;
+  }
+
+  /** At the microphone: to everyone, with both paws. */
+  private speaking(t: number): Pose {
+    const beat = Math.sin(t * 5.2) * 0.5 + Math.sin(t * 3.1) * 0.5;
+    return {
+      ...this.rest(t), turn: this.ahead + Math.sin(t * 0.7) * 0.35, lean: 0.05,
+      head: [-0.06 + beat * 0.07, 0, Math.sin(t * 1.9) * 0.05], right: [-1.1 - beat * 0.35, 0, -0.45], left: [-1.1 + beat * 0.35, 0, 0.45],
+      face: t % 4.3 < 0.13 ? "blink" : Math.sin(t * 11) > 0 ? "happy" : "open",
+    };
   }
 
   private pose(t: number): Pose {

@@ -6,11 +6,11 @@ import { openGate } from "./gate.ts";
 import { herdr, nameOf, snapshot, type HerdrAgent } from "./herdr.ts";
 import { answer, promptOf } from "./prompt.ts";
 import { Seating } from "./seating.ts";
-import { branchFor, hire, reviewRequest, roleOf, runsOffice, sectionOf, short, writePostMortem } from "./staff.ts";
+import { branchFor, fromPodium, hire, reviewRequest, roleOf, runsOffice, sectionOf, short, speakerOf, writePostMortem, type Opening } from "./staff.ts";
 import { Transcript } from "./transcript.ts";
 import { Meter } from "./vitals.ts";
 import { transcribe } from "./voice.ts";
-import { OFFICE, type Digest, type Mood, type Prompt, type Town, type Worker } from "./types.ts";
+import { OFFICE, type Address, type Digest, type Mood, type Prompt, type Reception, type Town, type Worker } from "./types.ts";
 
 const PORT = Number(process.env.PORT ?? 4747);
 const HOSTS = [`localhost:${PORT}`, `127.0.0.1:${PORT}`];
@@ -20,6 +20,8 @@ const MEASURE_MS = 2000, FIRST_MEASURE_MS = 400;
 /** A working agent talks constantly; refresh its sign at most this often. */
 const WORKING_REFRESH_MS = 2 * 60_000;
 const DIGESTS_AT_ONCE = 4;
+/** An agent stays on the podium for as long as it takes to read what they said. */
+const speechMs = (text: string) => Math.min(25_000, 7000 + text.length * 50);
 
 const DATA = join(import.meta.dir, "../data");
 const SEATING_FILE = join(DATA, "seating.json");
@@ -51,6 +53,7 @@ let latest = "";
 /** What managers still have to be told. Kept until they can be typed to, so an approval prompt never swallows it. */
 let mail: { to: string; text: string }[] = [];
 let digestsRunning = 0;
+let speaker: Town["speaker"] = null;
 
 async function deskFor(session: NonNullable<HerdrAgent["agent_session"]>): Promise<Desk | null> {
   const known = desks.get(session.value);
@@ -177,6 +180,7 @@ async function look(): Promise<Town> {
     error: null,
     sections: sections.map((section) => seating.section(section)),
     workers: await Promise.all(agents.map((agent) => workerFor(agent, prompts.get(agent.pane_id) ?? null))),
+    speaker: agents.some((agent) => agent.pane_id === speaker?.paneId) ? speaker : null,
   };
 }
 
@@ -193,6 +197,28 @@ async function deliverMail(agents: HerdrAgent[]) {
 /** A line for whoever has the page open. */
 function announce(text: string) {
   for (const listener of listeners) listener.enqueue(`event: news\ndata: ${JSON.stringify(text)}\n\n`);
+}
+
+/** Tells many agents the same thing. Whoever is at a prompt is left out, because this isn't an answer to it. */
+async function address({ from, to, text }: Address): Promise<Reception> {
+  const { agents, workspaces } = await snapshot();
+  const prompts = await findPrompts(agents);
+  let words = text;
+  if (from) {
+    const agent = agents.find((a) => a.pane_id === from);
+    if (!agent) throw new Error(`Nobody in the office has pane ${from}`);
+    const who = speakerOf(agent, nameOf(workspaces.find((w) => w.workspace_id === agent.workspace_id)!));
+    words = fromPodium(who, from, text);
+    const mine = (speaker = { paneId: from, text });
+    setTimeout(() => speaker === mine && (speaker = null), speechMs(text));
+    announce(`On the podium: ${who}`);
+  }
+  const wanted = to ?? agents.map((agent) => agent.pane_id).filter((paneId) => paneId !== from);
+  const free = agents.filter(({ pane_id }) => wanted.includes(pane_id) && !prompts.has(pane_id));
+  const sent = await Promise.allSettled(free.map(({ pane_id }) => herdr("agent.prompt", { target: pane_id, text: words })));
+  const lost = sent.filter((one) => one.status === "rejected");
+  const heard = free.length - lost.length;
+  return { heard, missed: wanted.length - heard, why: lost.length ? (lost[0]!.reason as Error).message : "they're at a prompt, or they left" };
 }
 
 /** Ends the session at once. The post-mortem comes after, from the transcript, which stays. */
@@ -222,7 +248,7 @@ async function fire(paneId: string) {
 async function tick() {
   const town = await look().catch((error: Error): Town => {
     console.error(error);
-    return { error: error.message, sections: [], workers: [] };
+    return { error: error.message, sections: [], workers: [], speaker: null };
   });
   const next = JSON.stringify(town);
   if (next !== latest) {
@@ -316,7 +342,8 @@ Bun.serve({
     "/tell": { POST: act(({ paneId, text }: Who & { text: string }) => herdr("agent.prompt", { target: paneId, text })) },
     "/hear": { POST: act(async (wav: ArrayBuffer) => ({ text: await transcribe(wav) }), (request) => request.arrayBuffer()) },
     "/answer": { POST: act(answer) },
-    "/hire": { POST: act(hire) },
+    "/address": { POST: act(address) },
+    "/hire": { POST: act((opening: Opening) => hire(opening, `http://localhost:${PORT}`)) },
     "/fire": { POST: act(({ paneId }: Who) => fire(paneId)) },
     "/branch": {
       POST: act(async ({ name }: { name: string }) => {

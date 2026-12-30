@@ -1,7 +1,7 @@
 import type { Branch, Opening } from "../bridge/staff.ts";
 import { OFFICE, type Section, type Town, type Worker } from "../bridge/types.ts";
 import { areasOf } from "./areas.ts";
-import { el, goalOf, post, roleTag, stateOf } from "./words.ts";
+import { ASSISTANT, el, goalOf, post, roleTag, stateOf } from "./words.ts";
 
 type Pictures = { portraitOf: (emblem: number) => string; faceOf: (look: number) => string; deskOf: (manager: boolean) => string };
 type Handlers = Pictures & { hire: (opening: Opening, where: string) => void; fire: (worker: Worker) => void; close: () => void };
@@ -41,12 +41,12 @@ export class Menu {
     const sectionId = zone?.id ?? null;
     const where = zone?.name ?? "the general office";
     this.show(zone, "Hire", [
-      { key: "manager", picture: this.on.deskOf(true), title: ["Manager"], off: managed, note: managed ? "There's one here already" : zone ? "Runs this area" : "Runs the entire office", pick: () => this.on.hire({ role: "manager", sectionId }, where) },
+      { key: "manager", picture: this.on.deskOf(true), title: [zone ? "Manager" : ASSISTANT], off: managed, note: managed ? "There's one here already" : zone ? "Runs this area" : "Runs the entire office and reports to you", pick: () => this.on.hire({ role: "manager", sectionId }, where) },
       { key: "employee", picture: this.on.deskOf(false), title: ["Employee"], note: zone ? "Takes a desk here" : "Starts a new branch", pick: () => (zone ? this.on.hire({ role: "employee", sectionId }, where) : this.nameBranch(() => this.hire(town, section))) },
     ]);
   }
 
-  /** In an area: everyone there. In the general office: the office manager, and the areas to choose from. */
+  /** In an area: everyone there. In the general office: the assistant manager, and the areas to choose from. */
   fire(town: Town, section: Section | null) {
     this.kind = "fire";
     const person = (worker: Worker): Card => ({

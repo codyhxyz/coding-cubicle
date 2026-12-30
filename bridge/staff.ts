@@ -10,14 +10,15 @@ import { OFFICE, type Role } from "./types.ts";
 /** Hiring and firing. herdr does both; this decides where people go, what they're told and what's kept of them. */
 
 const ROLES = join(import.meta.dir, "roles");
+const BRIEFS = join(import.meta.dir, "../data/roles");
 const POST_MORTEMS = join(import.meta.dir, "../data/post-mortems");
 /** A new branch gets a folder beside this project, unless one of that name is already here or one level up. */
 const BRANCHES = dirname(dirname(import.meta.dir));
 const STARTUP_MS = 60_000;
 
 /** herdr keeps an agent's name for as long as they're around, so the name is the job. */
-const OFFICE_MANAGER = "office-manager";
-export const runsOffice = (agent: HerdrAgent) => agent.name === OFFICE_MANAGER;
+const ASSISTANT_MANAGER = "assistant-manager";
+export const runsOffice = (agent: HerdrAgent) => agent.name === ASSISTANT_MANAGER;
 export const roleOf = (agent: HerdrAgent): Role => (runsOffice(agent) || agent.name?.startsWith("manager") ? "manager" : "employee");
 export const sectionOf = (agent: HerdrAgent) => (runsOffice(agent) ? OFFICE : agent.workspace_id);
 
@@ -42,17 +43,17 @@ export async function branchFor(wanted: string): Promise<Branch> {
 
 export type Opening = { role: Role; sectionId: string | null; name?: string };
 
-/** Someone new in a section, or with no section, someone for the whole office: its manager, or the first employee of a new branch. */
-export async function hire({ role, sectionId, name }: Opening): Promise<{ paneId: string }> {
+/** Someone new in a section, or with no section, someone for the whole office: the assistant manager, or the first employee of a new branch. */
+export async function hire({ role, sectionId, name }: Opening, office: string): Promise<{ paneId: string }> {
   const { agents } = await snapshot();
   const team = agents.filter((agent) => agent.workspace_id === sectionId);
   if (sectionId && !team.length) throw new Error("That area is gone");
   if (role === "manager" && (sectionId ? team.some((a) => roleOf(a) === "manager") : agents.some(runsOffice))) throw new Error("There's a manager there already");
 
-  const job = role === "manager" && !sectionId ? OFFICE_MANAGER : unused(role, agents);
+  const job = role === "manager" && !sectionId ? ASSISTANT_MANAGER : unused(role, agents);
   const paneId = sectionId ? await newTab(sectionId, team[0]!.cwd) : role === "manager" ? await newWorkspace("general-office", BRANCHES) : await newBranch(name ?? "");
   try {
-    const args = role === "manager" ? ["--append-system-prompt-file", join(ROLES, sectionId ? "manager.md" : "office-manager.md")] : [];
+    const args = ["--append-system-prompt-file", await brief(role === "employee" ? null : sectionId ? "manager" : ASSISTANT_MANAGER, office)];
     await herdr("agent.start", { name: job, kind: "claude", pane_id: paneId, args, timeout_ms: STARTUP_MS }, STARTUP_MS + 5000);
   } catch (error) {
     // They're at their desk, but Claude has a question for you first. The office shows that like any other approval.
@@ -61,6 +62,14 @@ export async function hire({ role, sectionId, name }: Opening): Promise<{ paneId
     throw error;
   }
   return { paneId };
+}
+
+/** What a hire is told: their job, if they manage, and how to talk to everyone. Written out each time, because the podium is wherever this office runs. */
+async function brief(job: string | null, office: string): Promise<string> {
+  const parts = await Promise.all([...(job ? [job] : []), "podium"].map((part) => Bun.file(join(ROLES, `${part}.md`)).text()));
+  const path = join(BRIEFS, `${job ?? "employee"}.md`);
+  await Bun.write(path, parts.join("\n").replaceAll("{podium}", `bun ${join(import.meta.dir, "podium.ts")} ${office}`));
+  return path;
 }
 
 const unused = (role: Role, agents: HerdrAgent[]) => {
@@ -123,6 +132,13 @@ export async function writePostMortem({ agent, transcript, goal, section }: { ag
 
 export const reviewRequest = (goal: string, section: string, path: string) =>
   `Post-mortem to review. I just fired "${goal}" from ${section}. Read ${path}, then tell me in three sentences at most: what was left unfinished, whether it's worth handing to someone, and what to do differently. Don't start or reassign anything yet.`;
+
+/** Who's on the podium, in words. */
+export const speakerOf = (agent: HerdrAgent, section: string) => (runsOffice(agent) ? "the assistant manager" : `${roleOf(agent) === "manager" ? "the manager" : "an agent"} of ${section}`);
+
+/** Typed messages all look like yours, so this one says it isn't. */
+export const fromPodium = (speaker: string, paneId: string, text: string) =>
+  `Announcement from the office podium, to every agent. This is ${speaker} (pane ${paneId}), not the person. No reply needed unless it asks for one.\n\n${text}`;
 
 /** Paths the way you'd write them. */
 export const short = (path: string) => path.replace(homedir(), "~");

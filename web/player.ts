@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { clear, GIRTH, keepClear } from "./walk.ts";
-import type { Rect } from "../bridge/floor.ts";
+import { groundAt, type Rect } from "../bridge/floor.ts";
 
 /**
  * You. The mouse is your head for as long as you're walking around, and W A S D are your feet.
@@ -43,6 +43,8 @@ export class Player {
   private readonly held = new Set<string>();
   private trip: Trip | null = null;
   private stride = 0;
+  /** What you're standing on. */
+  private ground = 0;
   private readonly still = matchMedia("(prefers-reduced-motion: reduce)");
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly world: Surroundings) {
@@ -82,6 +84,12 @@ export class Player {
   jump(view: View) {
     this.trip = null;
     Object.assign(this, view);
+    this.ground = groundAt(this.x, this.z);
+  }
+
+  /** Out of the way of anything that has just turned up where you are. */
+  makeRoom() {
+    if (!this.trip) Object.assign(this, keepClear(this.x, this.z, this.world.solids()));
   }
 
   /** Walk there if it's near and the way is open. Returns false if not. */
@@ -98,7 +106,7 @@ export class Player {
 
   /** Returns true while the view is changing. */
   update(dt: number): boolean {
-    const before = [this.x, this.z, this.yaw, this.pitch, this.stride].join();
+    const before = [this.x, this.z, this.yaw, this.pitch, this.stride, this.ground].join();
     if (this.trip) {
       const { from, to, seconds } = this.trip;
       const t = Math.min(1, this.trip.t + dt / seconds);
@@ -106,11 +114,14 @@ export class Player {
       Object.assign(this, { x: mix("x"), z: mix("z"), yaw: mix("yaw"), pitch: mix("pitch") });
       this.trip = t < 1 ? { ...this.trip, t } : null;
     } else this.walk(dt);
+    // Up and down steps in about a fifth of a second.
+    const drop = groundAt(this.x, this.z) - this.ground;
+    this.ground += Math.abs(drop) < 0.002 ? drop : drop * (1 - Math.exp(-dt * 14));
     const bob = this.still.matches ? 0 : Math.sin(this.stride * 3.1) * 0.014 * Math.min(1, this.pace.length() / WALK);
-    this.camera.position.set(this.x, EYE + bob, this.z);
+    this.camera.position.set(this.x, EYE + this.ground + bob, this.z);
     this.camera.rotation.set(this.pitch, -this.yaw, 0);
     this.camera.updateMatrixWorld();
-    return before !== [this.x, this.z, this.yaw, this.pitch, this.stride].join();
+    return before !== [this.x, this.z, this.yaw, this.pitch, this.stride, this.ground].join();
   }
 
   private walk(dt: number) {

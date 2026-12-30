@@ -1,6 +1,6 @@
 import type { Opening } from "../bridge/staff.ts";
-import type { Town, Worker } from "../bridge/types.ts";
-import { ELEVATOR } from "../bridge/floor.ts";
+import type { Address, Reception, Town, Worker } from "../bridge/types.ts";
+import { ELEVATOR, onPodium } from "../bridge/floor.ts";
 import { Labels } from "./labels.ts";
 import { areasOf } from "./areas.ts";
 import { Clipboard } from "./clipboard.ts";
@@ -39,7 +39,7 @@ const CALM_FPS = 30;
 // Signs and screens are painted with this font, so it has to be here first.
 await Promise.all([500, 600, 700, 800].map((weight) => document.fonts.load(`${weight} 20px "Archivo Variable"`)));
 
-let town: Town = { error: null, sections: [], workers: [] };
+let town: Town = { error: null, sections: [], workers: [], speaker: null };
 let mode: Mode = "paused";
 let picked: string | null = null;
 let aimed: string | null = null;
@@ -54,6 +54,10 @@ const map = new FloorMap($("map"), {
   visit,
   enter(area) {
     travel(world.front(area));
+    resume();
+  },
+  podium() {
+    travel(world.podium);
     resume();
   },
 });
@@ -195,7 +199,7 @@ let newcomer: { paneId: string; where: string; x: number; z: number } | null = n
 async function hire(opening: Opening, where: string) {
   const { x, z } = destination ?? player.bound;
   resume();
-  say(`Hiring ${opening.role === "manager" ? "a manager" : "an employee"} for ${where}…`, true);
+  say(`Hiring ${opening.role === "employee" ? "an employee" : opening.sectionId ? "a manager" : "the assistant manager"} for ${where}…`, true);
   try {
     const { paneId } = await post<{ paneId: string }>("/hire", opening);
     newcomer = { paneId, where, x, z };
@@ -234,7 +238,30 @@ let near: string | null = null;
  */
 let speech: { to: string; crowd: boolean; hears: string[]; release: AbortController } | null = null;
 
-async function speak(crowd: boolean) {
+/** Everyone who'd hear you, nearest first. With the podium's microphone on, that's the entire office. */
+const earshot = () => world.within(world.live ? Infinity : settings.hearing, player.camera);
+
+let onStage = false;
+/** The microphone is only for whoever is up there, but it won't cut you off in the middle of a sentence. */
+function followStage() {
+  const up = onPodium(player);
+  if (world.live && !up && !speech) toggleMic();
+  if (up === onStage) return;
+  onStage = up;
+  if (up && !world.live && onFoot()) say(fingers ? "Turn on the microphone, and everyone hears you" : "Press E to turn on the microphone");
+  drawBar();
+}
+
+function toggleMic() {
+  world.live = !world.live;
+  const { length } = town.workers;
+  say(world.live ? `Microphone on. ${length === 1 ? "The only agent is" : `All ${length} agents are`} within earshot${fingers ? "" : ". Hold V to talk"}` : "Microphone off");
+  drawBar();
+}
+
+/** `wide` is with Shift. At the microphone it's always everyone. */
+async function speak(wide: boolean) {
+  const crowd = wide || world.live;
   if (speech || !(onFoot() || mode === "talking")) return;
   const worker = town.workers.find((w) => w.paneId === near);
   if (!worker) return say("No agent is close enough to hear you");
@@ -261,7 +288,7 @@ async function speak(crowd: boolean) {
 /** Keeps up with who hears you, while you hold the key. */
 function reach() {
   if (!speech || speech.release.signal.aborted) return;
-  const hears = audience(town.workers, speech, world.within(settings.hearing, player.camera)).hears.map((w) => w.paneId);
+  const hears = audience(town.workers, speech, earshot()).hears.map((w) => w.paneId);
   if (hears.join() === speech.hears.join()) return;
   speech.hears = hears;
   showReach();
@@ -274,7 +301,7 @@ function showReach() {
 
 const LISTENING = "Listening: ";
 function listening() {
-  const { hears, busy } = audience(town.workers, speech!, world.within(settings.hearing, player.camera));
+  const { hears, busy } = audience(town.workers, speech!, earshot());
   const left = busy.length ? `. ${agents(busy.length)} at a prompt won't hear this` : "";
   return LISTENING + (speech!.crowd ? agents(hears.length) + left : hears.map(goalOf).join());
 }
@@ -287,13 +314,10 @@ async function deliver({ to, crowd, hears }: NonNullable<typeof speech>, text: s
     await post(...letter(to, worker.prompt, text));
     return `They heard: ${text}`;
   }
-  const free = audience(town.workers, { to, crowd }, hears).hears;
-  if (!free.length) throw new Error("no agent in range could hear you");
-  const sent = await Promise.allSettled(free.map(({ paneId }) => post("/tell", { paneId, text })));
-  const lost = sent.filter((one) => one.status === "rejected");
-  if (lost.length === free.length) throw lost[0]!.reason;
-  const missed = hears.length - free.length + lost.length;
-  return `${agents(free.length - lost.length)} heard: ${text}${missed ? ` (${missed} didn't${lost[0] ? `: ${lost[0].reason.message}` : ""})` : ""}`;
+  if (!hears.length) throw new Error("no agent in range could hear you");
+  const { heard, missed, why } = await post<Reception>("/address", { to: hears, text } satisfies Address);
+  if (!heard) throw new Error(why);
+  return `${agents(heard)} heard: ${text}${missed ? ` (${missed} didn't: ${why})` : ""}`;
 }
 
 let narrowing: Timer | undefined;
@@ -302,7 +326,7 @@ function widen(crowd: boolean) {
   clearTimeout(narrowing);
   const change = () => {
     if (!speech || speech.release.signal.aborted) return;
-    speech.crowd = crowd;
+    speech.crowd = crowd || world.live;
     reach();
     showReach(); // even if it's the same one agent
   };
@@ -380,8 +404,9 @@ function drawBar() {
     el("button", { onclick: () => openMenu("fire") }, el("kbd", {}, "F"), "Fire"),
     el("button", { onclick: toggleClipboard, ariaPressed: String(clipboard.held) }, el("kbd", {}, "1"), "Clipboard"),
     el("button", { className: "settings", onclick: () => (settings.open ? resume() : openSettings()) }, el("kbd", {}, ","), "Settings"),
+    ...(onStage && onFoot() ? [el("button", { className: "mic", onclick: toggleMic, ariaPressed: String(world.live) }, el("kbd", {}, "E"), "Microphone")] : []),
     ...(speech || listener ? [el("button", { className: `voice${speech ? " on" : ""}`, onpointerdown: (event: PointerEvent) => speak(event.shiftKey) }, el("kbd", {}, "V"),
-      el("span", {}, speech?.crowd ? `Talking to ${agents(speech.hears.length)}` : `${speech ? "Talking to" : "Hold to talk"}: ${listener ? goalOf(listener) : "they left"}`))] : []),
+      el("span", {}, speech?.crowd ? `Talking to ${agents(speech.hears.length)}` : world.live && !speech ? "Hold to talk to everyone" : `${speech ? "Talking to" : "Hold to talk"}: ${listener ? goalOf(listener) : "they left"}`))] : []),
   ];
   if (worker) buttons[0]!.dataset.mood = worker.mood;
   bar.replaceChildren(...buttons);
@@ -414,6 +439,7 @@ document.addEventListener("keydown", (event) => {
   if (event.code === "KeyB") queue.open ? resume() : openQueue();
   if (event.code === "KeyM") map.open ? resume() : openMap();
   if (event.code === "KeyV") speak(event.shiftKey);
+  if (event.code === "KeyE" && onStage && onFoot()) toggleMic();
   if (event.code === "Comma") settings.open ? resume() : openSettings();
   if (event.code === "KeyH") openMenu("hire");
   if (event.code === "KeyF") openMenu("fire");
@@ -495,10 +521,11 @@ function frame(ms: number) {
   last = ms;
   followLock();
   moving = player.update(dt);
+  followStage();
   const seen = world.inView(player.camera);
   // Whoever you opened the wheel at stays the one it's for.
   if (!wheel.open) aimed = mode === "walking" && !fingers ? world.aimedAt(player.camera, seen) : null;
-  const nearest = picked ?? (onFoot() ? (aimed ?? world.within(settings.hearing, player.camera)[0] ?? null) : null);
+  const nearest = picked ?? (onFoot() ? (aimed ?? earshot()[0] ?? null) : null);
   if (nearest !== near) {
     near = nearest;
     drawBar();
@@ -507,9 +534,10 @@ function frame(ms: number) {
   // The goals of the area you're at, and of whoever you look straight at. While you talk to someone, read the map or have something open, only of whoever else hears you.
   const here = world.areaBy(player);
   if (clipboard.held && here !== clipboard.at) showLoad();
-  const hears = speech?.hears ?? [];
-  const shown = seen.filter((s) => (onFoot() && ((s.area === here && !clipboard.covers(s)) || s.paneId === aimed)) || (hears.includes(s.paneId) && s.paneId !== picked));
-  labels.frame(dt, shown, town.workers, aimed, hears, canvas.clientWidth, clipboard);
+  // From the podium that's everyone, and a floor full of goals is too much to look at.
+  const hears = world.live ? [] : (speech?.hears ?? []);
+  const shown = seen.filter((s) => (onFoot() && ((s.area === here && !clipboard.covers(s)) || s.paneId === aimed || s.paneId === town.speaker?.paneId)) || (hears.includes(s.paneId) && s.paneId !== picked));
+  labels.frame(dt, shown, town, aimed, hears, canvas.clientWidth, clipboard);
   const engaged = picked ?? (speech && !speech.crowd ? speech.to : null) ?? (aimed && world.distanceTo(aimed, player.camera) < HELLO ? aimed : null);
   // With reduced motion everyone holds one pose, already settled.
   world.draw(still.matches ? 1 : ms / 1000, still.matches ? 9 : dt, player.camera, engaged);
@@ -529,7 +557,7 @@ events.onmessage = ({ data }) => {
   complain(update.error);
   if (update.error) return;
   town = update;
-  world.update(town);
+  if (world.update(town) && arrived) player.makeRoom();
   if (clipboard.held) showLoad();
   if (picked && !town.workers.some((w) => w.paneId === picked)) resume();
   else redraw();

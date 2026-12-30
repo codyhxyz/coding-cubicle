@@ -1,4 +1,4 @@
-import type { Mood, Prompt, Worker } from "../bridge/types.ts";
+import { OFFICE, type Mood, type Prompt, type Worker } from "../bridge/types.ts";
 
 /** Most urgent first; also the order of the queue. */
 export const MOODS: Record<Mood, { count: string; state: string; mark: string }> = {
@@ -18,7 +18,10 @@ export const goalOf = (worker: Worker) =>
   worker.digest?.goal ?? (worker.digestError ? "Couldn't read their goal" : worker.lastPrompt ? "Reading their goal…" : "No goal yet");
 
 /** Goes beside a goal, wherever goals are listed. */
-export const roleTag = (worker: Worker) => (worker.role === "manager" ? [el("span", { className: "role" }, "Manager")] : []);
+export const roleTag = ({ role, sectionId }: Worker) =>
+  role !== "manager" ? [] : [sectionId === OFFICE ? el("span", { className: "role assistant" }, ASSISTANT) : el("span", { className: "role" }, "Manager")];
+/** Runs the entire office, and reports to you. */
+export const ASSISTANT = "Assistant manager";
 
 export const typing = () => document.activeElement?.matches("input, textarea") ?? false;
 
