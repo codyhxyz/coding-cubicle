@@ -15,6 +15,16 @@ export const needsYou = (worker: Worker) => worker.mood === "blocked" || worker.
 export const goalOf = (worker: Worker) =>
   worker.digest?.goal ?? (worker.digestError ? "Couldn't read their goal" : worker.lastPrompt ? "Reading their goal…" : "No goal yet");
 
+export const typing = () => document.activeElement?.matches("input, textarea") ?? false;
+
+/** Ask the bridge to do something. Throws what went wrong, in words. */
+export async function post<Reply = object>(path: string, body: object): Promise<Reply> {
+  const response = await fetch(path, { method: "POST", body: body instanceof Blob ? body : JSON.stringify(body) });
+  const reply = await response.json();
+  if (reply.error) throw new Error(reply.error);
+  return reply;
+}
+
 export function span(since: number) {
   const minutes = Math.round((Date.now() - since) / 60_000);
   if (minutes < 60) return `${Math.max(1, minutes)} min`;

@@ -5,6 +5,7 @@ import { writeDigest } from "./digest.ts";
 import { herdr, snapshot, type HerdrAgent } from "./herdr.ts";
 import { Seating } from "./seating.ts";
 import { Transcript } from "./transcript.ts";
+import { transcribe } from "./voice.ts";
 import type { Digest, Mood, Town, Worker } from "./types.ts";
 
 const PORT = Number(process.env.PORT ?? 4747);
@@ -158,12 +159,11 @@ function guard(request: Request): Response | null {
   return ok ? null : new Response("Forbidden", { status: 403 });
 }
 
-const act = (run: (body: { paneId: string; text: string }) => Promise<unknown>) => async (request: Request) => {
+const act = <Body = { paneId: string; text: string }>(run: (body: Body) => Promise<object | void>, read = (request: Request): Promise<any> => request.json()) => async (request: Request) => {
   const refused = guard(request);
   if (refused) return refused;
   try {
-    await run(await request.json());
-    return Response.json({ ok: true });
+    return Response.json((await run(await read(request))) ?? {});
   } catch (error) {
     return Response.json({ error: (error as Error).message }, { status: 502 });
   }
@@ -192,6 +192,7 @@ Bun.serve({
       return new Response(stream, { headers: { "content-type": "text/event-stream", "cache-control": "no-store" } });
     },
     "/tell": { POST: act(({ paneId, text }) => herdr("agent.prompt", { target: paneId, text })) },
+    "/hear": { POST: act(async (wav: ArrayBuffer) => ({ text: await transcribe(wav) }), (request) => request.arrayBuffer()) },
     "/open": {
       POST: act(async ({ paneId }) => {
         await herdr("agent.focus", { target: paneId });

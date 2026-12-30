@@ -159,6 +159,12 @@ export class World {
     return Math.hypot(head.x - camera.position.x, head.z - camera.position.z);
   }
 
+  /** Whoever is closest, whichever way you're looking. */
+  nearest(camera: THREE.PerspectiveCamera, within: number): string | null {
+    const near = [...this.desks.keys()].map((paneId) => ({ paneId, away: this.distanceTo(paneId, camera) })).filter(({ away }) => away <= within);
+    return near.sort((a, b) => a.away - b.away)[0]?.paneId ?? null;
+  }
+
   /** Beside someone's chair, with them and their monitor together in the part of the screen from 0 to `right`. */
   meet(paneId: string, right: number): View {
     const { worker, head } = this.desks.get(paneId)!;

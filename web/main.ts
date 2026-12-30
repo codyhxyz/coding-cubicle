@@ -2,21 +2,24 @@ import type { Town, Worker } from "../bridge/types.ts";
 import { ELEVATOR } from "../bridge/floor.ts";
 import { Labels } from "./labels.ts";
 import { FloorMap } from "./map.ts";
+import { record } from "./microphone.ts";
 import { Panel } from "./panel.ts";
 import { Player, type View } from "./player.ts";
-import { el, needsYou, span } from "./words.ts";
+import { Settings } from "./settings.ts";
+import { el, goalOf, needsYou, post, span, typing } from "./words.ts";
 import { World } from "./world.ts";
 
 /**
- * Walking: the mouse is your head. Talking and map: it's a pointer. Paused: you pressed Esc, or haven't started.
+ * Walking: the mouse is your head. Talking, map and settings: it's a pointer. Paused: you pressed Esc, or haven't started.
  */
-type Mode = "paused" | "walking" | "talking" | "map";
+type Mode = "paused" | "walking" | "talking" | "map" | "settings";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("world");
 const bar = $("bar");
 const fade = $("fade");
 const trouble = $("trouble");
+const status = $("status");
 
 const START: View = { x: ELEVATOR.x, z: ELEVATOR.z - 1, yaw: 0, pitch: -0.03 };
 /** This close, someone you look straight at looks up. */
@@ -43,9 +46,10 @@ const map = new FloorMap($("map"), {
     resume();
   },
 });
+const settings = new Settings($("settings"), resume);
 const player = new Player(canvas, {
   solids: () => world.solids,
-  typing: () => document.activeElement instanceof HTMLTextAreaElement,
+  typing,
   step: () => mode !== "walking" && resume(),
 });
 
@@ -54,6 +58,7 @@ function enter(next: Mode) {
   document.body.dataset.mode = next;
   if (next !== "talking") picked = null;
   if (next !== "map") map.close();
+  if (next !== "settings") settings.hide();
   redraw();
 }
 
@@ -74,6 +79,62 @@ function openMap() {
   player.stop();
   enter("map");
   map.show(town, player);
+}
+
+function openSettings() {
+  player.stop();
+  enter("settings");
+  settings.show();
+}
+
+const onFoot = () => mode === "walking" || mode === "paused";
+/** Whoever would hear you if you spoke now. */
+let near: string | null = null;
+/** Whoever you're speaking to out loud, until they have it. They keep listening even if you walk off. */
+let speech: { paneId: string; release: AbortController } | null = null;
+
+async function speak() {
+  const worker = town.workers.find((w) => w.paneId === near);
+  if (speech || !onFoot()) return;
+  if (!worker) return say("No agent is close enough to hear you");
+  const { paneId } = worker;
+  const release = new AbortController();
+  speech = { paneId, release };
+  drawBar();
+  try {
+    listening(worker);
+    say("Turning the microphone on…", true);
+    const sound = await record(release.signal, () => say(`Listening: ${goalOf(worker)}`, true));
+    if (!sound) return say("Hold V for as long as you talk");
+    say("Writing down what you said…", true);
+    const { text } = await post<{ text: string }>("/hear", sound);
+    if (!text) return say("Nothing was sent: no words in that");
+    const now = town.workers.find((w) => w.paneId === paneId);
+    if (!now) throw new Error("they left");
+    listening(now);
+    await post("/tell", { paneId, text });
+    say(`They heard: ${text}`);
+  } catch (error) {
+    say(`Nothing was sent: ${(error as Error).message}`);
+  } finally {
+    speech = null;
+    drawBar();
+  }
+}
+
+/** Words typed at an approval prompt would press its keys. */
+function listening({ mood }: Worker) {
+  if (mood === "blocked") throw new Error("they need your approval in herdr first");
+}
+
+const hush = () => speech?.release.abort();
+
+let quiet: Timer | undefined;
+/** One line at the top. It goes away by itself, unless something is still going on. */
+function say(text: string, ongoing = false) {
+  clearTimeout(quiet);
+  status.textContent = text;
+  if (!ongoing) quiet = setTimeout(() => (status.textContent = ""), 7000);
 }
 
 let destination: View | null = null;
@@ -98,6 +159,7 @@ function next(): Worker | undefined {
 function drawBar() {
   const worker = next();
   const section = town.sections.find((s) => s.id === worker?.sectionId);
+  const listener = town.workers.find((w) => w.paneId === (speech?.paneId ?? (onFoot() ? near : null)));
   const focused = [...bar.children].indexOf(document.activeElement!);
   const buttons = [
     ...(worker && section ? [el("button", { className: "next", onclick: () => visit(worker.paneId) },
@@ -105,6 +167,8 @@ function drawBar() {
       el("img", { src: world.portraitOf(section.emblem), alt: "" }),
       el("span", {}, el("b", {}, section.name), el("small", {}, `${needsYou(worker) ? "waiting" : "finished"}${worker.since ? ` ${span(worker.since)}` : ""}`)))] : []),
     el("button", { onclick: () => (map.open ? resume() : openMap()) }, el("kbd", {}, "M"), "Map"),
+    el("button", { onclick: () => (settings.open ? resume() : openSettings()) }, el("kbd", {}, ","), "Settings"),
+    ...(listener ? [el("button", { className: `voice${speech ? " on" : ""}`, onpointerdown: speak }, el("kbd", {}, "V"), el("span", {}, `Hold to talk: ${goalOf(listener)}`))] : []),
   ];
   if (worker) buttons[0]!.dataset.mood = worker.mood;
   bar.replaceChildren(...buttons);
@@ -120,9 +184,11 @@ function redraw() {
 }
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && (mode === "talking" || mode === "map")) return resume();
-  if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || document.activeElement instanceof HTMLTextAreaElement) return;
+  if (event.key === "Escape" && (mode === "talking" || mode === "map" || mode === "settings")) return resume();
+  if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || typing()) return;
   if (event.code === "KeyM") map.open ? resume() : openMap();
+  if (event.code === "KeyV") speak();
+  if (event.code === "Comma") settings.open ? resume() : openSettings();
   if (event.code === "KeyN") {
     const worker = next();
     if (!worker) return;
@@ -130,6 +196,10 @@ document.addEventListener("keydown", (event) => {
     visit(worker.paneId);
   }
 });
+
+document.addEventListener("keyup", (event) => event.code === "KeyV" && hush());
+addEventListener("pointerup", hush);
+addEventListener("blur", hush);
 
 canvas.addEventListener("pointerdown", (event) => {
   event.preventDefault();
@@ -164,12 +234,17 @@ function frame(ms: number) {
   followLock();
   moving = player.update(dt);
   const seen = world.inView(player.camera);
+  const nearest = world.nearest(player.camera, settings.hearing);
+  if (nearest !== near) {
+    near = nearest;
+    drawBar();
+  }
   aimed = mode === "walking" ? world.aimedAt(player.camera, seen) : null;
-  // The goals of the area you're at, and of whoever you look straight at. None while you talk to someone or read the map.
+  // The goals of the area you're at, and of whoever you look straight at. None while you talk to someone, read the map or have something open.
   const here = world.areaBy(player);
-  const shown = mode === "talking" || mode === "map" ? [] : seen.filter((s) => s.area === here || s.paneId === aimed);
+  const shown = !onFoot() ? [] : seen.filter((s) => s.area === here || s.paneId === aimed || s.paneId === speech?.paneId);
   labels.frame(dt, shown, town.workers, aimed, canvas.clientWidth);
-  const engaged = picked ?? (aimed && world.distanceTo(aimed, player.camera) < HELLO ? aimed : null);
+  const engaged = picked ?? speech?.paneId ?? (aimed && world.distanceTo(aimed, player.camera) < HELLO ? aimed : null);
   // With reduced motion everyone holds one pose, already settled.
   world.draw(still.matches ? 1 : ms / 1000, still.matches ? 9 : dt, player.camera, engaged);
 }

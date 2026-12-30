@@ -10,6 +10,10 @@ Goals, asks and task lists are written by `claude -p` with Haiku when a turn sta
 
 The server refuses requests from other sites, because the page can type into your agents.
 
+## Voice
+
+While you hold `V`, `web/microphone.ts` records; when you let go, `bridge/voice.ts` hands the recording to whisper.cpp and the words go to the agent like a typed message. The recording is never saved. If the agent is waiting for an approval, nothing is sent. The hearing range is kept in the browser.
+
 ## Seats
 
 A new section takes the free area nearest the elevator, a hire takes the first free desk in their section's area, and a section with more than six people gets a second area. The floor grows away from the elevator as areas are needed. The rules are in `bridge/seating.ts` and the floor plan in `bridge/floor.ts`.

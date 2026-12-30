@@ -1,5 +1,6 @@
 import { Seating } from "../bridge/seating.ts";
 import type { Town, Worker } from "../bridge/types.ts";
+import { transcribe } from "../bridge/voice.ts";
 import page from "../web/index.html";
 import { digestOf, OFFICE } from "./office.ts";
 
@@ -63,6 +64,7 @@ export function serveDemo(port: number) {
           return Response.json({ ok: true });
         },
       },
+      "/hear": { POST: async (request) => Response.json(await transcribe(await request.arrayBuffer()).then((text) => ({ text }), (error: Error) => ({ error: error.message }))) },
       "/open": { POST: () => Response.json({ error: "there's no herdr behind the demo" }) },
     },
   });

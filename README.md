@@ -25,8 +25,12 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | `W` `A` `S` `D` and the mouse | Walk and look. Hold `Shift` to run. |
 | Click someone | Go to them and talk |
 | `N` | Go to whoever has waited longest |
+| Hold `V` | Talk out loud to the nearest agent within 5 metres. It's sent when you let go. |
+| `,` | Settings, where you can change the hearing range |
 | `M` | Open the map |
 | `Esc` | Walk away, or get your mouse back |
+
+To talk with `V`, run `brew install whisper-cpp` and `bun run voice` once. The second one downloads a 574 MB speech model.
 
 ## Who's doing what
 
@@ -49,7 +53,7 @@ Every herdr workspace has its own patch of carpet, and nobody ever changes desks
 
 ## Privacy
 
-The server listens on your machine only. To write each goal, it sends the end of that agent's conversation to Anthropic through your own Claude Code. `bun demo` sends nothing.
+The server listens on your machine only. To write each goal, it sends the end of that agent's conversation to Anthropic through your own Claude Code. `bun demo` sends nothing. The microphone is on only while you hold `V`, and your speech is turned into text on your machine.
 
 ## License
 
