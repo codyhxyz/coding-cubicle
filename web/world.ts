@@ -1,10 +1,10 @@
 import * as THREE from "three";
-import { areaAt, areaNear, around, FRONT_DESK, groundAt, grow, hallFor, inside, LECTERN, MANAGER, MIC, RADIO, wallsOf, type Rect, type Solid } from "../bridge/floor.ts";
+import { areaAt, areaNear, around, FRONT_DESK, groundAt, grow, hallFor, inside, LECTERN, MANAGER, MIC, onPodium, RADIO, wallsOf, type Rect, type Solid } from "../bridge/floor.ts";
 import { besides, CHAIR, deskAt, dividersOf, furniture, keyOf, kindOf, onDesk, roomAround, seatsOf, standing, type Layout, type Place, type Plan, type Seat } from "../bridge/layout.ts";
 import type { Town, Vitals, Worker } from "../bridge/types.ts";
 import { FINGERTIP, whoIsMeant } from "./aim.ts";
 import { areasOf } from "./areas.ts";
-import { Building, fence, onAir, trimOf } from "./building.ts";
+import { Building, fence, MOUTHPIECE, onAir, trimOf } from "./building.ts";
 import { Ejection } from "./ejection.ts";
 import { emblemShape } from "./emblems.ts";
 import type { Target } from "./furniture.ts";
@@ -387,6 +387,12 @@ export class World {
     return { x: ((x + 1) / 2) * this.canvas.clientWidth, y: ((1 - y) / 2) * this.canvas.clientHeight };
   }
 
+  /** Whether the podium's microphone is in reach and at a point on the screen: the middle, unless you say otherwise. */
+  micAt(camera: THREE.PerspectiveCamera, point = { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight / 2 }) {
+    const { x, y, z } = MOUTHPIECE;
+    return onPodium(camera.position) && this.rayTo(camera, point).ray.distanceToPoint(new THREE.Vector3(x, y, z)) < 0.13;
+  }
+
   distanceTo(paneId: string, camera: THREE.PerspectiveCamera) {
     const { head } = this.desks.get(paneId)!;
     return Math.hypot(head.x - camera.position.x, head.z - camera.position.z);
@@ -417,8 +423,8 @@ export class World {
   /** The area you're standing at. */
   areaBy = ({ x, z }: { x: number; z: number }) => areaNear(x, z, this.areas);
 
-  /** Behind the microphone, looking out over everyone. */
-  readonly podium: View = { x: MIC.x, z: MIC.z, yaw: 0, pitch: -0.15 };
+  /** Behind the microphone and looking at it, with everyone beyond it. */
+  readonly podium: View = { x: MIC.x, z: MIC.z, yaw: 0, pitch: -Math.atan2(EYE + AT_MIC.y - MOUTHPIECE.y, MIC.z - MOUTHPIECE.z) };
 
   /** In front of an area, looking in; a little to the right if there's a manager to fit in. */
   front(area: number): View {

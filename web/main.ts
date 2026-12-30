@@ -116,6 +116,8 @@ const grab = new Grab(player, world, {
 let within: Target | null = null;
 /** And what you could sit in. */
 let chair: Seat | null = null;
+/** Whether you're pointing at the podium's microphone, from up there. */
+let mic = false;
 const muzak = new Muzak({ changed: showChannel, trouble: say });
 showChannel();
 const wheel = new Wheel($("wheel"), {
@@ -310,11 +312,12 @@ async function fire(worker: Worker) {
 }
 
 const onFoot = () => mode === "walking" || mode === "paused";
-/** Close enough to turn the dial, and looking at it. Not from the podium, where E is the microphone. */
-const atRadio = () => (onFoot() && !onStage ? world.radioAt(player.camera) : null);
+/** Close enough to turn the dial, and looking at it. */
+const atRadio = () => (onFoot() ? world.radioAt(player.camera) : null);
 /** What a click or E does with whatever you're looking at. */
 function use() {
   if (atRadio()) muzak.next();
+  else if (mic) toggleMic();
   else if (aimed) visit(aimed);
   else if (chair) sit(chair);
 }
@@ -343,7 +346,6 @@ function followStage() {
   if (world.live && !up && !speech) toggleMic();
   if (up === onStage) return;
   onStage = up;
-  if (up && !world.live && onFoot()) say(fingers ? "Turn on the microphone, and everyone hears you" : "Press E to turn on the microphone");
   drawBar();
 }
 
@@ -504,7 +506,7 @@ function drawBar() {
     el("div", { className: "pair" },
       el("kbd", { onclick: () => openMenu("hire") }, "H"), el("kbd", { onclick: () => openMenu("fire") }, "F"),
       el("button", { onclick: () => openMenu("hire") }, "Hire"), "/", el("button", { onclick: () => openMenu("fire") }, "Fire")),
-    ...(onStage && onFoot() ? [el("button", { className: "mic", onclick: toggleMic, ariaPressed: String(world.live) }, el("kbd", {}, "E"), "Microphone")] : []),
+    ...(fingers && onStage && onFoot() ? [el("button", { className: "mic", onclick: toggleMic, ariaPressed: String(world.live) }, "Microphone")] : []), // a finger can't point at it to see that it works
     ...(speech || near ? [el("button", { className: `voice${speech ? " on" : ""}`, onpointerdown: (event: PointerEvent) => speak(event.shiftKey) }, el("kbd", {}, "V"), talkText())] : []),
   ];
   bar.replaceChildren(...buttons);
@@ -551,8 +553,7 @@ document.addEventListener("keydown", (event) => {
   if (event.code === "KeyV") speak(event.shiftKey);
   if (event.code === "KeyE") {
     event.preventDefault(); // or it's the first letter you write to them
-    if (onStage && onFoot()) toggleMic();
-    else if (player.seat && !aimed && onFoot()) player.getUp();
+    if (player.seat && !aimed && onFoot()) player.getUp();
     else use();
   }
   if (event.code === "Comma") toggleSettings();
@@ -596,6 +597,7 @@ if (fingers) {
     drag: (dx, dy) => player.look(-dx / focalOf(canvas), dy / focalOf(canvas)),
     tap: (x, y) => {
       if (world.radioAt(player.camera, { x, y })) return muzak.next();
+      if (world.micAt(player.camera, { x, y })) return toggleMic();
       const seen = world.inView(player.camera);
       const who = world.tappedAt(player.camera, seen, labels.bubbles(seen), { x, y });
       if (who) return visit(who);
@@ -641,11 +643,13 @@ function followLock() {
   if (locked && mode !== "walking") player.stop(); // you opened something before the browser was done
   if (!locked && mode === "walking") enter("paused");
 }
-/** What you can press, for whatever you're looking at or holding. On the podium E is the microphone. */
+/** What you can press, for whatever you're looking at or holding. */
 let pressable = "";
 function showKeys() {
-  const hints = grab.busy ? [["Q E", "Turn"], ["G", "Put down"]] : [...(aimed ? [[onStage ? "Click" : "E", "Talk"], ["R", "React"]] : chair ? [["E", "Sit"]] : []), ...(within ? [["G", "Grab"]] : [])];
+  const hints = grab.busy ? [["Q E", "Turn"], ["G", "Put down"]] : [...(mic ? [["E", "Microphone"]] : aimed ? [["E", "Talk"], ["R", "React"]] : chair ? [["E", "Sit"]] : []), ...(within ? [["G", "Grab"]] : [])];
   keys.hidden = !hints.length;
+  keys.classList.toggle("beside", mic);
+  keys.classList.toggle("live", mic && world.live);
   if (String(hints) === pressable) return;
   pressable = String(hints);
   keys.replaceChildren(...hints.map(([key, what]) => el("span", {}, ...key!.split(" ").map((one) => el("kbd", {}, one)), what!)));
@@ -666,8 +670,9 @@ function frame(ms: number) {
   const dial = atRadio();
   tag.hidden = !dial;
   if (dial) tag.style.transform = `translate(${Math.round(dial.x)}px, ${Math.round(dial.y)}px) translate(-50%, -100%)`;
+  mic = mode === "walking" && !fingers && !dial && !wheel.open && world.micAt(player.camera);
   // Whoever you opened the wheel at stays the one it's for.
-  if (!wheel.open) aimed = mode === "walking" && !fingers && !dial && !grab.busy ? world.aimedAt(player.camera, seen, labels.bubbles(seen), aimed) : null;
+  if (!wheel.open) aimed = mode === "walking" && !fingers && !dial && !mic && !grab.busy ? world.aimedAt(player.camera, seen, labels.bubbles(seen), aimed) : null;
   const nearest = picked ?? (onFoot() ? (aimed ?? earshot()[0] ?? null) : null);
   if (nearest !== near) {
     near = nearest;
@@ -684,14 +689,14 @@ function frame(ms: number) {
   const shown = seen.filter((s) => s === target || labelled(s));
   // What you're on yourself stays where it is.
   // Nobody gets grabbed: at someone there's only them, and next to them there's their desk.
-  within = mode === "walking" && !aimed && !fingers && !dial && !grab.busy && !wheel.open && !player.seat && !player.perched ? world.thingAt(player.camera) : null;
+  within = mode === "walking" && !aimed && !mic && !fingers && !dial && !grab.busy && !wheel.open && !player.seat && !player.perched ? world.thingAt(player.camera) : null;
   chair = mode === "walking" && player.perched ? world.seatUnder(player) : world.seatOf(within);
   showKeys();
   labels.frame(dt, shown, town, target && { paneId: target.paneId, full: target.area === here || player.camera.zoom > 1, passing: !labelled(target) }, hears, canvas.clientWidth, clipboard);
   // Under where you look, or under their bubble if you're looking at that.
   const theirs = labels.bubbles(shown).find(({ paneId }) => paneId === aimed);
   const bubble = theirs?.open ?? theirs?.small;
-  keys.style.top = `${Math.round(Math.max(canvas.clientHeight / 2 + 26, bubble ? bubble.y + bubble.h + 8 : 0))}px`;
+  keys.style.top = mic ? "50%" : `${Math.round(Math.max(canvas.clientHeight / 2 + 26, bubble ? bubble.y + bubble.h + 8 : 0))}px`;
   const engaged = picked ?? (speech && !speech.crowd ? speech.to : null) ?? (aimed && world.distanceTo(aimed, player.camera) < HELLO ? aimed : null);
   // With reduced motion everyone holds one pose, already settled.
   world.draw(still.matches ? 1 : ms / 1000, still.matches ? 9 : dt, player.camera, engaged);

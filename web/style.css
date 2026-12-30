@@ -34,6 +34,8 @@ body:not([data-mode="walking"]) #aim { display: none; }
 
 /* What you can press while you look straight at someone. */
 #keys { position: fixed; left: 50%; translate: -50% 0; display: flex; gap: 6px; pointer-events: none; user-select: none; }
+/* The microphone is small, and has a light on it to see. */
+#keys.beside { translate: 44px -50%; }
 #keys span { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 5px; border-radius: 6px; background: var(--ink); color: #fff; font-weight: 650; white-space: nowrap; }
 
 .close { position: relative; flex: none; width: 32px; height: 32px; margin-left: auto; border-radius: 50%; color: var(--quiet); }
@@ -137,7 +139,7 @@ body:not([data-mode="paused"]) #how { display: none; }
 #bar .people small { display: block; font-size: 12px; font-weight: 550; line-height: 1.2; color: var(--mood-ink); }
 
 #bar [aria-pressed="true"], #bar [aria-pressed="true"]:hover { background: var(--ink); color: #fff; }
-#bar .mic[aria-pressed="true"] { background: #c23c1c; }
+#bar .mic[aria-pressed="true"], #keys.live span { background: #c23c1c; }
 #bar .voice.on { background: var(--ink); color: #fff; }
 
 /* A conversation: what they say in a bubble, your line under it, and the two ways out where the bar was. */

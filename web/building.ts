@@ -47,9 +47,9 @@ function elevator(): Piece[] {
 }
 
 /** Where the microphone's own head is: between the lectern and whoever speaks, below their chin. */
-const HEAD = { x: LECTERN.x, y: groundAt(LECTERN.x, LECTERN.z) + 1.25, z: LECTERN.z + 0.12 };
+export const MOUTHPIECE = { x: LECTERN.x, y: groundAt(LECTERN.x, LECTERN.z) + 1.25, z: LECTERN.z + 0.12 };
 /** The ring round the microphone, lit while somebody uses it. */
-export const onAir = () => piece(shapes.ring, { color: "#ff3b1f", glow: 1 }, { at: [HEAD.x, HEAD.y - 0.075, HEAD.z], size: [0.043, 0.043, 0.09], turn: [Math.PI / 2, 0, 0] });
+export const onAir = () => piece(shapes.ring, { color: "#ff3b1f", glow: 1 }, { at: [MOUTHPIECE.x, MOUTHPIECE.y - 0.075, MOUTHPIECE.z], size: [0.043, 0.043, 0.09], turn: [Math.PI / 2, 0, 0] });
 
 /** Two carpeted steps up, and a lectern with a microphone that looks out over the whole floor. */
 function podium(): Piece[] {
@@ -65,8 +65,8 @@ function podium(): Piece[] {
     piece(block, { color: wood, on: "wood", tile: [1, 1] }, { at: [x, base + 0.45, z], size: [0.62, 0.9, 0.38] }),
     piece(block, { color: wood, on: "wood", tile: [2, 1], gloss: 0.5 }, { at: [x, base + 0.93, z + 0.02], size: [0.8, 0.05, 0.52], turn: [0.2, 0, 0] }),
     piece(block, brass, { at: [x, base + 0.56, z - 0.19], size: [0.34, 0.34, 0.03], turn: [0, 0, Math.PI / 4] }),
-    piece(rod, { color: "#1d2a30", gloss: 0.6 }, { at: [x, (base + 0.93 + HEAD.y) / 2, HEAD.z - 0.02], size: [0.011, HEAD.y - base - 0.93, 0.011] }),
-    piece(shapes.capsule, { color: ["#1d2a30", "#5a666b"], on: "check", tile: [6, 3], gloss: 0.7 }, { at: [HEAD.x, HEAD.y, HEAD.z], size: [0.042, 0.04, 0.042] }),
+    piece(rod, { color: "#1d2a30", gloss: 0.6 }, { at: [x, (base + 0.93 + MOUTHPIECE.y) / 2, MOUTHPIECE.z - 0.02], size: [0.011, MOUTHPIECE.y - base - 0.93, 0.011] }),
+    piece(shapes.capsule, { color: ["#1d2a30", "#5a666b"], on: "check", tile: [6, 3], gloss: 0.7 }, { at: [MOUTHPIECE.x, MOUTHPIECE.y, MOUTHPIECE.z], size: [0.042, 0.04, 0.042] }),
   ];
 }
 
