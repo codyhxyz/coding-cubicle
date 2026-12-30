@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import page from "../web/index.html";
 import { digestKey, writeDigest } from "./digest.ts";
+import { openGate } from "./gate.ts";
 import { herdr, nameOf, snapshot, type HerdrAgent } from "./herdr.ts";
 import { answer, promptOf } from "./prompt.ts";
 import { Seating } from "./seating.ts";
@@ -254,6 +255,17 @@ async function measure() {
   measuring = false;
 }
 
+/** A tunnel gives up on a page it hears nothing from for a while. */
+setInterval(() => [...listeners, ...readers].forEach((one) => one.enqueue(": still here\n\n")), 30_000);
+
+/** Set when this office also has an address of its own, like office.example.com. */
+const HOST = process.env.CUBICLE_HOST;
+const door = HOST ? await openGate({ host: HOST, port: PORT + 2, office: PORT, keyFile: join(DATA, "key") }) : null;
+function invite() {
+  if (!door) throw new Error("this office has no address of its own yet. The README says how to give it one");
+  return door.invite();
+}
+
 /** This page can type into every agent, so only the page itself may call it. */
 function guard(request: Request): Response | null {
   const host = request.headers.get("host") ?? "";
@@ -297,6 +309,8 @@ Bun.serve({
   idleTimeout: 0,
   routes: {
     "/": page,
+    "/enter": (request) => guard(request) ?? Response.redirect(invite(), 303),
+    "/invite": { POST: act(async () => ({ link: invite() })) },
     "/events": listen(listeners, (mine) => latest && mine.enqueue(`data: ${latest}\n\n`)),
     "/vitals": listen(readers, () => void measure()),
     "/tell": { POST: act(({ paneId, text }: Who & { text: string }) => herdr("agent.prompt", { target: paneId, text })) },
@@ -319,5 +333,5 @@ Bun.serve({
   },
 });
 
-console.log(`http://localhost:${PORT}`);
+console.log(`http://localhost:${PORT}${HOST ? `, and https://${HOST} through a tunnel to port ${PORT + 2}` : ""}`);
 tick();

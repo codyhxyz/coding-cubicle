@@ -66,6 +66,7 @@ export function invent(changed: () => void) {
     "/tell": ({ paneId, text }) => hear(paneId, text),
     "/answer": ({ paneId, label, typed }) => hear(paneId, typed ?? label),
     "/hire": hire,
+    "/invite": () => ({ error: "this one is invented, and only here" }),
     "/fire": ({ paneId }) => {
       change(town.workers.filter((w) => w.paneId !== paneId));
       return {};

@@ -1,8 +1,0 @@
-// The public demo at https://codingcubicle.codyh.xyz. Static files only: `bun site`, then `bunx wrangler deploy`.
-{
-  "name": "coding-cubicle",
-  "compatibility_date": "2026-12-01",
-  "assets": { "directory": "site", "not_found_handling": "404-page" },
-  "routes": [{ "pattern": "codingcubicle.codyh.xyz", "custom_domain": true }],
-  "workers_dev": false
-}

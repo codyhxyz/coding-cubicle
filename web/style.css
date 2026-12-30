@@ -261,14 +261,11 @@ body:is([data-mode="queue"], [data-mode="map"], [data-mode="menu"], [data-mode="
 #settings label b { grid-column: 1 / -1; font-size: 16px; font-weight: 700; }
 #settings input { width: 100%; margin: 0; accent-color: var(--ink); }
 #settings output { font-weight: 650; text-align: right; }
+#settings .invite { display: grid; justify-items: start; gap: 6px; margin-top: 18px; }
+#settings .invite button { padding: 9px 14px 10px; border-radius: 6px; background: var(--ink); color: #fff; font-weight: 650; }
+#settings .invite small { color: var(--quiet); }
 
-#top { position: fixed; z-index: 3; left: 50%; top: 16px; translate: -50% 0; display: grid; justify-items: center; gap: 6px; width: max-content; max-width: min(620px, 80vw); pointer-events: none; }
-#top > * { padding: 9px 18px 10px; border-radius: 20px; background: var(--ink); color: #fff; font-weight: 600; text-align: center; overflow-wrap: anywhere; }
-#loading { display: flex; align-items: center; gap: 12px; }
-#loading progress { appearance: none; width: 160px; height: 8px; border: 0; border-radius: 4px; overflow: hidden; background: rgb(255 255 255 / 0.25); }
-#loading progress::-webkit-progress-bar { background: rgb(255 255 255 / 0.25); }
-#loading progress::-webkit-progress-value { background: #ffd84d; }
-#loading progress::-moz-progress-bar { background: #ffd84d; }
+#status { position: fixed; z-index: 3; left: 50%; top: 16px; translate: -50% 0; max-width: min(620px, 80vw); padding: 9px 18px 10px; border-radius: 20px; background: var(--ink); color: #fff; font-weight: 600; text-align: center; overflow-wrap: anywhere; pointer-events: none; }
 #status:empty { display: none; }
 
 #trouble { position: fixed; left: 50%; top: 50%; translate: -50% -50%; max-width: 420px; padding: 16px 20px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 16px; }

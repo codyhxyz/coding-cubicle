@@ -46,6 +46,10 @@ The numbers mean what they mean in Activity Monitor. 100% CPU is one core, and m
 
 A new section takes the free area nearest the elevator, a hire takes the first free desk in their section's area, and a section with more than six people gets a second area. Its manager sits at the end of the table, and the office manager by the elevator. The floor grows away from the elevator as areas are needed. The rules are in `bridge/seating.ts` and the floor plan in `bridge/floor.ts`.
 
+## The lock
+
+With `CUBICLE_HOST` set, `bridge/gate.ts` opens a second port, for a tunnel. Every request there needs a cookie with the key from `data/key`; without it you get a page that says the office is private, whatever you asked for. A browser gets the cookie by trading in a code that only the office hands out. After that the gate passes everything on to the office, which only ever listens to your own machine.
+
 ## The demo and the film
 
-`demo/office.ts` is the invented office, and `demo/town.ts` is what happens in it. `bun demo` serves it. `bun site` builds the public one into `site/` with the office inside the page, so it needs no server and every visitor has their own. Speech to text runs in the page too: `demo/ears.ts` takes the place of `web/ears.ts`, and `demo/listen.ts` runs [Moonshine](https://huggingface.co/onnx-community/moonshine-base-ONNX) in a worker through [Transformers.js](https://huggingface.co/docs/transformers.js). Its 70 MB start downloading once you walk around, or on a phone once you hold the talk button; `bunx wrangler deploy` puts that online. `bun film` walks through it with a clock of its own, one picture per frame, and writes `docs/demo.gif`, `docs/social.png` and a `promo/` folder. It needs ffmpeg and `bunx playwright install chromium`.
+`demo/office.ts` is the invented office, and `demo/town.ts` is what happens in it. `bun demo` serves it. `bun film` walks through it with a clock of its own, one picture per frame, and writes `docs/demo.gif`, `docs/social.png` and a `promo/` folder. It needs ffmpeg and `bunx playwright install chromium`.

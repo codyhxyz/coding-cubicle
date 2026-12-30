@@ -1,6 +1,6 @@
 # Coding Cubicle
 
-A first-person office where every coding agent you run in [herdr](https://herdr.dev) has a desk. **[Walk around one in your browser](https://codingcubicle.codyh.xyz)**
+A first-person office where every coding agent you run in [herdr](https://herdr.dev) has a desk.
 
 ![Walking out of the elevator to a cat holding up a letter, answering its question, and giving a penguin a thumbs up from the reaction wheel](docs/demo.gif)
 
@@ -78,9 +78,19 @@ Every herdr workspace has its own patch of carpet, and nobody ever changes desks
 - "Open in herdr" opens Ghostty, on a Mac.
 - The clipboard reads a Mac's own counters, so it has nothing to show on Linux.
 
+## From your phone or another computer
+
+Your office can have an address of its own, behind a lock. Point a tunnel such as [Cloudflare's](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) at `http://localhost:4749`, and start with that address:
+
+```bash
+CUBICLE_HOST=office.example.com bun start
+```
+
+Always tunnel to 4749, the locked door. 4747 has no lock. To let in a browser on the same machine, open `http://localhost:4747/enter`. For any other device, open Settings in the office and copy a link, which works for 10 minutes. Whoever is let in can do everything you can, for a year. To lock everyone out, delete `data/key` and restart.
+
 ## Privacy
 
-The server listens on your machine only. To write each goal and post-mortem, it sends the end of that agent's conversation, and any prompt it's stopped at, to Anthropic through your own Claude Code. `bun demo` sends nothing. The microphone is on only while you hold `V`, and your speech is turned into text on your machine.
+The server listens on your machine only, unless you give it an address of its own. To write each goal and post-mortem, it sends the end of that agent's conversation, and any prompt it's stopped at, to Anthropic through your own Claude Code. `bun demo` sends nothing. The microphone is on only while you hold `V`, and your speech is turned into text on your machine.
 
 ## License
 
