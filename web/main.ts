@@ -6,7 +6,6 @@ import { areasOf } from "./areas.ts";
 import { Clipboard } from "./clipboard.ts";
 import { Hands } from "./hands.ts";
 import { FloorMap } from "./map.ts";
-import { hear, load, loading } from "./ears.ts";
 import { Menu } from "./menu.ts";
 import { record } from "./microphone.ts";
 import { Panel } from "./panel.ts";
@@ -31,7 +30,6 @@ const bar = $("bar");
 const fade = $("fade");
 const trouble = $("trouble");
 const status = $("status");
-const progress = $("loading");
 
 const START: View = { x: ELEVATOR.x, z: ELEVATOR.z - 1, yaw: 0, pitch: -0.03 };
 /** This close, someone you look straight at looks up. */
@@ -95,7 +93,6 @@ function enter(next: Mode) {
   if (next !== "map") map.close();
   if (next !== "menu") menu.close();
   if (next !== "settings") settings.hide();
-  if (next === "walking" && !fingers) load(); // phones wait until you hold the button, to spare their data
   redraw();
 }
 
@@ -236,16 +233,13 @@ let near: string | null = null;
  * With `crowd` it's everyone in range instead, wherever you walk. `hears` is settled when you let go.
  */
 let speech: { to: string; crowd: boolean; hears: string[]; release: AbortController } | null = null;
-let spoken = false;
 
 async function speak(crowd: boolean) {
   if (speech || !(onFoot() || mode === "talking")) return;
   const worker = town.workers.find((w) => w.paneId === near);
   if (!worker) return say("No agent is close enough to hear you");
   const mine = (speech = { to: worker.paneId, crowd, hears: [] as string[], release: new AbortController() });
-  spoken = true;
   clearTimeout(narrowing);
-  load();
   reach();
   showReach();
   try {
@@ -254,7 +248,7 @@ async function speak(crowd: boolean) {
     const sound = await record(mine.release.signal, () => say(listening(), true));
     if (!sound) return say("Hold V for as long as you talk");
     say("Writing down what you said…", true);
-    const text = await hear(sound);
+    const { text } = await post<{ text: string }>("/hear", sound);
     say(text ? await deliver(mine, text) : "Nothing was sent: no words in that");
   } catch (error) {
     say(`Nothing was sent: ${(error as Error).message}`);
@@ -510,9 +504,6 @@ function frame(ms: number) {
     drawBar();
   }
   reach();
-  const part = spoken ? loading() : null;
-  progress.hidden = part === null;
-  if (part !== null) progress.querySelector("progress")!.value = part;
   // The goals of the area you're at, and of whoever you look straight at. While you talk to someone, read the map or have something open, only of whoever else hears you.
   const here = world.areaBy(player);
   if (clipboard.held && here !== clipboard.at) showLoad();
