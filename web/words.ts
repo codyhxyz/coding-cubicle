@@ -1,6 +1,6 @@
 import { OFFICE, type Mood, type Prompt, type Worker } from "../bridge/types.ts";
 
-/** Most urgent first; also the order of the queue. */
+/** Most urgent first. */
 export const MOODS: Record<Mood, { count: string; state: string; mark: string }> = {
   blocked: { count: "need a decision", state: "Needs your decision", mark: "!" },
   asking: { count: "asking", state: "Needs your answer", mark: "?" },

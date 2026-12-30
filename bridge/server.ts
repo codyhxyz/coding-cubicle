@@ -49,8 +49,10 @@ type Listeners = Set<ReadableStreamDefaultController<string>>;
 const listeners: Listeners = new Set();
 /** Whoever is holding the clipboard. */
 const readers: Listeners = new Set();
-/** Whoever is talking out loud, from the moment they press the key until their words have been delivered. */
-const talkers: Listeners = new Set();
+/** Pages where somebody is talking out loud, from the moment they press the key until their words have been delivered, and until when that holds if they say nothing more. */
+const talkers = new Map<string, number>();
+/** They repeat it more often than this. A connection would say it too, but a tunnel can keep one open long after the page let go of it. */
+const TALKING_MS = 5000;
 /** A page that has seen another one is older than this office, and gets itself a new copy. */
 const OPENED = String(Date.now());
 let latest = "";
@@ -345,7 +347,7 @@ Bun.serve({
       mine.enqueue(`event: opened\ndata: ${OPENED}\n\n`);
       if (latest) mine.enqueue(`data: ${latest}\n\n`);
     }),
-    "/talking": listen(talkers, (mine) => mine.enqueue(": go on\n\n")),
+    "/talking": { POST: act(async ({ page, on }: { page: string; on: boolean }) => void (on ? talkers.set(page, Date.now() + TALKING_MS) : talkers.delete(page))) },
     "/vitals": listen(readers, () => void measure()),
     "/tell": { POST: act(({ paneId, text }: Who & { text: string }) => herdr("agent.prompt", { target: paneId, text })) },
     "/hear": { POST: act(async (wav: ArrayBuffer) => ({ text: await transcribe(wav) }), (request) => request.arrayBuffer()) },
@@ -369,9 +371,10 @@ Bun.serve({
 });
 
 /** Asked to stop, which is also how launchd restarts it, the office lets you finish what you're saying first. */
-process.once("SIGTERM", async () => {
-  if (talkers.size) console.log("Stopping as soon as nobody is talking");
-  while (talkers.size) await Bun.sleep(50);
+process.on("SIGTERM", async () => {
+  const talking = () => [...talkers.values()].some((until) => until > Date.now());
+  if (talking()) console.log("Stopping as soon as nobody is talking");
+  while (talking()) await Bun.sleep(50);
   process.exit();
 });
 
