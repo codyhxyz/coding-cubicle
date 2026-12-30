@@ -1,7 +1,7 @@
 import type { Opening } from "../bridge/staff.ts";
 import type { Address, Reception, Town, Worker } from "../bridge/types.ts";
 import { ELEVATOR, onPodium } from "../bridge/floor.ts";
-import { Labels } from "./labels.ts";
+import { Labels, type Sighting } from "./labels.ts";
 import { areasOf } from "./areas.ts";
 import { Clipboard } from "./clipboard.ts";
 import { Hands } from "./hands.ts";
@@ -508,7 +508,8 @@ if (fingers) {
     drag: (dx, dy) => player.look(-dx / focalOf(canvas), dy / focalOf(canvas)),
     tap: (x, y) => {
       if (world.radioAt(player.camera, { x, y })) return muzak.next();
-      const who = world.tappedAt(player.camera, world.inView(player.camera), { x, y });
+      const seen = world.inView(player.camera);
+      const who = world.tappedAt(player.camera, seen, labels.bubbles(seen), { x, y });
       if (who) return visit(who);
       // Straight there, or as far as the furniture lets you.
       for (const far of [9, 6, 4, 2.5, 1.5]) {
@@ -563,21 +564,27 @@ function frame(ms: number) {
   tag.hidden = !dial;
   if (dial) tag.style.transform = `translate(${Math.round(dial.x)}px, ${Math.round(dial.y)}px) translate(-50%, -100%)`;
   // Whoever you opened the wheel at stays the one it's for.
-  if (!wheel.open) aimed = mode === "walking" && !fingers && !dial ? world.aimedAt(player.camera, seen, aimed) : null;
+  if (!wheel.open) aimed = mode === "walking" && !fingers && !dial ? world.aimedAt(player.camera, seen, labels.bubbles(seen), aimed) : null;
   const nearest = picked ?? (onFoot() ? (aimed ?? earshot()[0] ?? null) : null);
   if (nearest !== near) {
     near = nearest;
     drawBar();
   }
   reach();
-  // The goals of the area you're at, and of whoever you look straight at. While you talk to someone, read the map or have something open, only of whoever else hears you.
+  // The goals of the area you're at, and of whoever you look straight at. What they need comes with it once you're there, or zoom in: nearer is always more. While you talk to someone, read the map or have something open, only of whoever else hears you.
   const here = world.areaBy(player);
   if (clipboard.held && here !== clipboard.at) showLoad();
   // From the podium that's everyone, and a floor full of goals is too much to look at.
   const hears = world.live ? [] : (speech?.hears ?? []);
-  const shown = seen.filter((s) => (onFoot() && ((s.area === here && !s.behind && !clipboard.covers(s)) || s.paneId === aimed || s.paneId === town.speaker?.paneId)) || (hears.includes(s.paneId) && s.paneId !== picked));
+  const labelled = (s: Sighting) => (onFoot() && ((s.area === here && !s.behind && !clipboard.covers(s)) || s.paneId === town.speaker?.paneId)) || (hears.includes(s.paneId) && s.paneId !== picked);
+  const target = (onFoot() && seen.find((s) => s.paneId === aimed)) || null;
+  const shown = seen.filter((s) => s === target || labelled(s));
   keys.hidden = !aimed;
-  labels.frame(dt, shown, town, aimed, hears, canvas.clientWidth, clipboard);
+  labels.frame(dt, shown, town, target && { paneId: target.paneId, full: target.area === here || player.camera.zoom > 1, passing: !labelled(target) }, hears, canvas.clientWidth, clipboard);
+  // Under where you look, or under their bubble if you're looking at that.
+  const theirs = labels.bubbles(shown).find(({ paneId }) => paneId === aimed);
+  const bubble = theirs?.open ?? theirs?.small;
+  keys.style.top = `${Math.round(Math.max(canvas.clientHeight / 2 + 26, bubble ? bubble.y + bubble.h + 8 : 0))}px`;
   const engaged = picked ?? (speech && !speech.crowd ? speech.to : null) ?? (aimed && world.distanceTo(aimed, player.camera) < HELLO ? aimed : null);
   // With reduced motion everyone holds one pose, already settled.
   world.draw(still.matches ? 1 : ms / 1000, still.matches ? 9 : dt, player.camera, engaged);

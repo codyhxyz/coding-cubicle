@@ -31,7 +31,7 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 5px; border: 1px soli
 body:not([data-mode="walking"]) #aim { display: none; }
 
 /* What you can press while you look straight at someone. */
-#keys { position: fixed; left: 50%; top: calc(50% + 26px); translate: -50% 0; display: flex; gap: 6px; pointer-events: none; user-select: none; }
+#keys { position: fixed; left: 50%; translate: -50% 0; display: flex; gap: 6px; pointer-events: none; user-select: none; }
 #keys span { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 5px; border-radius: 6px; background: var(--ink); color: #fff; font-weight: 650; white-space: nowrap; }
 
 .close { position: relative; flex: none; width: 32px; height: 32px; margin-left: auto; border-radius: 50%; color: var(--quiet); }
