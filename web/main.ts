@@ -301,17 +301,20 @@ async function speak(wide: boolean) {
   say(""); // the button says it all until you're done
   reach();
   drawBar();
+  const talking = new EventSource("/talking"); // for as long as this is open, the office won't restart
   try {
     if (!crowd) pickable(worker);
     muzak.mute(true);
     const sound = await record(mine.release.signal, () => now("")).finally(() => muzak.mute(false));
     if (!sound) return say("Hold V for as long as you talk");
     now("Writing down what you said…");
+    while (events.readyState !== EventSource.OPEN) await new Promise((later) => setTimeout(later, 100)); // it's just restarting
     const { text } = await post<{ text: string }>("/hear", sound);
     say(text ? await deliver(mine, text) : "Nothing was sent: no words in that");
   } catch (error) {
     say(`Nothing was sent: ${(error as Error).message}`);
   } finally {
+    talking.close();
     speech = null;
     drawBar();
   }
@@ -550,6 +553,7 @@ function followLock() {
 }
 /** The browser stops calling this when the page is hidden, so nothing is drawn then. */
 function frame(ms: number) {
+  if (outdated && !speech && !status.textContent && !typing()) return location.reload();
   requestAnimationFrame(frame);
   if (!arrived || (!moving && !hands.busy && mode !== "walking" && ms - last < 1000 / CALM_FPS - 3)) return;
   const dt = Math.min(0.1, (ms - last) / 1000);
@@ -591,9 +595,26 @@ const complain = (message: string | null) => {
   trouble.textContent = message;
 };
 
-const events = new EventSource("/events");
-events.onmessage = ({ data }) => {
-  const update: Town = JSON.parse(data);
+/** When the office this page came from opened, and whether another has taken its place since. */
+let opened = "";
+let outdated = false;
+let events: EventSource;
+function follow() {
+  events = new EventSource("/events");
+  events.onmessage = ({ data }) => arrive(JSON.parse(data));
+  events.addEventListener("opened", ({ data }) => {
+    opened ||= data;
+    outdated = data !== opened;
+  });
+  events.addEventListener("news", ({ data }) => say(JSON.parse(data)));
+  events.onerror = () => {
+    complain("The bridge stopped, so this place is out of date. Run bun start in coding-cubicle.");
+    if (events.readyState === EventSource.CLOSED) setTimeout(follow, 1000); // a tunnel says so itself, and then the browser doesn't try again
+  };
+}
+follow();
+
+function arrive(update: Town) {
   complain(update.error);
   if (update.error) return;
   town = update;
@@ -604,6 +625,4 @@ events.onmessage = ({ data }) => {
   if (!arrived) player.jump(START);
   arrived = true;
   greet();
-};
-events.addEventListener("news", ({ data }) => say(JSON.parse(data)));
-events.onerror = () => complain("The bridge stopped, so this place is out of date. Run bun start in coding-cubicle.");
+}
