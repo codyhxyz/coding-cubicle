@@ -11,22 +11,23 @@ import { Hands } from "./hands.ts";
 import { Menu } from "./menu.ts";
 import { record } from "./microphone.ts";
 import { CREDIT, Muzak } from "./muzak.ts";
-import { Minimap } from "./minimap.ts";
+import { Minimap, type Going } from "./minimap.ts";
 import { Panel } from "./panel.ts";
 import { focalOf, fovOf, Player, type View } from "./player.ts";
 import { lineUp, needing, People } from "./people.ts";
 import { carry, type Reaction } from "./reactions.ts";
 import { Settings } from "./settings.ts";
 import { fingers, touch } from "./touch.ts";
+import { FastTravel } from "./travel.ts";
 import { Wheel } from "./wheel.ts";
 import { agents, audience, el, goalOf, letter, own, post, span, typing } from "./words.ts";
 import { World } from "./world.ts";
 
 /**
- * Walking: the mouse is your head. Talking, people, menu and settings: it's a pointer. Paused: you pressed Esc, or haven't started.
+ * Walking: the mouse is your head. Talking, people, map, menu and settings: it's a pointer. Paused: you pressed Esc, or haven't started.
  * With fingers there's no mouse to give away, so you're never paused again once you've started.
  */
-type Mode = "paused" | "walking" | "talking" | "people" | "menu" | "settings";
+type Mode = "paused" | "walking" | "talking" | "people" | "map" | "menu" | "settings";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("world");
@@ -64,7 +65,7 @@ const world = new World(canvas);
 const labels = new Labels($("labels"));
 const panel = new Panel($("panel"), { close: resume, say, talk: (event) => speak(event.shiftKey) });
 const people = new People($("people"), { faceOf: world.faceOf, visit, close: closePeople });
-const map = new Minimap($("map"), world, {
+const going: Going = {
   visit,
   enter(area) {
     travel(world.front(area));
@@ -74,7 +75,9 @@ const map = new Minimap($("map"), world, {
     travel(world.podium);
     resume();
   },
-});
+};
+const map = new Minimap($("map"), world, going);
+const fastTravel = new FastTravel($("travel"), world, { ...going, close: resume });
 const menu = new Menu($("menu"), {
   portraitOf: world.portraitOf,
   faceOf: world.faceOf,
@@ -131,6 +134,7 @@ function enter(next: Mode) {
   document.body.dataset.mode = next;
   if (next !== "talking") picked = null;
   if (next !== "people") people.hide();
+  if (next !== "map") fastTravel.hide();
   if (next !== "menu") menu.close();
   if (next !== "settings") settings.hide();
   redraw();
@@ -238,8 +242,16 @@ function toggleSettings() {
   settings.show();
 }
 
+function toggleMap() {
+  if (fastTravel.open) return resume();
+  player.stop();
+  enter("map");
+  fastTravel.show();
+}
+
 $("gear").onclick = toggleSettings;
 slot.onclick = () => wheel.show();
+$("unfold").onclick = toggleMap;
 clip.onclick = toggleClipboard;
 clip.onmousedown = (event) => event.preventDefault(); // or it keeps the focus, and a box around it, while you walk
 
@@ -527,8 +539,11 @@ document.addEventListener("keydown", (event) => {
     }
     return;
   }
-  if (event.key === "Escape" && (mode === "talking" || mode === "menu" || mode === "settings")) return resume();
+  if (event.key === "Escape" && ["talking", "map", "menu", "settings"].includes(mode)) return resume();
   if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || typing()) return;
+  const pressed = event.code.match(/^(?:Digit|Numpad|Key)([A-Z0-9])$/)?.[1];
+  if (mode === "map" && pressed && fastTravel.press(pressed)) return event.preventDefault();
+  if (event.code === "KeyM") toggleMap();
   if (event.code === "KeyG" && grab.busy) grab.drop();
   else if (event.code === "KeyG" && within) grab.take(within);
   if (grab.busy && (event.code === "KeyQ" || event.code === "KeyE")) return grab.turn(event.code === "KeyQ" ? 1 : -1);
@@ -550,7 +565,7 @@ document.addEventListener("keydown", (event) => {
   } else if (digit && mode === "people") {
     event.preventDefault(); // or it's the first thing you say to them
     people.press(digit);
-  } else if (digit === 1) {
+  } else if (digit === 1 && mode !== "map") {
     event.preventDefault();
     toggleClipboard();
   }
@@ -680,7 +695,7 @@ function frame(ms: number) {
   const engaged = picked ?? (speech && !speech.crowd ? speech.to : null) ?? (aimed && world.distanceTo(aimed, player.camera) < HELLO ? aimed : null);
   // With reduced motion everyone holds one pose, already settled.
   world.draw(still.matches ? 1 : ms / 1000, still.matches ? 9 : dt, player.camera, engaged);
-  map.draw(town, areasOf(town), player);
+  (fastTravel.open ? fastTravel : map).draw(town, areasOf(town), player);
   clipboard.draw(still.matches ? 9 : dt, onFoot() && !hands.busy && !grab.busy); // you need that paw
   hands.draw(dt, still.matches, { w: canvas.clientWidth, h: canvas.clientHeight }, free());
 }
