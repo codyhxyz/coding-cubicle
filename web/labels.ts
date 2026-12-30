@@ -2,8 +2,8 @@ import type { Town, Usage, Vitals, Worker } from "../bridge/types.ts";
 import { cpuShare, cpuText, HOG, memoryShare, memoryText } from "./load.ts";
 import { el, goalOf, lineFor, MOODS, needsYou, roleTag, span } from "./words.ts";
 
-/** Someone you can see, and where the top of their head is on screen. `behind` a divider, that's all of them there is to see. */
-export type Sighting = { paneId: string; area: number; x: number; y: number; away: number; behind: boolean };
+/** Someone you can see, and where the top of their head is on screen. `behind` a divider, that's all of them there is to see. `metre` is how many pixels one is over there. */
+export type Sighting = { paneId: string; area: number; x: number; y: number; metre: number; away: number; behind: boolean };
 export type Box = { x: number; y: number; w: number; h: number };
 
 const GAP = 5;
