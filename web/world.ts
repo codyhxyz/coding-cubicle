@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { areaAt, areaNear, around, besides, deskAt, fromDesk, FRONT_DESK, furniture, groundAt, hallFor, MANAGER, MIC, RADIO, wallsOf, type Rect } from "../bridge/floor.ts";
 import type { Town, Vitals, Worker } from "../bridge/types.ts";
+import { FINGERTIP, whoIsMeant } from "./aim.ts";
 import { areasOf } from "./areas.ts";
 import { Building, onAir, trimOf } from "./building.ts";
 import { Ejection } from "./ejection.ts";
@@ -205,7 +206,7 @@ export class World {
       if (away > EYESIGHT * camera.zoom || seen.z > -0.5) return [];
       const x = w / 2 + (seen.x / -seen.z) * focal, y = h / 2 - (seen.y / -seen.z) * focal;
       const behind = !clear(cx, cz, head.x, head.z, this.building.dividers);
-      return x < -40 || x > w + 40 || (behind && camera.zoom === 1) ? [] : [{ paneId, area: worker.area, x, y, away, behind }];
+      return x < -40 || x > w + 40 || (behind && camera.zoom === 1) ? [] : [{ paneId, area: worker.area, x, y, metre: focal / -seen.z, away, behind }];
     });
   }
 
@@ -224,19 +225,12 @@ export class World {
     return { x: origin.x + (direction.x / flat) * far, z: origin.z + (direction.z / flat) * far };
   }
 
-  /** Whoever is at a point on the screen: the middle, unless you say otherwise. */
-  aimedAt(camera: THREE.PerspectiveCamera, seen: Sighting[], point = { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight / 2 }): string | null {
-    const ray = this.rayTo(camera, point);
-    const middle = new THREE.Vector3();
-    return seen
-      .filter(({ paneId, behind }) => {
-        const { head } = this.desks.get(paneId)!;
-        // Anywhere from the seat to the ears, or only the head over a divider.
-        const height = THREE.MathUtils.clamp(camera.position.y + ray.ray.direction.y * head.distanceTo(camera.position), behind ? 1.9 : 0.4, head.y + 0.25);
-        return ray.ray.distanceToPoint(middle.copy(head).setY(height)) < 0.55;
-      })
-      .sort((a, b) => a.away - b.away)[0]?.paneId ?? null;
+  /** Whoever you're looking at, or near enough. `held` is whoever it was a moment ago. */
+  aimedAt(seen: Sighting[], held: string | null) {
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    return whoIsMeant(seen, { x: w / 2, y: h / 2 }, h, held);
   }
+  tappedAt = (seen: Sighting[], point: { x: number; y: number }) => whoIsMeant(seen, point, this.canvas.clientHeight, null, FINGERTIP);
 
   /** Where the top of the radio is on screen, if it's in reach and at a point on the screen: the middle, unless you say otherwise. */
   radioAt(camera: THREE.PerspectiveCamera, point = { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight / 2 }): { x: number; y: number } | null {

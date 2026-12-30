@@ -34,8 +34,8 @@ const status = $("status");
 const tag = $("radio");
 
 const START: View = { x: ELEVATOR.x, z: ELEVATOR.z - 1, yaw: 0, pitch: -0.03 };
-/** This close, someone you look straight at looks up. */
-const HELLO = 2.7;
+/** This close, someone you look at looks up. */
+const HELLO = 3.6;
 const CALM_FPS = 30;
 
 // Signs and screens are painted with this font, so it has to be here first.
@@ -500,7 +500,7 @@ if (fingers) {
     drag: (dx, dy) => player.look(-dx / focalOf(canvas), dy / focalOf(canvas)),
     tap: (x, y) => {
       if (world.radioAt(player.camera, { x, y })) return muzak.next();
-      const who = world.aimedAt(player.camera, world.inView(player.camera), { x, y });
+      const who = world.tappedAt(world.inView(player.camera), { x, y });
       if (who) return visit(who);
       // Straight there, or as far as the furniture lets you.
       for (const far of [9, 6, 4, 2.5, 1.5]) {
@@ -554,7 +554,7 @@ function frame(ms: number) {
   tag.hidden = !dial;
   if (dial) tag.style.transform = `translate(${Math.round(dial.x)}px, ${Math.round(dial.y)}px) translate(-50%, -100%)`;
   // Whoever you opened the wheel at stays the one it's for.
-  if (!wheel.open) aimed = mode === "walking" && !fingers && !dial ? world.aimedAt(player.camera, seen) : null;
+  if (!wheel.open) aimed = mode === "walking" && !fingers && !dial ? world.aimedAt(seen, aimed) : null;
   const nearest = picked ?? (onFoot() ? (aimed ?? earshot()[0] ?? null) : null);
   if (nearest !== near) {
     near = nearest;
