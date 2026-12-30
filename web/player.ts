@@ -1,9 +1,10 @@
 import * as THREE from "three";
-import { clear, GIRTH, keepClear } from "./walk.ts";
-import { groundAt, type Rect } from "../bridge/floor.ts";
+import { clear, GIRTH, keepClear, standingOn } from "./walk.ts";
+import { CEILING, groundAt, type Solid } from "../bridge/floor.ts";
+import { roomAround, type Seat } from "../bridge/layout.ts";
 
 /**
- * You. The mouse is your head for as long as you're walking around, and W A S D are your feet. Space jumps.
+ * You. The mouse is your head for as long as you're walking around, and W A S D are your feet. Space jumps, also onto things.
  * Arrow keys walk and turn, for a trackpad that goes dead while keys are down. Hold C or Z to look closer.
  */
 
@@ -19,6 +20,8 @@ const WALK = 4.4, RUN = 8, HAUL = 2.6;
  * so it's all over in under half a second and never floats.
  */
 const LEAP = 1.3, UP = 38, DOWN = 62;
+/** What's left over your eyes when you jump off something high, how much lower they are in a chair, and what you still take in your stride. */
+const HEADROOM = 0.12, SEATED = 0.5, STAIR = 0.2;
 const PER_PIXEL = 0.0021;
 /** How much closer things look while you hold a zoom key, and the seconds it takes to get there. */
 const CLOSER = 2.8, ZOOM_SECONDS = 0.26;
@@ -28,7 +31,7 @@ const STROLL = 12;
 
 export type View = { x: number; z: number; yaw: number; pitch: number };
 type Trip = { from: View; to: View; seconds: number; t: number };
-type Surroundings = { solids: () => Rect[]; typing: () => boolean; speaking: () => boolean; step: () => void; /** Whether the mouse is your head right now. */ looking: () => boolean; /** Whether you have your paws full. */ laden: () => boolean };
+type Surroundings = { solids: () => Solid[]; typing: () => boolean; speaking: () => boolean; step: () => void; /** Whether the mouse is your head right now. */ looking: () => boolean; /** Whether you have your paws full. */ laden: () => boolean };
 
 const STEPS: Record<string, [side: number, ahead: number, turn: number]> = {
   KeyW: [0, 1, 0], KeyS: [0, -1, 0], KeyA: [-1, 0, 0], KeyD: [1, 0, 0],
@@ -60,6 +63,12 @@ export class Player {
   /** How far your feet are above that, and how fast they're going up. */
   private air = 0;
   private rise = 0;
+  /** The chair you're in. */
+  seat: Seat | null = null;
+  /** How much lower your eyes are than when you stand. */
+  private sunk = 0;
+  /** On your way out of a chair. */
+  private rising = false;
   private readonly still = matchMedia("(prefers-reduced-motion: reduce)");
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly world: Surroundings) {
@@ -100,12 +109,48 @@ export class Player {
     this.trip = null;
     Object.assign(this, view);
     this.ground = groundAt(this.x, this.z);
-    this.air = this.rise = 0;
+    this.air = this.rise = this.sunk = 0;
+    this.seat = null;
+    this.rising = false;
+  }
+
+  /** Off the floor, on something. */
+  get perched() {
+    return this.ground > groundAt(this.x, this.z) + STAIR;
+  }
+
+  sit(seat: Seat) {
+    const feet = this.ground + this.air;
+    this.keys.clear();
+    this.pace.set(0, 0);
+    this.glide({ x: seat.x, z: seat.z, yaw: seat.yaw, pitch: -0.04 }, 0.5);
+    this.seat = seat;
+    // From here on it's the chair that holds you, so what you stood on goes into how far you sink.
+    this.sunk -= feet;
+    this.ground = this.air = this.rise = 0;
+  }
+
+  /** To in front of it, or beside it. If it's walled in you stand up on it, and can jump out. */
+  getUp() {
+    if (!this.seat) return;
+    const { exits, top } = this.seat;
+    const { yaw, pitch } = this;
+    const solids = this.world.solids();
+    const exit = exits.find((spot) => roomAround(solids, GIRTH * 0.95, spot));
+    this.seat = null;
+    if (exit) {
+      this.glide({ ...exit, yaw, pitch }, 0.35);
+      this.rising = this.trip !== null;
+    } else {
+      this.trip = null;
+      this.ground = top;
+      this.sunk += top;
+    }
   }
 
   /** Out of the way of anything that has just turned up where you are. */
   makeRoom() {
-    if (!this.trip) Object.assign(this, keepClear(this.x, this.z, this.world.solids()));
+    if (!this.trip && !this.seat) Object.assign(this, keepClear(this.x, this.z, this.world.solids(), this.ground + this.air));
   }
 
   /** Walk there if it's near and the way is open. Returns false if not. */
@@ -137,9 +182,10 @@ export class Player {
 
   /** Returns true while the view is changing. */
   update(dt: number): boolean {
-    const before = [this.x, this.z, this.yaw, this.pitch, this.stride, this.zoom.at, this.ground, this.air].join();
+    const before = [this.x, this.z, this.yaw, this.pitch, this.stride, this.zoom.at, this.ground, this.air, this.sunk].join();
     this.focus(dt);
-    this.fall(dt);
+    const afoot = !this.seat && !this.rising;
+    if (afoot) this.fall(dt);
     if (this.trip) {
       const { from, to, seconds } = this.trip;
       const t = Math.min(1, this.trip.t + dt / seconds);
@@ -147,14 +193,26 @@ export class Player {
       Object.assign(this, { x: mix("x"), z: mix("z"), yaw: mix("yaw"), pitch: mix("pitch") });
       this.trip = t < 1 ? { ...this.trip, t } : null;
     } else this.walk(dt);
-    // Up and down steps in about a fifth of a second.
-    const drop = groundAt(this.x, this.z) - this.ground;
-    this.ground += Math.abs(drop) < 0.002 ? drop : drop * (1 - Math.exp(-dt * 14));
+    if (!this.trip) this.rising = false;
+    if (afoot) this.land(dt);
+    const sink = (this.seat ? SEATED : 0) - this.sunk;
+    this.sunk += this.still.matches || Math.abs(sink) < 0.002 ? sink : sink * (1 - Math.exp(-dt * 9));
     const bob = this.still.matches ? 0 : Math.sin(this.stride * 3.1) * 0.014 * Math.min(1, this.pace.length() / WALK);
-    this.camera.position.set(this.x, EYE + this.ground + this.air + bob, this.z);
+    this.camera.position.set(this.x, EYE + this.ground + this.air - this.sunk + bob, this.z);
     this.camera.rotation.set(this.pitch, -this.yaw, 0);
     this.camera.updateMatrixWorld();
-    return before !== [this.x, this.z, this.yaw, this.pitch, this.stride, this.zoom.at, this.ground, this.air].join();
+    return before !== [this.x, this.z, this.yaw, this.pitch, this.stride, this.zoom.at, this.ground, this.air, this.sunk].join();
+  }
+
+  /** Follows what's under your feet: steps in about a fifth of a second, and anything further down is a fall. */
+  private land(dt: number) {
+    const feet = this.ground + this.air;
+    const under = standingOn(this.x, this.z, this.world.solids(), feet);
+    const drop = under - this.ground;
+    if (Math.abs(drop) > STAIR && feet >= under - 0.02) {
+      this.ground = under;
+      this.air = Math.max(0, feet - under);
+    } else this.ground += Math.abs(drop) < 0.002 ? drop : drop * (1 - Math.exp(-dt * 14));
   }
 
   /** Up, down, and up again for as long as you keep the key down. */
@@ -166,12 +224,16 @@ export class Player {
     this.rise -= UP * up;
     this.air += this.rise * down - (DOWN * down * down) / 2;
     this.rise -= DOWN * down;
+    const room = CEILING - HEADROOM - EYE - this.ground;
+    if (this.air > room) [this.air, this.rise] = [room, Math.min(0, this.rise)];
     if (this.air > 0) return;
     this.air = this.rise = 0;
     if (this.held.has("Space") && this.locked) this.leap();
   }
 
   private leap() {
+    if (this.seat) return this.getUp();
+    if (this.rising) return;
     if (!this.air && !this.world.laden()) this.rise = Math.sqrt(2 * UP * LEAP);
   }
 
@@ -210,7 +272,7 @@ export class Player {
     const [across, forward] = [(this.pace.x * dt) / steps, (this.pace.y * dt) / steps];
     for (let i = 0; i < steps; i++) {
       const next = { x: this.x + sin * forward + cos * across, z: this.z - cos * forward + sin * across };
-      Object.assign(this, keepClear(next.x, next.z, this.world.solids()));
+      Object.assign(this, keepClear(next.x, next.z, this.world.solids(), this.ground + this.air));
     }
     this.stride += Math.hypot(across, forward) * steps;
   }
@@ -235,7 +297,9 @@ export class Player {
       if (STEPS[event.code]) {
         event.preventDefault();
         if (event.repeat) return; // still down from before; only a fresh press sets off again
-        this.trip = null;
+        const [side, ahead] = STEPS[event.code]!;
+        if (this.seat && (side || ahead)) this.getUp();
+        else if (!this.seat && !this.rising) this.trip = null;
         this.world.step();
       }
       this.keys.add(event.code);

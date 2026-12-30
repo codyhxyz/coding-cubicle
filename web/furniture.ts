@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { FRONT_DESK, MANAGER } from "../bridge/floor.ts";
-import { angleOf, CHAIR, keyOf, kindOf, numberOf, onDesk, onFloor, placeOf, standing, type Kind, type Layout, type Place } from "../bridge/layout.ts";
+import { angleOf, CHAIR, keyOf, kindOf, numberOf, onDesk, onFloor, placeOf, standing, varietyOf, type Kind, type Layout, type Place } from "../bridge/layout.ts";
 import type { Area } from "./areas.ts";
 import { trimOf } from "./building.ts";
 import { emblemShape } from "./emblems.ts";
@@ -61,7 +61,7 @@ export class Furniture {
       const trim = trimOf(section.emblem);
       for (const thing of standing(area, [])) {
         const [kind, n] = [kindOf(thing), numberOf(thing)];
-        const variety = Math.abs(area) * 2 + n + (area % 4 > 1 ? 1 : 0);
+        const variety = varietyOf(area, n);
         if (kind === "board") want({ area, thing }, thing, goalBoard, 0, this.root);
         else if (kind === "corner") want({ area, thing }, `${variety}${trim}`, () => [corner(variety, trim)], 1.5, this.root);
         else want({ area, thing }, String(section.emblem), () => [

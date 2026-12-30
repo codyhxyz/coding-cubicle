@@ -1,5 +1,5 @@
 import { lookOf, outlineShape } from "./animals.ts";
-import { CEILING } from "./building.ts";
+import { CEILING } from "../bridge/floor.ts";
 import { merge, piece, shapes, type Cast, type Part } from "./kit.ts";
 import { SEAT, type Villager } from "./villager.ts";
 
