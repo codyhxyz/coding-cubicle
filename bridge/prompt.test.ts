@@ -67,6 +67,20 @@ ${DASHES}
   expect(prompt.options.map((option) => [option.label, option.detail])).toEqual([["Yes", ""], ["Yes, and don't ask again for touch commands in", "/tmp/proj"], ["No", ""]]);
 });
 
+test("an approval that counts down stays the same prompt", () => {
+  const screen = (left: string) => `${RULE}
+ Bash command
+
+ ⚠ Claude Code will automatically block this request in ${left}, to avoid holding up an unattended session
+
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. No`;
+  expect(readPrompt(screen("0:59"))).toEqual(readPrompt(screen("2:00")));
+  expect(readPrompt(screen("2:00")).text).toContain("block this request soon, to avoid");
+  expect(readPrompt(screen("\n   1:58")).text).toContain("block this request soon, to avoid");
+});
+
 test("a plan: its own numbered steps and inner rule aren't mistaken for the menu", () => {
   const prompt = readPrompt(`${"▔".repeat(40)}
    Ready to code?

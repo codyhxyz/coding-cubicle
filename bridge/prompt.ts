@@ -11,6 +11,8 @@ const CURSOR = /^\s*❯\s+\S/;
 const OPTION = /^(\s*❯?\s*(?:(\d+)\.\s+)?)(?:\[(.)\]\s+)?(\S.*)$/;
 /** The option you fill in yourself. */
 const TYPED = /^(Type something|Tell Claude what to change)/;
+/** Some approvals count down to blocking themselves. The text is how a prompt is recognized, so it can't change every second. */
+const COUNTDOWN = /(automatically\s+block\s+this\s+request\s+)in\s+[\d:]+/;
 
 type Menu = Prompt & { cursor: number };
 
@@ -47,7 +49,7 @@ function tidy(lines: string[]) {
     // The ticks on a question's tabs change with every answer, and the text is how a prompt is recognized.
     .map((line) => (/^\s*Ask {2}/.test(line) ? line.replaceAll(" ✔", "") : line));
   const margin = Math.min(...kept.filter(Boolean).map((line) => line.search(/\S/)));
-  return kept.map((line) => line.slice(margin)).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  return kept.map((line) => line.slice(margin)).join("\n").replace(COUNTDOWN, "$1soon").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 export const promptOf = (paneId: string) =>
