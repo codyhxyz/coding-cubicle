@@ -11,6 +11,8 @@ type Handlers = {
 
 const MIC = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11.5" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5" /></svg>`;
 const SEND = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19.5V5M5.5 11.5 12 5l6.5 6.5" /></svg>`;
+const WORDS = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6.5h14M5 12h14M5 17.5h8" /></svg>`;
+const TERMINAL = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 7 5 5-5 5M12.5 17.5H19" /></svg>`;
 
 /**
  * A conversation with whoever you're with: what they say in a bubble, and under it a line of yours that is already listening.
@@ -21,8 +23,8 @@ export class Panel {
   private readonly drafts = new Map<string, string>();
   private worker: Worker | null = null;
   private bubble = el("div");
-  /** Whether everything they said is folded out. */
-  private unfolded = false;
+  /** Whether the bubble has their own words in it, instead of what they come down to. */
+  private whole = false;
   private readonly text = el("textarea", { ariaLabel: "Message", rows: 1 });
   private readonly voice = el("span");
   private readonly mic = el("button", { type: "button", className: "mic", ariaLabel: "Hold to talk", innerHTML: MIC }, el("kbd", {}, "V"), this.voice);
@@ -45,7 +47,7 @@ export class Panel {
     };
     // Whatever you click here, you can go on typing. Only a selection keeps the keyboard, so you can copy it, until you type.
     el.addEventListener("mousedown", (event) => {
-      if ((event.target as Element).closest("button, summary")) event.preventDefault();
+      if ((event.target as Element).closest("button")) event.preventDefault();
     });
     el.addEventListener("mouseup", () => {
       if (getSelection()!.isCollapsed) this.focus();
@@ -82,7 +84,7 @@ export class Panel {
     if (!worker) return;
     this.el.dataset.mood = worker.mood;
     if (arriving) {
-      this.unfolded = false;
+      this.whole = false;
       this.text.value = this.drafts.get(worker.paneId) ?? "";
     }
     // Words typed at a menu that takes none would press its keys.
@@ -91,9 +93,14 @@ export class Panel {
     this.text.disabled = deaf;
     this.text.placeholder = deaf ? "Pick one of these first" : this.invite(worker);
     // Left alone until it changes, or a click could land on a button that was just replaced.
-    const bubble = this.says(worker, section!, portrait);
+    const turn = () => {
+      this.whole = !this.whole;
+      this.show(this.worker, section, portrait);
+    };
+    const bubble = this.says(worker, section!, portrait, turn);
     if (!bubble.isEqualNode(this.bubble)) {
-      const top = arriving ? 0 : (this.bubble.querySelector(".words")?.scrollTop ?? 0);
+      const turned = bubble.classList.contains("whole") !== this.bubble.classList.contains("whole");
+      const top = arriving || turned ? 0 : (this.bubble.querySelector(".words")?.scrollTop ?? 0);
       this.bubble.replaceWith(bubble);
       this.bubble = bubble;
       bubble.querySelector(".words")!.scrollTop = top;
@@ -134,40 +141,47 @@ export class Panel {
     return !problem;
   }
 
-  /** Their side of it: the one thing they want, and what you have to know. Everything else is folded away. */
-  private says(worker: Worker, section: Section, portrait: string) {
+  /** Their side of it: the one thing they want and what you have to know, or, turned over, what was really said. */
+  private says(worker: Worker, section: Section, portrait: string, turn: () => void) {
     const { paneId, digest, digestError, helpers, lastSaid, lastPrompt, mood, prompt } = worker;
     const { ask, facts, heldUp } = briefOf(worker);
     const wait = waitOf(worker);
     const now = ask ? "" : lineFor(worker);
     const tasks = digest?.tasks ?? [];
-    const rest = el("details", { open: this.unfolded },
-      el("summary", {}, "Everything they said"),
-      ...(tasks.length ? [el("ul", { className: "tasks" }, ...tasks.map(({ text, state }) => {
-        const item = el("li", {}, text);
-        item.dataset.state = state;
-        return item;
-      }))] : []),
-      ...(lastSaid ? [el("p", { className: "said" }, ...marked(lastSaid))] : []),
-      ...(lastPrompt ? [el("p", { className: "yours" }, el("b", {}, "You said "), lastPrompt)] : []));
-    rest.ontoggle = () => (this.unfolded = rest.open);
-    return el("div", { className: "bubble" },
-      el("header", {}, el("img", { src: portrait, alt: "" }), el("span", {}, section.name), ...roleTag(worker), ...(ask ? [el("b", {}, goalOf(worker))] : [])),
+    const more = Boolean(lastSaid || tasks.length);
+    const whole = this.whole && more;
+    // On both sides, or you'd say Yes without seeing to what.
+    const asked = prompt ? [el("p", { className: "prompt" }, prompt.text.replace(/\n{2,}/g, "\n"))] : [];
+    const tool = (ariaLabel: string, innerHTML: string, onclick: () => void) => el("button", { type: "button", ariaLabel, innerHTML, onclick });
+    const turner = tool(whole ? "In short" : lastSaid ? "Full message" : "All steps", WORDS, turn);
+    turner.ariaPressed = String(whole);
+    return el("div", { className: whole ? "bubble whole" : "bubble" },
+      el("header", {}, el("img", { src: portrait, alt: "" }), el("span", {}, section.name), ...roleTag(worker), ...(ask || whole ? [el("b", {}, goalOf(worker))] : [])),
       el("div", { className: "words" },
         el("p", { className: "state" }, stateOf(worker) + (wait && `, ${wait}`), steps(worker)),
-        el("h1", {}, ask || goalOf(worker)),
-        ...(digestError ? [el("p", {}, digestError)] : []),
-        ...(facts.length || heldUp || prompt ? [el("div", { className: "know" },
-          el("ul", { className: "facts" }, ...facts.map((fact) => el("li", {}, fact)), ...(heldUp ? [el("li", { className: "held" }, "Holding up ", el("b", {}, heldUp))] : [])),
-          ...(prompt ? [el("p", { className: "prompt" }, prompt.text.replace(/\n{2,}/g, "\n"))] : []))] : []),
-        ...(now ? [el("p", {}, now)] : []),
-        ...(helpers.length ? [el("p", {}, `${helpers.length} ${helpers.length > 1 ? "helpers" : "helper"} at work`)] : []),
-        ...(mood === "working" && lastPrompt ? [el("p", { className: "yours short" }, el("b", {}, "You said "), lastPrompt)] : []),
-        ...this.options(worker),
-        el("div", { className: "more" },
-          ...(lastSaid || tasks.length ? [rest] : []),
-          el("button", { type: "button", onclick: () => this.ask("/open", { paneId }, "Opened in herdr") }, "Open in herdr"))),
-      cross(this.on.close));
+        ...(whole ? [el("div", { className: "talk" },
+          ...(lastPrompt ? [el("p", { className: "yours" }, lastPrompt)] : []),
+          ...(tasks.length ? [el("ul", { className: "tasks" }, ...tasks.map(({ text, state }) => {
+            const item = el("li", {}, text);
+            item.dataset.state = state;
+            return item;
+          }))] : []),
+          ...(lastSaid ? [el("div", { className: "said" }, ...marked(lastSaid))] : [])),
+          ...asked] : [
+          el("h1", {}, ask || goalOf(worker)),
+          ...(digestError ? [el("p", {}, digestError)] : []),
+          ...(facts.length || heldUp || prompt ? [el("div", { className: "know" },
+            el("ul", { className: "facts" }, ...facts.map((fact) => el("li", {}, fact)), ...(heldUp ? [el("li", { className: "held" }, "Holding up ", el("b", {}, heldUp))] : [])),
+            ...asked)] : []),
+          ...(now ? [el("p", {}, now)] : []),
+          ...(helpers.length ? [el("p", {}, `${helpers.length} ${helpers.length > 1 ? "helpers" : "helper"} at work`)] : []),
+          ...(mood === "working" && lastPrompt ? [el("p", { className: "short" }, el("b", {}, "You said "), lastPrompt)] : []),
+        ]),
+        ...this.options(worker)),
+      el("div", { className: "tools" },
+        ...(more ? [turner] : []),
+        tool("Open in herdr", TERMINAL, () => this.ask("/open", { paneId }, "Opened in herdr")),
+        cross(this.on.close)));
   }
 
   /** What you can pick in their terminal. The one you fill in is your line. */
@@ -185,9 +199,9 @@ export class Panel {
 
 /** Agents write Markdown. Tables, bold, code and links are worth showing; the rest reads fine as it is. */
 function marked(text: string): (Node | string)[] {
-  return text.split(/(\n*(?:^\|.*\|[ \t]*\n?){2,}\n*|^```[^\n]*\n[\s\S]*?^```|\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]\n]+\]\(https?:[^)\s]+\)|^#+ .+$)/m).map((bit) => {
+  return text.split(/(\n*(?:^\|.*\|[ \t]*\n?){2,}\n*|\n*^```[^\n]*\n[\s\S]*?^```\n*|\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]\n]+\]\(https?:[^)\s]+\)|^#+ .+$)/m).map((bit) => {
     if (/^\s*\|.*\|\s*\n\|/.test(bit)) return table(bit);
-    const block = bit.match(/^```.*\n([\s\S]*?)\n?```$/);
+    const block = bit.trim().match(/^```.*\n([\s\S]*?)\n?```$/);
     if (block) return el("pre", {}, block[1]!);
     const link = bit.match(/^\[(.+)\]\((https?:.+)\)$/);
     if (link) return el("a", { href: link[2], target: "_blank", rel: "noreferrer" }, link[1]!);
