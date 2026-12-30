@@ -14,8 +14,11 @@ export const fovOf = ({ clientWidth: w, clientHeight: h }: HTMLElement) => Math.
 /** How far away the screen is, in pixels, before any zoom: what turns an angle into a place on it. */
 export const focalOf = (screen: HTMLElement) => screen.clientHeight / 2 / Math.tan(THREE.MathUtils.degToRad(fovOf(screen) / 2));
 const WALK = 4.4, RUN = 8;
-/** Metres a second off the floor, and how fast that wears off: 0.7 metres up, and back down in 0.6 seconds. */
-const LEAP = 4.6, GRAVITY = 15;
+/**
+ * How high you jump, in metres: your eyes stay just under the ceiling, even on the podium. Then what pulls on you on the way up, and harder on the way down,
+ * so it's all over in under half a second and never floats.
+ */
+const LEAP = 1.3, UP = 38, DOWN = 62;
 const PER_PIXEL = 0.0021;
 /** How much closer things look while you hold a zoom key, and the seconds it takes to get there. */
 const CLOSER = 2.8, ZOOM_SECONDS = 0.26;
@@ -139,12 +142,22 @@ export class Player {
     return before !== [this.x, this.z, this.yaw, this.pitch, this.stride, this.zoom.at, this.ground, this.air].join();
   }
 
-  /** Up, and down again. The same height at any frame rate. */
+  /** Up, down, and up again for as long as you keep the key down. */
   private fall(dt: number) {
     if (!this.air && !this.rise) return;
-    this.air += this.rise * dt - (GRAVITY * dt * dt) / 2;
-    this.rise -= GRAVITY * dt;
-    if (this.air <= 0) this.air = this.rise = 0;
+    // Up to the top first, then down, so a slow frame doesn't change how high you get.
+    const up = Math.min(dt, Math.max(0, this.rise / UP)), down = dt - up;
+    this.air += this.rise * up - (UP * up * up) / 2;
+    this.rise -= UP * up;
+    this.air += this.rise * down - (DOWN * down * down) / 2;
+    this.rise -= DOWN * down;
+    if (this.air > 0) return;
+    this.air = this.rise = 0;
+    if (this.held.has("Space") && this.locked) this.leap();
+  }
+
+  private leap() {
+    if (!this.air) this.rise = Math.sqrt(2 * UP * LEAP);
   }
 
   /** In or out from wherever the last one got to, so a tap turns round halfway. */
@@ -197,7 +210,7 @@ export class Player {
       // Only on your feet: anywhere else it presses the button you're on. Keep it down and you keep jumping.
       if (event.code === "Space" && this.locked) {
         event.preventDefault();
-        if (!this.air) this.rise = LEAP;
+        this.leap();
       }
       const zoom = ZOOM_KEYS.includes(event.code);
       const known = STEPS[event.code] || zoom || event.code.startsWith("Shift");
