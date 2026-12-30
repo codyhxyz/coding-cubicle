@@ -11,7 +11,7 @@ import { goalOf, MOODS, needsYou } from "./words.ts";
 const FONT = `"Archivo Variable"`;
 const INK = "#17302f";
 /** The same colours as everywhere else on the page. */
-const colorOf = (mood: Mood) => getComputedStyle(document.documentElement).getPropertyValue(`--${mood}`);
+export const colorOf = (mood: Mood) => getComputedStyle(document.documentElement).getPropertyValue(`--${mood}`);
 
 /** The lettering for one area: its name overhead, readable from every side, what it costs under that, and its goals on a board at the corner. */
 export class Signage {

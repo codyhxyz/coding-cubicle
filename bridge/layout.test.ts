@@ -30,7 +30,7 @@ test("however you push, turn and put things down, nothing leaves its area or end
       const thing = things[Math.floor(random() * things.length)]!;
       const key = keyOf(area, thing);
       const reach = onDesk(thing) ? 3 : 20;
-      if (random() < 0.3) layout[key] = turn(plan, thing) ?? placeOf(layout, area, thing);
+      if (random() < 0.3) layout[key] = turn(plan, thing, random() < 0.5 ? 1 : -1) ?? placeOf(layout, area, thing);
       else layout[key] = slide(plan, thing, { x: (random() - 0.5) * reach, z: (random() - 0.5) * reach });
       layout[key] = tidy(plan, thing);
       expect(fits(plan, thing, layout[key]!)).toBe(true);

@@ -8,10 +8,10 @@ import type { Seat } from "../bridge/layout.ts";
 import type { Target } from "./furniture.ts";
 import { Grab } from "./grab.ts";
 import { Hands } from "./hands.ts";
-import { FloorMap } from "./map.ts";
 import { Menu } from "./menu.ts";
 import { record } from "./microphone.ts";
 import { CREDIT, Muzak } from "./muzak.ts";
+import { Minimap } from "./minimap.ts";
 import { Panel } from "./panel.ts";
 import { focalOf, fovOf, Player, type View } from "./player.ts";
 import { lineUp, needing, People } from "./people.ts";
@@ -23,10 +23,10 @@ import { agents, audience, el, goalOf, letter, own, post, span, typing } from ".
 import { World } from "./world.ts";
 
 /**
- * Walking: the mouse is your head. Talking, people, map, menu and settings: it's a pointer. Paused: you pressed Esc, or haven't started.
+ * Walking: the mouse is your head. Talking, people, menu and settings: it's a pointer. Paused: you pressed Esc, or haven't started.
  * With fingers there's no mouse to give away, so you're never paused again once you've started.
  */
-type Mode = "paused" | "walking" | "talking" | "people" | "map" | "menu" | "settings";
+type Mode = "paused" | "walking" | "talking" | "people" | "menu" | "settings";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("world");
@@ -55,8 +55,7 @@ const world = new World(canvas);
 const labels = new Labels($("labels"));
 const panel = new Panel($("panel"), { close: resume, say, talk: (event) => speak(event.shiftKey) });
 const people = new People($("people"), { faceOf: world.faceOf, visit, close: closePeople });
-const map = new FloorMap($("map"), {
-  portraitOf: world.portraitOf,
+const map = new Minimap($("map"), world, {
   visit,
   enter(area) {
     travel(world.front(area));
@@ -122,7 +121,6 @@ function enter(next: Mode) {
   document.body.dataset.mode = next;
   if (next !== "talking") picked = null;
   if (next !== "people") people.hide();
-  if (next !== "map") map.close();
   if (next !== "menu") menu.close();
   if (next !== "settings") settings.hide();
   redraw();
@@ -196,12 +194,6 @@ function openPeople() {
 function closePeople() {
   if (left && town.workers.some((w) => w.paneId === left)) visit(left);
   else resume();
-}
-
-function openMap() {
-  player.stop();
-  enter("map");
-  map.show(town, player);
 }
 
 /** Everything the clipboard adds to the room, or takes away again. */
@@ -483,7 +475,6 @@ function drawBar() {
   // With someone, the only other thing to do is go on to someone else.
   const buttons = mode === "talking" ? [everyone] : [
     everyone,
-    el("button", { onclick: () => (map.open ? resume() : openMap()) }, el("kbd", {}, "M"), "Map"),
     el("div", { className: "pair" },
       el("kbd", { onclick: () => openMenu("hire") }, "H"), el("kbd", { onclick: () => openMenu("fire") }, "F"),
       el("button", { onclick: () => openMenu("hire") }, "Hire"), "/", el("button", { onclick: () => openMenu("fire") }, "Fire")),
@@ -501,7 +492,6 @@ function redraw() {
   const section = town.sections.find((s) => s.id === worker?.sectionId) ?? null;
   panel.show(worker, section, section ? world.portraitOf(section.emblem) : "");
   if (people.open) people.show(town);
-  if (map.open) map.show(town, player);
   menu.update(town);
   drawBar();
 }
@@ -523,13 +513,12 @@ document.addEventListener("keydown", (event) => {
     }
     return;
   }
-  if (event.key === "Escape" && (mode === "talking" || mode === "map" || mode === "menu" || mode === "settings")) return resume();
+  if (event.key === "Escape" && (mode === "talking" || mode === "menu" || mode === "settings")) return resume();
   if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || typing()) return;
   if (event.code === "KeyG" && grab.busy) grab.drop();
   else if (event.code === "KeyG" && within) grab.take(within);
-  if (event.code === "KeyR" && grab.busy) grab.turn();
-  else if (event.code === "KeyR" && (onFoot() || mode === "talking")) wheel.press();
-  if (event.code === "KeyM") map.open ? resume() : openMap();
+  if (grab.busy && (event.code === "KeyQ" || event.code === "KeyE")) return grab.turn(event.code === "KeyQ" ? 1 : -1);
+  if (event.code === "KeyR" && !grab.busy && (onFoot() || mode === "talking")) wheel.press();
   if (event.code === "KeyV") speak(event.shiftKey);
   if (event.code === "KeyE") {
     event.preventDefault(); // or it's the first letter you write to them
@@ -626,11 +615,11 @@ function followLock() {
 /** What you can press, for whatever you're looking at or holding. On the podium E is the microphone. */
 let pressable = "";
 function showKeys() {
-  const hints = grab.busy ? [["R", "Turn"], ["G", "Put down"]] : [...(aimed ? [[onStage ? "Click" : "E", "Talk"], ["R", "React"]] : chair ? [["E", "Sit"]] : []), ...(within ? [["G", "Grab"]] : [])];
+  const hints = grab.busy ? [["Q E", "Turn"], ["G", "Put down"]] : [...(aimed ? [[onStage ? "Click" : "E", "Talk"], ["R", "React"]] : chair ? [["E", "Sit"]] : []), ...(within ? [["G", "Grab"]] : [])];
   keys.hidden = !hints.length;
   if (String(hints) === pressable) return;
   pressable = String(hints);
-  keys.replaceChildren(...hints.map(([key, what]) => el("span", {}, el("kbd", {}, key!), what!)));
+  keys.replaceChildren(...hints.map(([key, what]) => el("span", {}, ...key!.split(" ").map((one) => el("kbd", {}, one)), what!)));
 }
 /** The browser stops calling this when the page is hidden, so nothing is drawn then. */
 function frame(ms: number) {
@@ -656,7 +645,7 @@ function frame(ms: number) {
     drawBar();
   }
   reach();
-  // The goals of the area you're at, and of whoever you look straight at. What they need comes with it once you're there, or zoom in: nearer is always more. While you talk to someone, read the map or have something open, only of whoever else hears you.
+  // The goals of the area you're at, and of whoever you look straight at. What they need comes with it once you're there, or zoom in: nearer is always more. While you talk to someone or have something open, only of whoever else hears you.
   const here = world.areaBy(player);
   if (clipboard.held && here !== clipboard.at) showLoad();
   // From the podium that's everyone, and a floor full of goals is too much to look at.
@@ -676,6 +665,7 @@ function frame(ms: number) {
   const engaged = picked ?? (speech && !speech.crowd ? speech.to : null) ?? (aimed && world.distanceTo(aimed, player.camera) < HELLO ? aimed : null);
   // With reduced motion everyone holds one pose, already settled.
   world.draw(still.matches ? 1 : ms / 1000, still.matches ? 9 : dt, player.camera, engaged);
+  map.draw(town, areasOf(town), player);
   clipboard.draw(still.matches ? 9 : dt, onFoot() && !hands.busy && !grab.busy); // you need that paw
   hands.draw(dt, still.matches, { w: canvas.clientWidth, h: canvas.clientHeight }, free());
 }

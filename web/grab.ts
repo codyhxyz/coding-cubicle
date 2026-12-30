@@ -69,10 +69,10 @@ export class Grab {
     this.player.makeRoom();
   }
 
-  turn() {
+  turn(by: 1 | -1) {
     const { held, world } = this;
     if (!held) return;
-    const place = turn(world.planOf(held.area), held.thing);
+    const place = turn(world.planOf(held.area), held.thing, by);
     if (!place) return this.on.refused();
     world.put(held, place);
   }
