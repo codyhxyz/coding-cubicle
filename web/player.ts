@@ -4,17 +4,20 @@ import type { Rect } from "../bridge/floor.ts";
 
 /**
  * You. The mouse is your head for as long as you're walking around, and W A S D are your feet.
- * Arrow keys walk and turn, for a trackpad that goes dead while keys are down.
+ * Arrow keys walk and turn, for a trackpad that goes dead while keys are down. Hold C or Z to look closer.
  */
 
 export const EYE = 1.62;
 const FOV = 62;
 /** Degrees, top to bottom. More on a tall screen, or you'd be looking through a slit. */
 export const fovOf = ({ clientWidth: w, clientHeight: h }: HTMLElement) => Math.min(84, 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * Math.max(1, h / w))));
-/** How far away the screen is, in pixels: what turns an angle into a place on it. */
+/** How far away the screen is, in pixels, before any zoom: what turns an angle into a place on it. */
 export const focalOf = (screen: HTMLElement) => screen.clientHeight / 2 / Math.tan(THREE.MathUtils.degToRad(fovOf(screen) / 2));
 const WALK = 4.4, RUN = 8;
 const PER_PIXEL = 0.0021;
+/** How much closer things look while you hold a zoom key, and the seconds it takes to get there. */
+const CLOSER = 2.8, ZOOM_SECONDS = 0.26;
+const ZOOM_KEYS = ["KeyC", "KeyZ"];
 /** Being carried further than this makes you dizzy. */
 const STROLL = 12;
 
@@ -28,6 +31,8 @@ const STEPS: Record<string, [side: number, ahead: number, turn: number]> = {
 };
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const ease = (t: number) => t * t * (3 - 2 * t);
+/** cubic-bezier(.33, .3, .67, 1): off at once, and a soft landing. */
+const glide = (t: number) => 3 * (1 - t) ** 2 * t * 0.3 + 3 * (1 - t) * t ** 2 + t ** 3;
 
 export class Player {
   readonly camera = new THREE.PerspectiveCamera(FOV, 1, 0.06, 160);
@@ -42,6 +47,8 @@ export class Player {
   /** Every key pressed while you weren't typing and not let go since. */
   private readonly held = new Set<string>();
   private trip: Trip | null = null;
+  /** 0 is your own eyes, 1 is all the way in. */
+  private zoom = { from: 0, to: 0, t: 1, at: 0 };
   private stride = 0;
   private readonly still = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -98,7 +105,8 @@ export class Player {
 
   /** Returns true while the view is changing. */
   update(dt: number): boolean {
-    const before = [this.x, this.z, this.yaw, this.pitch, this.stride].join();
+    const before = [this.x, this.z, this.yaw, this.pitch, this.stride, this.zoom.at].join();
+    this.focus(dt);
     if (this.trip) {
       const { from, to, seconds } = this.trip;
       const t = Math.min(1, this.trip.t + dt / seconds);
@@ -110,7 +118,19 @@ export class Player {
     this.camera.position.set(this.x, EYE + bob, this.z);
     this.camera.rotation.set(this.pitch, -this.yaw, 0);
     this.camera.updateMatrixWorld();
-    return before !== [this.x, this.z, this.yaw, this.pitch, this.stride].join();
+    return before !== [this.x, this.z, this.yaw, this.pitch, this.stride, this.zoom.at].join();
+  }
+
+  /** In or out from wherever the last one got to, so a tap turns round halfway. */
+  private focus(dt: number) {
+    const to = ZOOM_KEYS.some((key) => this.keys.has(key)) ? 1 : 0;
+    if (to !== this.zoom.to) this.zoom = { from: this.zoom.at, to, t: 0, at: this.zoom.at };
+    const { from, t } = this.zoom;
+    if (t === 1) return;
+    this.zoom.t = this.still.matches ? 1 : Math.min(1, t + dt / ZOOM_SECONDS);
+    this.zoom.at = from + (to - from) * glide(this.zoom.t);
+    this.camera.zoom = CLOSER ** this.zoom.at;
+    this.camera.updateProjectionMatrix();
   }
 
   private walk(dt: number) {
@@ -126,7 +146,7 @@ export class Player {
     if (this.pace.lengthSq() < 0.001) this.pace.set(0, 0);
     this.turning += (turn * 2.3 - this.turning) * (1 - Math.exp(-dt * 20));
     if (Math.abs(this.turning) < 0.01) this.turning = 0;
-    this.yaw += this.turning * dt;
+    this.yaw += (this.turning * dt) / this.camera.zoom;
     if (!this.pace.x && !this.pace.y) return;
 
     const [sin, cos] = [Math.sin(this.yaw), Math.cos(this.yaw)];
@@ -148,8 +168,10 @@ export class Player {
         return;
       }
       this.held.add(event.code);
-      const known = STEPS[event.code] || event.code.startsWith("Shift");
+      const zoom = ZOOM_KEYS.includes(event.code);
+      const known = STEPS[event.code] || zoom || event.code.startsWith("Shift");
       if (!known || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (zoom && event.repeat) return; // you went to someone with it still down, and they need the whole view
       if (STEPS[event.code]) {
         event.preventDefault();
         if (event.repeat) return; // still down from before; only a fresh press sets off again
@@ -167,7 +189,10 @@ export class Player {
       this.held.clear();
     });
     document.addEventListener("mousemove", (event) => {
-      if (this.locked && this.world.looking()) this.look(event.movementX * PER_PIXEL, -event.movementY * PER_PIXEL);
+      if (this.locked && this.world.looking()) {
+        const turn = PER_PIXEL / this.camera.zoom; // as steady up close as it is from afar
+        this.look(event.movementX * turn, -event.movementY * turn);
+      }
     });
   }
 }

@@ -111,10 +111,12 @@ export class Villager {
   private activity: Activity = "think";
   private helpers = 0;
   private engaged = false;
+  /** You've fired them, and any moment now they'll be gone. */
+  doomed = false;
   private readonly phase: number;
   private readonly toYou = new THREE.Vector3();
 
-  constructor(cast: Cast, look: number, trim: string, manager: boolean) {
+  constructor(cast: Cast, readonly look: number, trim: string, manager: boolean) {
     this.phase = look * 1.7;
     const who = lookOf(look);
     const put = (key: string, make: () => THREE.BufferGeometry, parent: THREE.Object3D, at: Vec = [0, 0, 0], turn: Vec = [0, 0, 0]) => {
@@ -198,7 +200,7 @@ export class Villager {
     this.root.worldToLocal(this.toYou.copy(you));
     // Measured from the desk round to the desk again, so walking behind them never spins them the long way.
     const facing = (Math.atan2(this.toYou.x - SEAT[0], this.toYou.z - SEAT[2]) + Math.PI * 2) % (Math.PI * 2);
-    const pose = engaged ? this.talking(t, facing) : this.pose(t);
+    const pose = this.doomed ? this.dreading(t, facing) : engaged ? this.talking(t, facing) : this.pose(t);
 
     const k = 1 - Math.exp(-dt * 9);
     const ease = (euler: THREE.Euler, [x, y, z]: Vec) => euler.set(euler.x + (x - euler.x) * k, euler.y + (y - euler.y) * k, euler.z + (z - euler.z) * k);
@@ -207,6 +209,7 @@ export class Villager {
     ease(this.right.rotation, pose.right);
     ease(this.left.rotation, pose.left);
     this.body.position.set(...SEAT);
+    if (this.doomed) this.body.position.x += Math.sin(t * 75) * 0.014;
     this.chair.node.rotation.y = this.body.rotation.y;
     this.tail.rotation.z = pose.tail;
     const frame = FACES.indexOf(pose.face);
@@ -273,6 +276,34 @@ export class Villager {
     if (this.mood === "resting") return { ...p, lean: 0.16, head: [0.42 + Math.sin(t * 0.9) * 0.03, 0, 0.16], face: "asleep" };
     return { ...p, face: "blank" };
   }
+
+  /** They know. */
+  private dreading(t: number, facing: number): Pose {
+    return { ...this.rest(t), turn: facing, head: [-0.12, Math.sin(t * 9) * 0.25, 0], right: [0, 0, -2.6 + Math.sin(t * 21) * 0.3], left: [0, 0, 2.6 + Math.sin(t * 24) * 0.3], tail: Math.sin(t * 30) * 0.4, face: "asking" };
+  }
+
+  /** Nothing goes with them but the chair. */
+  strap() {
+    const theirs = new Set<THREE.Object3D>([this.body, this.head, this.right, this.left, this.tail]);
+    const held = new Set(Object.values(this.props));
+    for (const part of this.parts) part.show(part === this.chair || (!held.has(part) && theirs.has(part.node.parent!)));
+  }
+
+  /** On the way up, in the chair. `squash` is the moment before, from 0 to 1. */
+  fly(t: number, height: number, squash: number) {
+    const flat = height ? 1 + Math.min(0.25, height * 0.3) : 1 - squash * 0.22;
+    const spin = height * 2.6;
+    const shake = height ? 0 : Math.sin(t * 90) * 0.03;
+    this.body.position.set(SEAT[0] + shake, SEAT[1] + height, SEAT[2]);
+    this.body.scale.y = flat;
+    this.chair.node.position.set(SEAT[0] + shake, height, SEAT[2]);
+    this.right.rotation.set(0, 0, -2.6 + Math.sin(t * 40) * 0.5);
+    this.left.rotation.set(0, 0, 2.6 + Math.sin(t * 46) * 0.5);
+    this.body.rotation.y += (spin - this.spun);
+    this.chair.node.rotation.y = this.body.rotation.y;
+    this.spun = spin;
+  }
+  private spun = 0;
 
   leave() {
     for (const part of this.parts) part.remove();

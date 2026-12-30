@@ -23,19 +23,20 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | Do this | To |
 |---|---|
 | `W` `A` `S` `D` and the mouse | Walk and look. Hold `Shift` to run. |
+| Hold `C` or `Z` | Zoom in. Whoever you point at can be clicked and can hear you, however far away they are. |
 | Click an agent | Go to them and see their goal, what they need from you and what that holds up |
 | `Enter` | Have a word: the question, the facts you need to answer it, and a box to type in |
 | `R` | Open the reaction wheel. Hold it, flick the mouse and let go, or tap it and click. |
 | `B` | See who's blocked and what it holds up, longest wait first |
 | Hold `V` | Talk out loud to the agent you're with or looking at, or else the nearest one within 5 metres. It's sent when you let go. |
-| Hold `Shift` + `V` | Talk to every agent within 5 metres. You can add or let go of `Shift` while you talk. Whoever will get it lights up. |
+| Hold `Shift` + `V` | Talk to every agent within 5 metres, and the one you're looking at. You can add or let go of `Shift` while you talk. Whoever will get it lights up. |
 | `1` | Hold up your clipboard, or put it away. While you hold it, CPU and memory hang under every workspace's sign and over every agent in the area you're in. Look at an agent to see its processes. |
 | `E` at the radio | Next channel: Elevator, Bossa, On hold, Quiet, off. The radio is on your left as you come out of the elevator, and it plays all over the office. You can click it too. |
 | `,` | Settings, where you can change the hearing range |
 | `N` | Go to whoever has waited longest |
 | `M` | Open the map |
 | `H` | Hire a manager or an employee for the area you're in. Anywhere else, a manager for the entire office or a new branch. |
-| `F` | Fire an agent. This ends their session at once. |
+| `F` | Fire whoever you're with or looking at: `1` for yes, `2` for no. Looking at nobody, you get to pick. This ends their session at once. |
 | `Esc` | Walk away, or get your mouse back |
 
 To talk with `V`, run `brew install whisper-cpp` and `bun run voice` once. The second one downloads a 574 MB speech model.
@@ -49,10 +50,12 @@ Your paws make the gesture, and the agent you're with or looking at gets the mes
 | Thumb up | Yes, go ahead |
 | Clap | Nice work |
 | Point | Keep going |
+| Point at them | You do it |
 | Shrug | Your call; figure it out |
 | Thumb down | No, don't do that |
 | Pinch | Too long, say it shorter |
-| Flat hand | Hold on |
+| Flat hand | Stop and wait |
+| Thumb over your shoulder | Get out: stop now, leave everything as it is. It doesn't end their session; `F` does |
 | Wave | How's it going, in one line? |
 
 If an agent is stopped at an approval, a thumb picks its plain "Yes" or its "No". It never picks a "Yes" that allows more than that.

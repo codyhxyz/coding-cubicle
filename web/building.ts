@@ -49,14 +49,14 @@ function elevator(): Piece[] {
   ];
 }
 
-/** The dividers of one cluster: a long one down the middle and a short one between neighbours. High enough to hide faces across the desk. */
+/** The dividers of one cluster: a long one down the middle and a short one between neighbours. High enough to hide faces across the desk. Square and down to the floor, or the desk's pale side flickers through at the edges. */
 function cluster(index: number, desks: number[], trim: string): Piece[] {
   const { x0, x1, z } = clusterAt(index, desks);
   const cloth: Paint = { color: trim, on: "weave" };
   const cap: Paint = { color: "#edf1ee" };
   const columns = Math.round((x1 - x0) / DESK_WIDTH);
   return [
-    piece(block, { ...cloth, tile: [(x1 - x0) * 1.5, 2] }, { at: [(x0 + x1) / 2, 0.76, z], size: [x1 - x0, 1.4, 0.07] }),
+    piece(box, { ...cloth, tile: [(x1 - x0) * 1.5, 2] }, { at: [(x0 + x1) / 2, 0.73, z], size: [x1 - x0, 1.46, 0.07] }),
     piece(block, cap, { at: [(x0 + x1) / 2, 1.48, z], size: [x1 - x0 + 0.04, 0.05, 0.1] }),
     ...Array.from({ length: columns + 1 }, (_, i) => x0 + i * DESK_WIDTH).flatMap((x) => [-1, 1].flatMap((s) => {
       const beside = desks.some((d) => {
@@ -64,7 +64,7 @@ function cluster(index: number, desks: number[], trim: string): Piece[] {
         return Math.abs(Math.abs(at.x - x) - DESK_WIDTH / 2) < 0.01 && Math.sign(at.z - z) === s;
       });
       return beside ? [
-        piece(block, { ...cloth, tile: [1.2, 2] }, { at: [x, 0.58, z + s * 0.44], size: [0.06, 1.04, 0.84] }),
+        piece(box, { ...cloth, tile: [1.2, 2] }, { at: [x, 0.55, z + s * 0.44], size: [0.06, 1.1, 0.84] }),
         piece(block, cap, { at: [x, 1.12, z + s * 0.44], size: [0.09, 0.045, 0.88] }),
       ] : [];
     })),

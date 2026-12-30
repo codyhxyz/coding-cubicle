@@ -15,12 +15,16 @@ type Handlers = {
 };
 
 const SIZE = 500;
-const INNER = 106, OUTER = 226, GAP = 5, CORNER = 9;
-const STEP = 360 / REACTIONS.length;
+const INNER = 116, OUTER = 246, GAP = 5, CORNER = 9;
+/** Where each one is, clockwise from the top. Yes is straight up and no straight down, however many are on either side. */
+const NO = REACTIONS.findIndex(({ id }) => id === "down");
+const ANGLES = REACTIONS.map((_, i) => (i <= NO ? (i / NO) * 180 : 180 + ((i - NO) / (REACTIONS.length - NO)) * 180));
+/** The short way round from one angle to another. */
+const between = (from: number, to: number) => ((((to - from) % 360) + 540) % 360) - 180;
 /** Shut, it's this much of itself. */
 const SHUT = 0.13;
 /** Pixels of flick before it counts, and as far out as the cursor goes: onto the pictures, never off the wheel. */
-const DEAD = 26, LEASH = 170;
+const DEAD = 26, LEASH = 184;
 /** Holding the key this long means letting go picks. */
 const HOLD_MS = 220;
 const TURN_MS = 16_000;
@@ -32,10 +36,11 @@ const svg = <K extends keyof SVGElementTagNameMap>(tag: K, attributes: Record<st
   return node;
 };
 
-/** One slice, pointing up, with straight gaps between it and its neighbours. */
-function slice() {
+/** One slice, pointing up, with straight gaps between it and its neighbours. It reaches halfway to each. */
+function slice(i: number) {
+  const reach = (side: 1 | -1) => Math.abs(between(ANGLES[i]!, ANGLES.at((i + side) % ANGLES.length)!)) / 2;
   const point = (r: number, side: 1 | -1) => {
-    const a = (STEP / 2) * (Math.PI / 180) - Math.asin((GAP / 2 + CORNER / 2) / r);
+    const a = reach(side) * (Math.PI / 180) - Math.asin((GAP / 2 + CORNER / 2) / r);
     return `${(Math.sin(a) * r * side).toFixed(2)} ${(-Math.cos(a) * r).toFixed(2)}`;
   };
   const [near, far] = [INNER + CORNER / 2, OUTER - CORNER / 2];
@@ -64,11 +69,11 @@ export class Wheel {
 
   constructor(private readonly el: HTMLElement, private readonly on: Handlers) {
     this.spokes = REACTIONS.map((reaction, i) => {
-      const face = svg("g", { class: "face", transform: `translate(0 ${-(INNER + OUTER) / 2}) rotate(${-i * STEP})` },
-        svg("image", { href: on.pictureOf(reaction.id), x: -39, y: -50, width: 78, height: 78 }),
-        svg("text", { "text-anchor": "middle" }, ...reaction.label.split(/(?<=;) /).map((line, n, { length }) => svg("tspan", { x: 0, y: 45 - (length - 1 - n) * 18 }, line))));
-      const wedge = svg("g", { class: "wedge", style: `--color: ${reaction.color}; --i: ${i}` }, svg("path", { d: slice(), "stroke-width": CORNER }), face);
-      return svg("g", { transform: `rotate(${i * STEP})` }, wedge);
+      const face = svg("g", { class: "face", transform: `translate(0 ${-(INNER + OUTER) / 2}) rotate(${-ANGLES[i]!})` },
+        svg("image", { href: on.pictureOf(reaction.id), x: -32, y: -42, width: 66, height: 66 }),
+        svg("text", { "text-anchor": "middle" }, ...reaction.label.split(/(?<=;) /).map((line, n, { length }) => svg("tspan", { x: 0, y: 42 - (length - 1 - n) * 18 }, line))));
+      const wedge = svg("g", { class: "wedge", style: `--color: ${reaction.color}; --i: ${i}` }, svg("path", { d: slice(i), "stroke-width": CORNER }), face);
+      return svg("g", { transform: `rotate(${ANGLES[i]!})` }, wedge);
     });
     this.needle = svg("path", { class: "needle", d: `M-9 ${-INNER + 14} L0 ${-INNER + 2} L9 ${-INNER + 14}Z` });
     this.disc = svg("g", { class: "disc" }, ...this.spokes);
@@ -155,9 +160,10 @@ export class Wheel {
   private point(x: number, y: number, dead: number) {
     if (Math.hypot(x, y) < dead) return this.select(null);
     const angle = (Math.atan2(x, -y) * 180) / Math.PI;
-    this.bearing += ((((angle - this.bearing) % 360) + 540) % 360) - 180; // the short way round
+    this.bearing += between(this.bearing, angle);
     this.needle.style.rotate = `${this.bearing}deg`;
-    this.select(Math.round(((angle + 360) % 360) / STEP) % REACTIONS.length);
+    const off = ANGLES.map((at) => Math.abs(between(at, angle)));
+    this.select(off.indexOf(Math.min(...off)));
   }
 
   private choose() {
@@ -205,7 +211,7 @@ export class Wheel {
       if (turn) {
         take(event);
         const next = this.picked === null ? 0 : (this.picked + turn + REACTIONS.length) % REACTIONS.length;
-        const a = next * STEP * (Math.PI / 180);
+        const a = ANGLES[next]! * (Math.PI / 180);
         this.steer(Math.sin(a) * LEASH, -Math.cos(a) * LEASH);
         this.point(Math.sin(a), -Math.cos(a), 0);
       }
