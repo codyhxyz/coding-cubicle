@@ -7,7 +7,7 @@ import { Building, onAir, trimOf } from "./building.ts";
 import { Ejection } from "./ejection.ts";
 import { emblemShape } from "./emblems.ts";
 import { Cast, type Part, HAZE, merge, picture, snap, solid } from "./kit.ts";
-import type { Box, Sighting } from "./labels.ts";
+import type { Box, Bubble, Sighting } from "./labels.ts";
 import type { Trend } from "./load.ts";
 import { chair, desk, drawScreen, SCREEN } from "./office.ts";
 import { EYE, focalOf, type View } from "./player.ts";
@@ -246,14 +246,14 @@ export class World {
     return Math.abs(across) < 0.915 && ahead > 0 && ahead < 1.36;
   }
 
-  /** Whoever you're looking at, or near enough, with nothing in between. `held` is whoever it was a moment ago. */
-  aimedAt(camera: THREE.PerspectiveCamera, seen: Sighting[], held: string | null) {
+  /** Whoever you're looking at, with nothing in between, or whose bubble. `held` is whoever it was a moment ago. */
+  aimedAt(camera: THREE.PerspectiveCamera, seen: Sighting[], bubbles: Bubble[], held: string | null) {
     const { clientWidth: w, clientHeight: h } = this.canvas;
     const middle = { x: w / 2, y: h / 2 };
-    return whoIsMeant(this.inFront(camera, seen, middle), middle, h, held);
+    return whoIsMeant(this.inFront(camera, seen, middle), bubbles, middle, h, held);
   }
-  tappedAt = (camera: THREE.PerspectiveCamera, seen: Sighting[], point: { x: number; y: number }) =>
-    whoIsMeant(this.inFront(camera, seen, point), point, this.canvas.clientHeight, null, FINGERTIP);
+  tappedAt = (camera: THREE.PerspectiveCamera, seen: Sighting[], bubbles: Bubble[], point: { x: number; y: number }) =>
+    whoIsMeant(this.inFront(camera, seen, point), bubbles, point, this.canvas.clientHeight, null, FINGERTIP);
 
   /** Where the top of the radio is on screen, if it's in reach and at a point on the screen: the middle, unless you say otherwise. */
   radioAt(camera: THREE.PerspectiveCamera, point = { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight / 2 }): { x: number; y: number } | null {

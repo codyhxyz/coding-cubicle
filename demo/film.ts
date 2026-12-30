@@ -29,7 +29,7 @@ const settle = (s: Stage) => s.page.waitForTimeout(100);
 /** Opens the wheel, looks round it, and says yes. */
 async function thumbUp(s: Stage) {
   const { page } = s;
-  await page.keyboard.press("KeyR");
+  await page.locator("#wheel .hub").click();
   await s.frames(40);
   const middle = (await page.locator("#wheel .hole").boundingBox())!;
   const [x, y] = [middle.x + middle.width / 2, middle.y + middle.height / 2];
@@ -57,9 +57,9 @@ async function film() {
   await s.frames(45);
   await page.keyboard.down("KeyW");
   await s.look(0.98, -0.02, 34);
-  await s.frames(68);
+  await s.frames(86); // onto their carpet, or their bubble stays small
   await page.keyboard.up("KeyW");
-  await s.look(-0.6, -0.03, 32);
+  await s.look(-0.9, -0.03, 32);
   await s.frames(45);
   const aimed = await page.locator(".label.open b").textContent({ timeout: 1000 });
   if (!aimed?.startsWith(OFFICE[0]!.hires[0]!.goal)) throw new Error(`Looking at the wrong person: ${aimed}`);
@@ -101,7 +101,7 @@ async function stills() {
   await s.page.keyboard.press("KeyN");
   await s.frames(60);
   await save("talking");
-  await s.page.keyboard.press("KeyR");
+  await s.page.locator("#wheel .hub").click();
   await s.frames(30);
   await save("wheel");
   await s.page.keyboard.press("Escape");

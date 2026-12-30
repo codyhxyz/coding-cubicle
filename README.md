@@ -23,8 +23,9 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | Do this | To |
 |---|---|
 | `W` `A` `S` `D` and the mouse | Walk and look. Hold `Shift` to run. |
+| `Space` | Jump |
 | Hold `C` or `Z` | Zoom in. Whoever you point at can be clicked and can hear you, however far away they are. |
-| Look at an agent | See what they need from you, even if that's nothing |
+| Point at an agent, or their bubble | See what they need from you, even if that's nothing. From outside their area you only see their goal, unless you zoom in. |
 | Click an agent | Go to them, see what they need from you and what that holds up, and start typing. `Enter` sends it. |
 | `R` | Open the reaction wheel. Hold it, flick the mouse and let go, or tap it and click. |
 | `B` | See who's blocked and what it holds up, longest wait first |

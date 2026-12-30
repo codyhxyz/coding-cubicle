@@ -1,8 +1,9 @@
 import type { Section, Worker } from "../bridge/types.ts";
 import { fingers } from "./touch.ts";
-import { briefOf, el, goalOf, letter, lineFor, own, post, roleTag, stateOf, steps, waitOf } from "./words.ts";
+import { briefOf, cross, el, goalOf, letter, lineFor, own, post, roleTag, stateOf, steps, waitOf } from "./words.ts";
 
 type Handlers = {
+  close: () => void;
   say: (text: string) => void;
   /** For as long as the button is down. */
   talk: (event: PointerEvent) => void;
@@ -92,10 +93,10 @@ export class Panel {
     // Left alone until it changes, or a click could land on a button that was just replaced.
     const bubble = this.says(worker, section!, portrait);
     if (!bubble.isEqualNode(this.bubble)) {
-      const top = arriving ? 0 : (this.bubble.lastElementChild?.scrollTop ?? 0);
+      const top = arriving ? 0 : (this.bubble.querySelector(".words")?.scrollTop ?? 0);
       this.bubble.replaceWith(bubble);
       this.bubble = bubble;
-      bubble.lastElementChild!.scrollTop = top;
+      bubble.querySelector(".words")!.scrollTop = top;
     }
     if (arriving || freed) this.focus();
   }
@@ -165,7 +166,8 @@ export class Panel {
         ...this.options(worker),
         el("div", { className: "more" },
           ...(lastSaid || tasks.length ? [rest] : []),
-          el("button", { type: "button", onclick: () => this.ask("/open", { paneId }, "Opened in herdr") }, "Open in herdr"))));
+          el("button", { type: "button", onclick: () => this.ask("/open", { paneId }, "Opened in herdr") }, "Open in herdr"))),
+      cross(this.on.close));
   }
 
   /** What you can pick in their terminal. The one you fill in is your line. */

@@ -1,5 +1,5 @@
 import type { Section, Town, Worker } from "../bridge/types.ts";
-import { briefOf, el, goalOf, goneQuiet, MOODS, needsYou, span, steps, taskOf } from "./words.ts";
+import { briefOf, cross, el, goalOf, goneQuiet, MOODS, needsYou, span, steps, taskOf } from "./words.ts";
 
 type Handlers = { portraitOf: (emblem: number) => string; visit: (paneId: string) => void; close: () => void };
 
@@ -51,7 +51,7 @@ export class Queue {
     const { scrollTop } = this.el;
     const focused = [...this.el.querySelectorAll("button")].indexOf(document.activeElement as HTMLButtonElement);
     this.el.replaceChildren(
-      el("header", {}, el("h1", {}, blocked.length ? `${blocked.length} waiting for you` : "Nobody is waiting for you"), el("button", { className: "close", onclick: this.on.close }, "Close ", el("kbd", {}, "Esc"))),
+      el("header", {}, el("h1", {}, blocked.length ? `${blocked.length} waiting for you` : "Nobody is waiting for you"), cross(this.on.close)),
       ...group("Held up, longest wait first", blocked, (worker) => {
         const { heldUp, ask } = briefOf(worker);
         return [heldUp || goalOf(worker), ask || MOODS[worker.mood].state];

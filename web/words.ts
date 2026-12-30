@@ -112,3 +112,6 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<
   node.append(...children);
   return node;
 }
+
+/** The little X in a corner. */
+export const cross = (onclick: () => void) => el("button", { className: "close", ariaLabel: "Close", onclick });
