@@ -294,7 +294,7 @@ function use() {
   else if (aimed) visit(aimed);
   else if (chair) sit(chair);
 }
-const GET_UP = fingers ? "Tap the floor to get up" : "Press E to get up, or just walk off";
+const GET_UP = fingers ? "Tap the floor to get up" : "E to get up";
 function sit(seat: Seat) {
   player.sit(seat);
   chair = within = null;
