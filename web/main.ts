@@ -94,7 +94,7 @@ const player = new Player(canvas, {
   solids: () => world.solids,
   typing,
   speaking: () => speech !== null && !speech.release.signal.aborted,
-  step: () => mode !== "walking" && resume(),
+  step: () => mode !== "walking" && !fastTravel.open && resume(),
   looking: () => !wheel.open,
   laden: () => grab.busy,
 });
@@ -244,9 +244,10 @@ function toggleSettings() {
   settings.show();
 }
 
+/** You can walk with it open, and see yourself go. Only M, Esc and the X put it away, or going somewhere on it. */
 function toggleMap() {
   if (fastTravel.open) return resume();
-  player.stop();
+  player.letGo();
   enter("map");
   fastTravel.show();
 }
@@ -593,7 +594,7 @@ document.addEventListener("keyup", strikeUp);
 
 if (fingers) {
   touch(canvas, {
-    down: () => mode !== "walking" && resume(),
+    down: () => mode !== "walking" && !fastTravel.open && resume(),
     drag: (dx, dy) => player.look(-dx / focalOf(canvas), dy / focalOf(canvas)),
     tap: (x, y) => {
       if (world.radioAt(player.camera, { x, y })) return muzak.next();
@@ -614,6 +615,7 @@ if (fingers) {
 } else {
   canvas.addEventListener("pointerdown", (event) => {
     event.preventDefault();
+    if (fastTravel.open) return;
     if (mode === "talking" && performance.now() - metAt < DOUBLE_CLICK_MS) return;
     if (!player.locked) resume();
     else if (grab.busy) grab.drop();

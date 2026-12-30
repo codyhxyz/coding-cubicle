@@ -43,12 +43,13 @@ body:not([data-mode="walking"]) #aim { display: none; }
 .close::before, .close::after { content: ""; position: absolute; left: 9px; top: 15px; width: 14px; height: 2px; border-radius: 1px; background: currentColor; rotate: 45deg; }
 .close::after { rotate: -45deg; }
 
-/* The office from above, in the other corner, and what opens the large one. */
-#corner { position: fixed; right: 14px; top: 14px; display: grid; justify-items: end; gap: 6px; }
+/* The office from above, in the other corner, and along its edge what opens the large one. */
+#corner { position: fixed; right: 14px; top: 14px; display: grid; overflow: hidden; border-radius: 8px; background: var(--paper); box-shadow: 0 4px 16px rgb(23 48 47 / 0.18); }
 [data-mode="map"] #corner { visibility: hidden; }
-#unfold { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 5px; border-radius: 6px; background: var(--paper); font-weight: 650; }
-#unfold:hover { background: #fff; }
-#map { border-radius: 8px; background: var(--paper); box-shadow: 0 4px 16px rgb(23 48 47 / 0.18); cursor: pointer; }
+#unfold { display: flex; align-items: center; gap: 6px; padding: 1px 8px 6px 6px; font-weight: 650; }
+#unfold:hover { text-decoration: underline; }
+#unfold:focus-visible { outline-offset: -2px; }
+#map { display: block; cursor: pointer; }
 
 /* Settings, in the corner. It says its name and its key once you point at it. */
 #gear { position: fixed; left: 14px; top: 14px; display: flex; align-items: center; height: 36px; border-radius: 18px; color: var(--ink); }

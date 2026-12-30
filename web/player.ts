@@ -89,6 +89,11 @@ export class Player {
     this.keys.clear();
     this.pace.set(0, 0);
     this.turning = 0;
+    this.letGo();
+  }
+
+  /** Give the mouse back, and keep walking. */
+  letGo() {
     if (this.locked) document.exitPointerLock();
   }
 
