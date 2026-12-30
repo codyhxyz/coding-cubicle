@@ -1,11 +1,12 @@
 import * as THREE from "three";
 import { areaAt, areaNear, besides, deskAt, fromDesk, FRONT_DESK, furniture, hallFor, MANAGER, wallsOf, type Rect } from "../bridge/floor.ts";
-import type { Town, Worker } from "../bridge/types.ts";
+import type { Town, Vitals, Worker } from "../bridge/types.ts";
 import { areasOf } from "./areas.ts";
 import { Building, trimOf } from "./building.ts";
 import { emblemShape } from "./emblems.ts";
 import { Cast, HAZE, merge, picture, snap, solid } from "./kit.ts";
 import type { Box, Sighting } from "./labels.ts";
+import type { Trend } from "./load.ts";
 import { chair, desk, drawScreen, SCREEN } from "./office.ts";
 import { EYE, focalOf, type View } from "./player.ts";
 import { Signage } from "./signage.ts";
@@ -66,6 +67,11 @@ export class World {
       drawScreen(desk.screen, worker);
       desk.map.needsUpdate = true;
     }
+  }
+
+  /** Hangs what each area costs under its sign, or takes it all down. */
+  measure(town: Town, trendOf: (sectionId: string) => Trend | null, machine: Vitals["machine"] | undefined) {
+    for (const { area, section } of areasOf(town)) this.signs.get(area)!.measure(trendOf(section.id), machine);
   }
 
   private settle({ sections, workers }: Town) {

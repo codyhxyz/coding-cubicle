@@ -20,6 +20,8 @@ export type HerdrAgent = {
 
 export type Snapshot = {
   agents: HerdrAgent[];
+  /** Every terminal, with an agent in it or not. */
+  panes: { pane_id: string; workspace_id: string }[];
   workspaces: { workspace_id: string; label: string }[];
 };
 

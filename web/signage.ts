@@ -1,8 +1,10 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import type { Vitals } from "../bridge/types.ts";
 import type { Area } from "./areas.ts";
 import { signsAt, trimOf } from "./building.ts";
 import { picture } from "./kit.ts";
+import { COOL, cpuShare, cpuText, GLASS, HOG, HOT, memoryShare, memoryText, sparkline, WARM, type Trend } from "./load.ts";
 import { wrap } from "./office.ts";
 import { goalOf, MOODS, needsYou } from "./words.ts";
 
@@ -10,18 +12,44 @@ const FONT = `"Archivo Variable"`;
 const INK = "#17302f", RED = "#c23c1c";
 const MOOD_INK = { asking: RED, blocked: "#a3195b", finished: "#2a5fa8", working: "#2e7d5b", resting: "#8b9a97", unknown: "#5b6164" };
 
-/** The lettering for one area: its name overhead, readable from every side, and its goals on a board at the corner. */
+/** The lettering for one area: its name overhead, readable from every side, what it costs under that, and its goals on a board at the corner. */
 export class Signage {
   readonly root = new THREE.Group();
   private readonly hanging = board(810, 176);
   private readonly goals = board(700, 525);
+  /** What the area costs, floating under its name while you hold the clipboard. */
+  private readonly load = board(810, 120);
   private key = "";
 
   constructor() {
     // One picture on all four sides.
-    this.hanging.mesh.geometry.dispose();
-    this.hanging.mesh.geometry = mergeGeometries([0, 1, 2, 3].map((side) => new THREE.PlaneGeometry(1, 1).translate(0, 0, 0.5).rotateY((side * Math.PI) / 2)));
-    this.root.add(this.hanging.mesh, this.goals.mesh);
+    for (const { mesh } of [this.hanging, this.load]) {
+      mesh.geometry.dispose();
+      mesh.geometry = mergeGeometries([0, 1, 2, 3].map((side) => new THREE.PlaneGeometry(1, 1).translate(0, 0, 0.5).rotateY((side * Math.PI) / 2)));
+    }
+    this.load.mesh.visible = false;
+    this.root.add(this.hanging.mesh, this.goals.mesh, this.load.mesh);
+  }
+
+  /** Null puts it away. */
+  measure(trend: Trend | null, machine: Vitals["machine"] | undefined) {
+    this.load.mesh.visible = Boolean(trend && machine);
+    if (!trend || !machine) return;
+    this.load.draw((g, w, h) => {
+      g.fillStyle = GLASS;
+      g.fillRect(0, 0, w, h);
+      const gauge = (x: number, name: string, value: string, hot: boolean, line: number[], full: number) => {
+        sparkline(g, line, full, { x: x + 218, y: 18, w: w / 2 - 244, h: h - 36 }, hot ? HOT : COOL);
+        g.fillStyle = COOL;
+        g.font = `650 24px ${FONT}`;
+        g.fillText(name, x, 38);
+        g.fillStyle = hot ? HOT : WARM;
+        g.font = `750 56px ${FONT}`;
+        g.fillText(value, x, 94);
+      };
+      gauge(24, "CPU", cpuText(trend), cpuShare(trend, machine) >= HOG, trend.cpus, 100);
+      gauge(w / 2 + 16, "Memory", memoryText(trend), memoryShare(trend, machine) >= HOG, trend.memories, machine.total / 16);
+    });
   }
 
   update({ area, section, members: workers }: Area, emblem: HTMLCanvasElement) {
@@ -34,6 +62,8 @@ export class Signage {
 
     this.hanging.mesh.position.set(hanging.x, hanging.y, hanging.z);
     this.hanging.mesh.scale.set(hanging.w, hanging.h, hanging.w);
+    this.load.mesh.position.set(hanging.x, hanging.y - hanging.h / 2 - 0.23, hanging.z);
+    this.load.mesh.scale.set(hanging.w, 0.34, hanging.w);
     this.hanging.draw((g, w, h) => {
       g.fillStyle = "#fbfdfc";
       g.fillRect(0, 0, w, h);
@@ -93,7 +123,7 @@ export class Signage {
 
   leave() {
     this.root.removeFromParent();
-    for (const { mesh } of [this.hanging, this.goals]) {
+    for (const { mesh } of [this.hanging, this.goals, this.load]) {
       mesh.material.uniforms.map!.value.dispose();
       mesh.material.dispose();
       mesh.geometry.dispose();

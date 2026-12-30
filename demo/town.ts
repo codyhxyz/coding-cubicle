@@ -1,6 +1,7 @@
 import { Seating } from "../bridge/seating.ts";
 import type { Opening } from "../bridge/staff.ts";
-import { OFFICE as GENERAL, type Town, type Worker } from "../bridge/types.ts";
+import { OFFICE as GENERAL, type Town, type Usage, type Vitals, type Worker } from "../bridge/types.ts";
+import { totalOf } from "../bridge/usage.ts";
 import { digestOf, OFFICE } from "./office.ts";
 
 /** The invented office, and what everything you can do there changes. Runs in a server or in the page itself. */
@@ -71,5 +72,30 @@ export function invent(changed: () => void) {
     "/branch": ({ name }) => ({ name, path: `~/code/${name}`, exists: false, taken: town.sections.some((s) => s.name === name) }),
     "/open": () => ({ error: "there's no herdr behind the demo" }),
   };
-  return { town, answers };
+  return { town, answers, vitals: () => vitalsOf(town) };
+}
+
+const MB = 2 ** 20;
+/** What everyone costs, as invented as they are: hammering is hard work, and sleeping is nearly free. */
+function vitalsOf({ sections, workers }: Town): Vitals {
+  const t = Date.now() / 1000;
+  const usageOf = ({ paneId, mood, activity, helpers }: Worker): Usage => {
+    const luck = [...paneId].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 997, 7) / 997;
+    const wave = 0.7 + 0.3 * Math.sin(t / 3 + luck * 40) + 0.15 * Math.sin(t * 1.3 + luck * 90);
+    const busy = mood === "working";
+    const programs = [
+      { name: "claude", count: 1, cpu: (busy ? 14 : 0.4) * wave, memory: (180 + luck * 240 + helpers.length * 90) * MB },
+      { name: "node language-server.js", count: 1, cpu: (busy ? 6 : 0) * wave, memory: (90 + luck * 60) * MB },
+      ...(busy && activity === "build" ? [{ name: "node vite", count: 1, cpu: (60 + luck * 130) * wave, memory: (500 + luck * 1400) * MB }] : []),
+      { name: "zsh", count: 2, cpu: 0, memory: 9 * MB },
+    ];
+    return totalOf(programs);
+  };
+  const theirs = new Map(workers.map((worker) => [worker, usageOf(worker)]));
+  const everyone = totalOf([...theirs.values()].flatMap(({ programs }) => programs));
+  return {
+    machine: { cores: 10, total: 32 * 1024 * MB, cpu: everyone.cpu + 60, memory: everyone.memory + 9 * 1024 * MB },
+    workers: Object.fromEntries([...theirs].map(([{ paneId }, usage]) => [paneId, usage])),
+    sections: Object.fromEntries(sections.map(({ id }) => [id, totalOf(workers.filter((w) => w.sectionId === id).flatMap((w) => theirs.get(w)!.programs))])),
+  };
 }

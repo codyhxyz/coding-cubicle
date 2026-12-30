@@ -53,6 +53,13 @@ i { flex: none; display: block; width: 14px; height: 14px; border-radius: 50%; b
 .label:has(.how) { max-width: 270px; }
 .label .how { font-weight: 650; color: var(--quiet); }
 
+.label .load { grid-column: 2; display: flex; gap: 5px; margin-top: 3px; font-size: 12px; line-height: 1.25; font-variant-numeric: tabular-nums; color: var(--quiet); }
+.label .load + .load { margin-top: 1px; }
+.label .load + .load span { flex: 1; min-width: 0; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.label .load em { font-style: normal; font-weight: 650; white-space: nowrap; color: var(--ink); }
+.label .load + .load em { width: 48px; text-align: right; font-weight: 500; }
+.label .load .hog { color: var(--asking); }
+
 .role { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 8px; background: #8d5c3a; color: #fff; font-size: 11px; font-weight: 700; line-height: 16px; vertical-align: 1px; }
 
 /* Only while you're not walking. */
@@ -74,6 +81,7 @@ body:not([data-mode="paused"]) #how { display: none; }
 #bar .next b { display: block; font-weight: 650; line-height: 1.15; }
 #bar .next small { display: block; font-size: 12px; font-weight: 550; line-height: 1.2; color: var(--mood); }
 
+#bar [aria-pressed="true"], #bar [aria-pressed="true"]:hover { background: var(--ink); color: #fff; }
 #bar .voice span { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 #bar .voice.on { background: var(--ink); color: #fff; }
 

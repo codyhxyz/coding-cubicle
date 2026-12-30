@@ -5,7 +5,7 @@ import { retell } from "./digest.ts";
 import { askHaiku } from "./haiku.ts";
 import { herdr, HerdrError, nameOf, snapshot, type HerdrAgent } from "./herdr.ts";
 import type { Transcript } from "./transcript.ts";
-import type { Role } from "./types.ts";
+import { OFFICE, type Role } from "./types.ts";
 
 /** Hiring and firing. herdr does both; this decides where people go, what they're told and what's kept of them. */
 
@@ -19,6 +19,7 @@ const STARTUP_MS = 60_000;
 const OFFICE_MANAGER = "office-manager";
 export const runsOffice = (agent: HerdrAgent) => agent.name === OFFICE_MANAGER;
 export const roleOf = (agent: HerdrAgent): Role => (runsOffice(agent) || agent.name?.startsWith("manager") ? "manager" : "employee");
+export const sectionOf = (agent: HerdrAgent) => (runsOffice(agent) ? OFFICE : agent.workspace_id);
 
 export type Branch = { name: string; path: string; exists: boolean; taken: boolean };
 

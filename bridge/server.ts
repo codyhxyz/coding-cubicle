@@ -5,14 +5,17 @@ import { writeDigest } from "./digest.ts";
 import { herdr, nameOf, snapshot, type HerdrAgent } from "./herdr.ts";
 import { answer, promptOf } from "./prompt.ts";
 import { Seating } from "./seating.ts";
-import { branchFor, hire, reviewRequest, roleOf, runsOffice, short, writePostMortem } from "./staff.ts";
+import { branchFor, hire, reviewRequest, roleOf, runsOffice, sectionOf, short, writePostMortem } from "./staff.ts";
 import { Transcript } from "./transcript.ts";
+import { Meter } from "./vitals.ts";
 import { transcribe } from "./voice.ts";
 import { OFFICE, type Digest, type Mood, type Prompt, type Town, type Worker } from "./types.ts";
 
 const PORT = Number(process.env.PORT ?? 4747);
 const HOSTS = [`localhost:${PORT}`, `127.0.0.1:${PORT}`];
 const TICK_MS = 1000;
+/** How often the clipboard is brought up to date, and how soon after you pick it up it has something on it. */
+const MEASURE_MS = 2000, FIRST_MEASURE_MS = 400;
 /** A working agent talks constantly; refresh its sign at most this often. */
 const WORKING_REFRESH_MS = 2 * 60_000;
 const DIGESTS_AT_ONCE = 4;
@@ -37,7 +40,10 @@ const seating = new Seating(savedSeating.homes, savedSeating.seats);
 const savedDigests: Record<string, { key: string; digest: Digest }> = await load(DIGEST_FILE);
 
 const desks = new Map<string, Desk>();
-const listeners = new Set<ReadableStreamDefaultController<string>>();
+type Listeners = Set<ReadableStreamDefaultController<string>>;
+const listeners: Listeners = new Set();
+/** Whoever is holding the clipboard. */
+const readers: Listeners = new Set();
 let latest = "";
 /** What managers still have to be told. Kept until they can be typed to, so an approval prompt never swallows it. */
 let mail: { to: string; text: string }[] = [];
@@ -97,8 +103,6 @@ function moodOf(status: HerdrAgent["agent_status"], digest: Digest | null): Mood
   if (status === "done" && digest?.needs !== "nothing") return "finished";
   return "resting";
 }
-
-const sectionOf = (agent: HerdrAgent) => (runsOffice(agent) ? OFFICE : agent.workspace_id);
 
 /** Whatever each stopped agent has on screen to answer. herdr calls some of them idle, like a question with checkboxes, so this corrects it. */
 async function findPrompts(agents: HerdrAgent[]) {
@@ -217,6 +221,29 @@ async function tick() {
   setTimeout(tick, TICK_MS);
 }
 
+let measuring = false;
+/** Reads what everyone costs for as long as somebody holds the clipboard, and does nothing otherwise. */
+async function measure() {
+  if (measuring) return;
+  measuring = true;
+  const send = (message: string) => readers.forEach((reader) => reader.enqueue(message));
+  let meter: Meter | null = null;
+  while (readers.size) {
+    let wait = MEASURE_MS;
+    try {
+      meter ??= new Meter();
+      const vitals = await meter.read(await snapshot());
+      if (vitals) send(`data: ${JSON.stringify(vitals)}\n\n`);
+      else wait = FIRST_MEASURE_MS;
+    } catch (error) {
+      console.error(error);
+      send(`event: news\ndata: ${JSON.stringify(`Can't read CPU and memory: ${(error as Error).message}`)}\n\n`);
+    }
+    await Bun.sleep(wait);
+  }
+  measuring = false;
+}
+
 /** This page can type into every agent, so only the page itself may call it. */
 function guard(request: Request): Response | null {
   const host = request.headers.get("host") ?? "";
@@ -224,6 +251,24 @@ function guard(request: Request): Response | null {
   const ok = HOSTS.includes(host) && (request.method === "GET" || origin === `http://${host}`);
   return ok ? null : new Response("Forbidden", { status: 403 });
 }
+
+/** Keeps a page up to date until it goes away. */
+const listen = (to: Listeners, joined: (mine: ReadableStreamDefaultController<string>) => void) => (request: Request) => {
+  const refused = guard(request);
+  if (refused) return refused;
+  let mine: ReadableStreamDefaultController<string>;
+  const stream = new ReadableStream<string>({
+    start(controller) {
+      mine = controller;
+      to.add(controller);
+      joined(controller);
+    },
+    cancel() {
+      to.delete(mine);
+    },
+  });
+  return new Response(stream, { headers: { "content-type": "text/event-stream", "cache-control": "no-store" } });
+};
 
 const act = <Body>(run: (body: Body) => Promise<object | void>, read = (request: Request): Promise<any> => request.json()) => async (request: Request) => {
   const refused = guard(request);
@@ -242,22 +287,8 @@ Bun.serve({
   idleTimeout: 0,
   routes: {
     "/": page,
-    "/events": (request) => {
-      const refused = guard(request);
-      if (refused) return refused;
-      let mine: ReadableStreamDefaultController<string>;
-      const stream = new ReadableStream<string>({
-        start(controller) {
-          mine = controller;
-          listeners.add(controller);
-          if (latest) controller.enqueue(`data: ${latest}\n\n`);
-        },
-        cancel() {
-          listeners.delete(mine);
-        },
-      });
-      return new Response(stream, { headers: { "content-type": "text/event-stream", "cache-control": "no-store" } });
-    },
+    "/events": listen(listeners, (mine) => latest && mine.enqueue(`data: ${latest}\n\n`)),
+    "/vitals": listen(readers, () => void measure()),
     "/tell": { POST: act(({ paneId, text }: Who & { text: string }) => herdr("agent.prompt", { target: paneId, text })) },
     "/hear": { POST: act(async (wav: ArrayBuffer) => ({ text: await transcribe(wav) }), (request) => request.arrayBuffer()) },
     "/answer": { POST: act(answer) },

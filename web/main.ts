@@ -3,6 +3,7 @@ import type { Town, Worker } from "../bridge/types.ts";
 import { ELEVATOR } from "../bridge/floor.ts";
 import { Labels } from "./labels.ts";
 import { areasOf } from "./areas.ts";
+import { Clipboard } from "./clipboard.ts";
 import { FloorMap } from "./map.ts";
 import { Menu } from "./menu.ts";
 import { record } from "./microphone.ts";
@@ -60,6 +61,7 @@ const menu = new Menu($("menu"), {
   close: resume,
 });
 const settings = new Settings($("settings"), resume);
+const clipboard = new Clipboard(world.renderer, { changed: showLoad, say });
 const player = new Player(canvas, {
   solids: () => world.solids,
   typing,
@@ -93,6 +95,17 @@ function openMap() {
   player.stop();
   enter("map");
   map.show(town, player);
+}
+
+/** Everything the clipboard adds to the room, or takes away again. */
+function showLoad() {
+  world.measure(town, clipboard.trendOf, clipboard.machine);
+  clipboard.write(town, world.areaBy(player));
+}
+
+function toggleClipboard() {
+  clipboard.toggle();
+  drawBar();
 }
 
 function openSettings() {
@@ -233,6 +246,7 @@ function drawBar() {
     el("button", { onclick: () => (map.open ? resume() : openMap()) }, el("kbd", {}, "M"), "Map"),
     el("button", { onclick: () => openMenu("hire") }, el("kbd", {}, "H"), "Hire"),
     el("button", { onclick: () => openMenu("fire") }, el("kbd", {}, "F"), "Fire"),
+    el("button", { onclick: toggleClipboard, ariaPressed: String(clipboard.held) }, el("kbd", {}, "1"), "Clipboard"),
     el("button", { className: "settings", onclick: () => (settings.open ? resume() : openSettings()) }, el("kbd", {}, ","), "Settings"),
     ...(listener ? [el("button", { className: `voice${speech ? " on" : ""}`, onpointerdown: speak }, el("kbd", {}, "V"), el("span", {}, `Hold to talk: ${goalOf(listener)}`))] : []),
   ];
@@ -263,6 +277,9 @@ document.addEventListener("keydown", (event) => {
   if (digit && mode === "menu") {
     event.preventDefault(); // or the 2 lands in the name box
     menu.press(digit);
+  } else if (digit === 1) {
+    event.preventDefault();
+    toggleClipboard();
   }
   if (event.code === "KeyN") {
     const worker = next();
@@ -303,6 +320,7 @@ new ResizeObserver(() => {
   player.camera.fov = fovOf(canvas);
   player.camera.aspect = canvas.clientWidth / canvas.clientHeight;
   player.camera.updateProjectionMatrix();
+  clipboard.resize(canvas.clientWidth, canvas.clientHeight);
 }).observe(canvas);
 
 const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -335,11 +353,13 @@ function frame(ms: number) {
   aimed = mode === "walking" && !fingers ? world.aimedAt(player.camera, seen) : null;
   // The goals of the area you're at, and of whoever you look straight at. None while you talk to someone, read the map or have something open.
   const here = world.areaBy(player);
-  const shown = !onFoot() ? [] : seen.filter((s) => s.area === here || s.paneId === aimed || s.paneId === speech?.paneId);
-  labels.frame(dt, shown, town.workers, aimed, canvas.clientWidth);
+  if (clipboard.held && here !== clipboard.at) showLoad();
+  const shown = !onFoot() ? [] : seen.filter((s) => (s.area === here && !clipboard.covers(s)) || s.paneId === aimed || s.paneId === speech?.paneId);
+  labels.frame(dt, shown, town.workers, aimed, canvas.clientWidth, clipboard);
   const engaged = picked ?? speech?.paneId ?? (aimed && world.distanceTo(aimed, player.camera) < HELLO ? aimed : null);
   // With reduced motion everyone holds one pose, already settled.
   world.draw(still.matches ? 1 : ms / 1000, still.matches ? 9 : dt, player.camera, engaged);
+  clipboard.draw(still.matches ? 9 : dt, onFoot());
 }
 requestAnimationFrame(frame);
 
@@ -355,6 +375,7 @@ events.onmessage = ({ data }) => {
   if (update.error) return;
   town = update;
   world.update(town);
+  if (clipboard.held) showLoad();
   if (picked && !town.workers.some((w) => w.paneId === picked)) resume();
   else redraw();
   if (!arrived) player.jump(START);

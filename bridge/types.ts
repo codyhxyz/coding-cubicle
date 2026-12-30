@@ -78,3 +78,21 @@ export type Town = {
   sections: Section[];
   workers: Worker[];
 };
+
+/** What something costs this machine. 100 is one core flat out, as in Activity Monitor; memory is in bytes. */
+export type Load = { cpu: number; memory: number };
+
+/** Processes that go by the same name, together. */
+export type Program = Load & { name: string; count: number };
+
+/** Everything running in some terminals, biggest first. */
+export type Usage = Load & { programs: Program[] };
+
+/** What the clipboard shows. Read only while someone holds it. */
+export type Vitals = {
+  machine: Load & { cores: number; total: number };
+  /** By pane id. */
+  workers: Record<string, Usage>;
+  /** By section id: its agents, and any terminals beside them. */
+  sections: Record<string, Usage>;
+};

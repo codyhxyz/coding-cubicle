@@ -25,6 +25,7 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | `W` `A` `S` `D` and the mouse | Walk and look. Hold `Shift` to run. |
 | Click an agent | Go to them and talk |
 | Hold `V` | Talk out loud to the nearest agent within 5 metres. It's sent when you let go. |
+| `1` | Hold up your clipboard, or put it away. While you hold it, CPU and memory hang under every workspace's sign and over every agent in the area you're in. Look at an agent to see its processes. |
 | `,` | Settings, where you can change the hearing range |
 | `N` | Go to whoever has waited longest |
 | `M` | Open the map |
@@ -53,6 +54,7 @@ Every herdr workspace has its own patch of carpet, and nobody ever changes desks
 - Goals and questions are read from Claude Code and Pi sessions. Other agents show only what herdr knows about them.
 - Everyone you hire is a Claude Code session with your own settings.
 - "Open in herdr" opens Ghostty, on a Mac.
+- The clipboard reads a Mac's own counters, so it has nothing to show on Linux.
 
 ## Privacy
 
