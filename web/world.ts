@@ -172,13 +172,10 @@ export class World {
     this.arrange();
   }
 
-  /** The furniture you're looking at, if it's near enough to take hold of. At someone, it's their desk. */
-  thingAt(camera: THREE.PerspectiveCamera, aimed: string | null, point = { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight / 2 }): Target | null {
+  /** The furniture you're looking at, if it's near enough to take hold of. */
+  thingAt(camera: THREE.PerspectiveCamera, point = { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight / 2 }): Target | null {
     const hit = this.building.furniture.hit(this.rayTo(camera, point));
-    if (hit && hit.away <= GRASP) return { area: hit.area, thing: hit.thing };
-    if (!aimed || aimed === this.speaker || this.distanceTo(aimed, camera) > GRASP) return null;
-    const { worker } = this.desks.get(aimed)!;
-    return { area: worker.area, thing: `desk${worker.desk}` };
+    return hit && hit.away <= GRASP ? { area: hit.area, thing: hit.thing } : null;
   }
 
   /** That, if it's a chair nobody works in. */

@@ -220,12 +220,13 @@ body:not([data-mode="paused"]) #how { display: none; }
 
 [data-mode="talking"] #bar { left: 0; right: 0; width: min(760px, 100vw - 28px); max-width: none; margin: 0 auto; justify-content: end; }
 
-/* The clipboard while it's out of your paws, in the corner it comes up from. */
-#clip { position: fixed; left: -25px; top: -30px; width: 50px; height: 60px; padding: 0; transition: transform 0.24s cubic-bezier(0.4, 0, 0.2, 1); }
-#clip svg { width: 100%; height: 100%; filter: drop-shadow(0 4px 8px rgb(23 48 47 / 0.3)); transition: translate 0.16s, rotate 0.16s; }
-#clip:hover svg { translate: 0 -3px; rotate: -4deg; }
-#clip kbd { position: absolute; right: -7px; bottom: -6px; font-size: 14px; line-height: 18px; color: var(--ink); }
-#clip[aria-pressed="true"] kbd { border-color: var(--ink); background: var(--ink); color: #fff; }
+/* What you can have in your paws, as a slot in a game's hotbar: the key in its corner, the thing, its name, and a bright frame while you hold it. */
+#clip { position: fixed; left: -39px; top: -37px; width: 78px; height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 3px; padding: 0 0 6px; border-radius: 8px; background: var(--paper); box-shadow: inset 0 0 0 2px var(--line); font-size: 12px; font-weight: 650; line-height: 15px; transition: transform 0.24s cubic-bezier(0.4, 0, 0.2, 1); }
+#clip svg { width: 34px; height: 41px; margin-left: 14px; transition: translate 0.16s; }
+#clip:hover { background: #fff; }
+#clip:hover svg { translate: 0 -2px; }
+#clip kbd { position: absolute; left: 6px; top: 6px; }
+#clip[aria-pressed="true"] { background: var(--ink); color: #fff; box-shadow: 0 0 0 3px #ffd84d; }
 body:is([data-mode="people"], [data-mode="menu"], [data-mode="settings"], [data-mode="talking"]) #clip { visibility: hidden; }
 
 /* The reaction wheel. Its own middle is at 0, 0. */

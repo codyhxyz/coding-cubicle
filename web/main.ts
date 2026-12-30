@@ -175,11 +175,11 @@ const WHEEL_ROOM = 390;
 function placeWheel() {
   const space = free();
   if (mode === "talking") return wheel.place(panel.dock, { ...space, h: Math.min(canvas.clientHeight, Math.max(space.h, WHEEL_ROOM)) });
-  const x = space.w - 120;
-  const floor = bar.offsetLeft + bar.offsetWidth > x - 40 ? bar.offsetTop : space.h;
-  const y = Math.min(floor, space.h, onFoot() ? clipboard.top : space.h) - 50;
+  const x = space.w - 141;
+  const floor = bar.offsetLeft + bar.offsetWidth > x - 40 ? bar.offsetTop + 6 : space.h;
+  const y = Math.min(floor, space.h, onFoot() ? clipboard.top : space.h) - 51;
   wheel.place({ x, y, size: 65 }, space);
-  clip.style.transform = `translate(${space.w - 45}px, ${y}px)`;
+  clip.style.transform = `translate(${space.w - 53}px, ${y}px)`;
 }
 
 /** Who you were with when you opened the list, to go back to if you close it. */
@@ -205,6 +205,7 @@ function showLoad() {
 function toggleClipboard() {
   clipboard.toggle();
   clip.ariaPressed = String(clipboard.held);
+  clip.querySelector("span")!.textContent = clipboard.held ? "Put away" : "Clipboard";
   placeWheel();
 }
 
@@ -571,7 +572,7 @@ if (fingers) {
       const who = world.tappedAt(player.camera, seen, labels.bubbles(seen), { x, y });
       if (who) return visit(who);
       if (player.seat) return player.getUp();
-      const seat = world.seatOf(world.thingAt(player.camera, null, { x, y }));
+      const seat = world.seatOf(world.thingAt(player.camera, { x, y }));
       if (seat) return sit(seat);
       // Straight there, or as far as the furniture lets you.
       for (const far of [9, 6, 4, 2.5, 1.5]) {
@@ -654,7 +655,8 @@ function frame(ms: number) {
   const target = (onFoot() && seen.find((s) => s.paneId === aimed)) || null;
   const shown = seen.filter((s) => s === target || labelled(s));
   // What you're on yourself stays where it is.
-  within = mode === "walking" && !fingers && !dial && !grab.busy && !wheel.open && !player.seat && !player.perched ? world.thingAt(player.camera, aimed) : null;
+  // Nobody gets grabbed: at someone there's only them, and next to them there's their desk.
+  within = mode === "walking" && !aimed && !fingers && !dial && !grab.busy && !wheel.open && !player.seat && !player.perched ? world.thingAt(player.camera) : null;
   chair = mode === "walking" && player.perched ? world.seatUnder(player) : world.seatOf(within);
   showKeys();
   labels.frame(dt, shown, town, target && { paneId: target.paneId, full: target.area === here || player.camera.zoom > 1, passing: !labelled(target) }, hears, canvas.clientWidth, clipboard);
