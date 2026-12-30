@@ -75,6 +75,7 @@ const menu = new Menu($("menu"), {
   close: resume,
 });
 const settings = new Settings($("settings"), resume);
+const clip = $("clip");
 const clipboard = new Clipboard(world.renderer, { changed: showLoad, say });
 const player = new Player(canvas, {
   solids: () => world.solids,
@@ -169,13 +170,15 @@ const free = () => ({ x: 0, y: 0, w: canvas.clientWidth, h: mode === "talking" ?
 
 /** The wheel opens over someone's face. When what they say leaves less than this, it covers a bit of that too, or you couldn't read it. */
 const WHEEL_ROOM = 390;
-/** In your line of a conversation. On foot it's in the bottom right corner, or above the bar or the clipboard where one is in the way. */
+/** In your line of a conversation. On foot it's in the bottom right corner next to the clipboard, or both are above the bar or the clipboard you hold where one is in the way. */
 function placeWheel() {
   const space = free();
   if (mode === "talking") return wheel.place(panel.dock, { ...space, h: Math.min(canvas.clientHeight, Math.max(space.h, WHEEL_ROOM)) });
-  const x = space.w - 50;
+  const x = space.w - 120;
   const floor = bar.offsetLeft + bar.offsetWidth > x - 40 ? bar.offsetTop : space.h;
-  wheel.place({ x, y: Math.min(floor, space.h, onFoot() ? clipboard.top : space.h) - 50, size: 65 }, space);
+  const y = Math.min(floor, space.h, onFoot() ? clipboard.top : space.h) - 50;
+  wheel.place({ x, y, size: 65 }, space);
+  clip.style.transform = `translate(${space.w - 45}px, ${y}px)`;
 }
 
 /** Who you were with when you opened the list, to go back to if you close it. */
@@ -206,7 +209,8 @@ function showLoad() {
 
 function toggleClipboard() {
   clipboard.toggle();
-  drawBar();
+  clip.ariaPressed = String(clipboard.held);
+  placeWheel();
 }
 
 /** On the radio itself, and over it for whoever is in reach. */
@@ -227,6 +231,8 @@ function toggleSettings() {
 }
 
 $("gear").onclick = toggleSettings;
+clip.onclick = toggleClipboard;
+clip.onmousedown = (event) => event.preventDefault(); // or it keeps the focus, and a box around it, while you walk
 
 /** Whose area you're at, or on your way to. None is the general office. */
 const zone = () => {
@@ -471,7 +477,6 @@ function drawBar() {
     el("div", { className: "pair" },
       el("kbd", { onclick: () => openMenu("hire") }, "H"), el("kbd", { onclick: () => openMenu("fire") }, "F"),
       el("button", { onclick: () => openMenu("hire") }, "Hire"), "/", el("button", { onclick: () => openMenu("fire") }, "Fire")),
-    el("button", { onclick: toggleClipboard, ariaPressed: String(clipboard.held) }, el("kbd", {}, "1"), "Clipboard"),
     ...(onStage && onFoot() ? [el("button", { className: "mic", onclick: toggleMic, ariaPressed: String(world.live) }, el("kbd", {}, "E"), "Microphone")] : []),
     ...(speech || near ? [el("button", { className: `voice${speech ? " on" : ""}`, onpointerdown: (event: PointerEvent) => speak(event.shiftKey) }, el("kbd", {}, "V"), talkText())] : []),
   ];
