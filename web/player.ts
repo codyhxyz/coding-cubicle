@@ -218,7 +218,7 @@ export class Player {
   private listen() {
     document.addEventListener("keydown", (event) => {
       if (this.world.typing()) {
-        // A key still down from walking up to someone, or from N, must not type itself into the reply.
+        // A key still down from walking up to someone, or from the list, must not type itself into the reply.
         if (event.repeat && this.held.has(event.code)) event.preventDefault();
         return;
       }
