@@ -5,6 +5,8 @@
   --quiet: #5d7471;
   --paper: #f8fbf9;
   --line: #d0dbd7;
+  /* Round whatever you have in your paws, or are about to pick. */
+  --held: #ffd84d;
   /* What everyone is up to, in herdr's colours, deep enough for white paper. The boards read these too. The inks are for words. */
   --blocked: #dc3a55; --blocked-ink: #bd2541;
   --asking: var(--blocked); --asking-ink: var(--blocked-ink);
@@ -220,55 +222,57 @@ body:not([data-mode="paused"]) #how { display: none; }
 
 [data-mode="talking"] #bar { left: 0; right: 0; width: min(760px, 100vw - 28px); max-width: none; margin: 0 auto; justify-content: end; }
 
-/* What you can have in your paws, as a slot in a game's hotbar: the key in its corner, the thing, its name, and a bright frame while you hold it. */
-#clip { position: fixed; left: -39px; top: -37px; width: 78px; height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 3px; padding: 0 0 6px; border-radius: 8px; background: var(--paper); box-shadow: inset 0 0 0 2px var(--line); font-size: 12px; font-weight: 650; line-height: 15px; transition: transform 0.24s cubic-bezier(0.4, 0, 0.2, 1); }
-#clip svg { width: 34px; height: 41px; margin-left: 14px; transition: translate 0.16s; }
-#clip:hover { background: #fff; }
-#clip:hover svg { translate: 0 -2px; }
-#clip kbd { position: absolute; left: 6px; top: 6px; }
-#clip[aria-pressed="true"] { background: var(--ink); color: #fff; box-shadow: 0 0 0 3px #ffd84d; }
-body:is([data-mode="people"], [data-mode="menu"], [data-mode="settings"], [data-mode="talking"]) #clip { visibility: hidden; }
+/* What you can have in your paws, as slots in a game's hotbar: the key in the corner, the thing, its name, and a bright frame while it's out. */
+.slot { position: fixed; left: -39px; top: -37px; width: 78px; height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 3px; padding: 0 0 6px; border-radius: 8px; background: var(--paper); box-shadow: inset 0 0 0 2px var(--line); font-size: 12px; font-weight: 650; line-height: 15px; cursor: pointer; user-select: none; transition: transform 0.24s cubic-bezier(0.4, 0, 0.2, 1); }
+.slot svg { width: 34px; height: 41px; margin-left: 14px; transition: translate 0.16s; }
+.slot:hover { background: #fff; }
+.slot:hover svg { translate: 0 -2px; }
+.slot kbd { position: absolute; left: 6px; top: 6px; }
+.slot[aria-pressed="true"], .wheeling #react { background: var(--ink); color: #fff; box-shadow: 0 0 0 3px var(--held); }
+body:is([data-mode="people"], [data-mode="menu"], [data-mode="settings"], [data-mode="talking"]) .slot { visibility: hidden; }
 
-/* The reaction wheel. Its own middle is at 0, 0. */
+/* The reaction wheel, the dial of an old office phone. Its own middle is at 0, 0. */
 #wheel { position: fixed; z-index: 4; left: 0; top: 0; width: 0; height: 0; transition: transform 0.42s cubic-bezier(0.2, 1.25, 0.35, 1); }
 #wheel:not(.open) { transition: transform 0.24s cubic-bezier(0.4, 0, 0.2, 1); }
 body:is([data-mode="people"], [data-mode="menu"], [data-mode="settings"]) #wheel { visibility: hidden; }
-#wheel svg { position: absolute; left: -250px; top: -250px; width: 500px; height: 500px; overflow: visible; pointer-events: none; filter: drop-shadow(0 6px 22px rgb(23 48 47 / 0.28)); }
-#wheel .wedge { transition: transform 0.16s cubic-bezier(0.2, 1.6, 0.4, 1), opacity 0.16s; }
-#wheel .wedge path { fill: var(--color); stroke: var(--color); stroke-linejoin: round; transition: fill 0.12s, stroke 0.12s; }
+#wheel svg { position: absolute; left: -250px; top: -250px; width: 500px; height: 500px; overflow: visible; pointer-events: none; }
+#wheel.open > svg:first-child { filter: drop-shadow(0 10px 18px rgb(10 30 29 / 0.4)); }
+#wheel .plate { stroke: #0f2a28; stroke-width: 3; }
+#wheel .card { fill: var(--paper); stroke: #0f2a28; stroke-width: 4; }
+#wheel .wedge { transform-box: fill-box; transform-origin: 50% 50%; transition: transform 0.16s cubic-bezier(0.2, 1.6, 0.4, 1); }
+#wheel .wedge circle { fill: var(--color); stroke: #0f2a28; stroke-width: 4; transition: fill 0.12s, stroke 0.12s; }
+#wheel:not(.open) .wedge circle { fill: color-mix(in oklab, var(--color), #fff 42%); stroke-width: 0; }
 #wheel .face { opacity: 0; transition: opacity 0.12s; }
-#wheel .face text { font: 700 17px "Archivo Variable", sans-serif; fill: var(--ink); }
-#wheel image { transform-box: fill-box; transform-origin: 50% 50%; transition: transform 0.18s cubic-bezier(0.2, 1.8, 0.4, 1); }
-#wheel .needle { opacity: 0; fill: var(--color); }
-#wheel .hole { position: absolute; left: -84px; top: -84px; width: 168px; height: 168px; display: grid; align-content: center; gap: 6px; padding: 14px; border-radius: 50%; background: var(--paper); text-align: center; text-wrap: balance; opacity: 0; pointer-events: none; }
-#wheel .hole b { font-size: 16px; font-weight: 700; line-height: 1.18; }
-#wheel .hole small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 13px; line-height: 1.25; color: var(--quiet); }
-/* Drawn at full size and shrunk with the rest, so these are eight times what you see. */
+#wheel .face text { font-weight: 750; font-size: 15.5px; font-stretch: 80%; fill: var(--ink); }
+#wheel .needle { opacity: 0; fill: var(--held); }
+#wheel .hole { position: absolute; left: -106px; top: -106px; width: 212px; height: 212px; display: grid; align-content: center; justify-items: center; gap: 7px; padding: 20px; text-align: center; text-wrap: balance; opacity: 0; pointer-events: none; }
+#wheel .hole b { font-size: 21px; font-weight: 750; line-height: 1.12; letter-spacing: -0.01em; }
+#wheel .hole small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; max-width: 150px; font-size: 14px; line-height: 1.25; color: var(--quiet); }
+/* Drawn at full size and shrunk with the rest, so these are about ten times what you see. */
 #wheel .hub { position: absolute; left: -250px; top: -250px; width: 500px; height: 500px; border-radius: 50%; }
 #wheel .hub:focus-visible { outline-width: 16px; outline-offset: 8px; }
-#wheel .hub kbd { position: absolute; left: 50%; top: 50%; translate: -50% -50%; min-width: 0; width: 228px; padding: 0; border: 0; border-radius: 50%; background: var(--paper); font-size: 140px; line-height: 228px; color: var(--ink); }
+#wheel .hub kbd { position: absolute; left: 50%; top: 50%; translate: -50% -50%; min-width: 0; width: 220px; padding: 0; border: 0; border-radius: 50%; background: none; font-size: 170px; line-height: 220px; color: var(--ink); }
+body:not([data-mode="talking"]) #wheel .hub kbd { display: none; } /* it's on the slot */
 
 #wheel .cursor { display: none; left: -2px; top: -2px; width: 24px; height: 30px; transform-origin: 2px 2px; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.45)); }
 #wheel .cursor path { fill: #111; stroke: #fff; stroke-width: 2; stroke-linejoin: round; }
-#wheel.open.steered .cursor { display: block; }
+#wheel.open.steered.aiming .cursor { display: block; }
 
 #wheel.open .hub { display: none; }
 #wheel.open :is(.face, .hole) { opacity: 1; transition-delay: 0.1s; }
-#wheel.open .wedge { animation: bloom 0.36s calc(var(--i) * 18ms) cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
-#wheel.open .wedge path { fill: var(--paper); stroke: var(--paper); }
-#wheel.open .off .wedge { opacity: 0.6; }
-#wheel.open .off .face { opacity: 0.35; }
+#wheel.open .wedge circle { fill: var(--paper); }
+/* Not something they can hear now: that hole is shut. */
+#wheel.open .off .wedge circle { fill: #2c5a55; }
+#wheel.open .off .face { opacity: 0.4; }
+#wheel.open .off text { fill: #fff; }
 #wheel.aiming .needle { opacity: 1; }
-#wheel.aiming g:not(.on) > .wedge { opacity: 0.86; transform: scale(0.97); }
-#wheel.aiming g.off > .wedge { opacity: 0.6; }
-#wheel.aiming .on > .wedge { transform: translateY(-14px) scale(1.05); }
-#wheel.aiming .on:not(.off) > .wedge path { fill: var(--color); stroke: var(--color); }
+#wheel.aiming .on > .wedge { transform: scale(1.11); }
+#wheel.aiming .on > .wedge circle { stroke: var(--held); stroke-width: 6; }
+#wheel.aiming .on:not(.off) > .wedge circle { fill: var(--color); }
 #wheel.aiming .on:not(.off) text { fill: #fff; }
-#wheel.aiming .on:not(.off) image { transform: scale(1.24) translateY(-3px); }
-@keyframes bloom { from { transform: translateY(150px) scale(0.3); } }
 .wheeling :is(#labels, #aim, #keys) { opacity: 0; }
 .wheeling #how { display: none; }
-@media (prefers-reduced-motion: reduce) { #clip, #clip *, #wheel, #wheel * { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .slot, .slot *, #wheel, #wheel * { transition: none !important; animation: none !important; } }
 
 /* Everyone, whoever needs you on top. */
 #people { position: fixed; z-index: 1; inset: 0 0 60px; margin: auto; width: min(620px, calc(100vw - 48px)); height: fit-content; max-height: calc(100vh - 150px); overflow: auto; padding: 20px 16px 18px; border-radius: 32px; background: var(--paper); box-shadow: 0 18px 50px rgb(23 48 47 / 0.22); }
@@ -336,7 +340,7 @@ body:is([data-mode="people"], [data-mode="menu"], [data-mode="settings"]) #wheel
 /* Phones and tablets. */
 @media (pointer: fine) { .finger { display: none !important; } }
 @media (pointer: coarse) {
-  .mouse, #aim, #gear kbd, #bar kbd, .card kbd, #panel kbd, .hub kbd, #clip kbd, .row kbd { display: none !important; }
+  .mouse, #aim, #gear kbd, #bar kbd, .card kbd, #panel kbd, .hub kbd, .slot kbd, .row kbd { display: none !important; }
   #world { touch-action: none; }
   #bar > button { padding: 9px 12px; }
   #bar .pair button { padding: 9px 8px; }

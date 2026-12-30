@@ -84,6 +84,7 @@ const menu = new Menu($("menu"), {
   close: resume,
 });
 const settings = new Settings($("settings"), resume);
+const slot = $("react");
 const clip = $("clip");
 const clipboard = new Clipboard(world.renderer, { changed: showLoad, say });
 const player = new Player(canvas, {
@@ -181,14 +182,15 @@ const free = () => ({ x: 0, y: 0, w: canvas.clientWidth, h: mode === "talking" ?
 
 /** The wheel opens over someone's face. When what they say leaves less than this, it covers a bit of that too, or you couldn't read it. */
 const WHEEL_ROOM = 390;
-/** In your line of a conversation. On foot it's in the bottom right corner next to the clipboard, or both are above the bar or the clipboard you hold where one is in the way. */
+/** In your line of a conversation. On foot it's in a slot in the bottom right corner next to the clipboard's, or both are above the bar or the clipboard you hold where one is in the way. */
 function placeWheel() {
   const space = free();
   if (mode === "talking") return wheel.place(panel.dock, { ...space, h: Math.min(canvas.clientHeight, Math.max(space.h, WHEEL_ROOM)) });
-  const x = space.w - 141;
-  const floor = bar.offsetLeft + bar.offsetWidth > x - 40 ? bar.offsetTop + 6 : space.h;
+  const x = space.w - 139;
+  const floor = bar.offsetLeft + bar.offsetWidth > x - 47 ? bar.offsetTop + 6 : space.h;
   const y = Math.min(floor, space.h, onFoot() ? clipboard.top : space.h) - 51;
-  wheel.place({ x, y, size: 65 }, space);
+  wheel.place({ x: x + 13, y: y - 10, size: 42 }, space);
+  slot.style.transform = `translate(${x}px, ${y}px)`;
   clip.style.transform = `translate(${space.w - 53}px, ${y}px)`;
 }
 
@@ -237,6 +239,7 @@ function toggleSettings() {
 }
 
 $("gear").onclick = toggleSettings;
+slot.onclick = () => wheel.show();
 clip.onclick = toggleClipboard;
 clip.onmousedown = (event) => event.preventDefault(); // or it keeps the focus, and a box around it, while you walk
 

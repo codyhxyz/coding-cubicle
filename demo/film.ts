@@ -120,7 +120,7 @@ async function stills() {
 async function social() {
   const s = await open({ width: 1280, height: 640 }, 30, 2);
   await s.page.addStyleTag({ content: `
-    #bar, #wheel, #clip, #gear, #map { display: none; }
+    #bar, #wheel, .slot, #gear, #map { display: none; }
     #world { width: 1900px; } /* they stand in the middle of it, so this puts them on the right */
     #panel { bottom: -300px; opacity: 0; }
     #title { position: fixed; left: 64px; top: 0; width: 600px; padding: 40px 44px 42px; background: #f8fbf9; border-bottom: 12px solid #d9674f; }

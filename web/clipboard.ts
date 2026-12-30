@@ -9,20 +9,25 @@ import { cpuShare, cpuText, extend, HOG, memoryShare, memoryText, type Trend } f
 
 const { ball, block, capsule, rod } = shapes;
 const FONT = `"Archivo Variable"`;
-const INK = "#17302f", QUIET = "#5d7471", RED = "#c23c1c", BAR = "#2e7d5b", TRACK = "#dde6e2";
+const INK = "#17302f", QUIET = "#4d6863", RED = "#c23c1c";
+/** Listing paper from a machine room: every other line green, and holes down both sides for the printer to pull on. */
+const PAPER = "#fbfcf7", GREEN = "#d5ecdc", HOLE = "#1f4a46", MARKER = "#ffe04a";
+const TOP = 58, ROW = 40, TRACTOR = 40;
 
 /** Metres. How far off you hold it, and how big it is. */
 const REACH = 0.62, FOV = 62;
 const BOARD = { w: 0.31, h: 0.42 };
 const SHEET = { w: 0.28, h: 0.37 };
-const PX = { w: 620, h: 819 };
-/** Lines that fit under the two bars, shared between workspaces and processes. */
+const PX = { w: 620, h: 819 }, SHARP = 1.5;
+/** Lines that fit under the two totals, shared between workspaces and processes. */
 const LINES = 11, MOST_WORKSPACES = 7;
 
 const model = () => merge([
-  piece(block, { color: ["#6f4a30", "#96683f"], on: "wood", tile: [1, 2] }, { at: [0, 0, -0.008], size: [BOARD.w, BOARD.h, 0.012] }),
-  piece(block, { color: "#a3adb0", gloss: 1 }, { at: [0, BOARD.h / 2 - 0.016, 0.006], size: [0.12, 0.034, 0.016] }),
-  piece(rod, { color: "#c7ced0", gloss: 1 }, { at: [0, BOARD.h / 2 - 0.004, 0.014], size: [0.006, 0.1, 0.006], turn: [0, 0, Math.PI / 2] }),
+  piece(block, { color: ["#193f3c", "#2b5a55"], gloss: 0.4 }, { at: [0, 0, -0.008], size: [BOARD.w, BOARD.h, 0.012] }),
+  // The clip: a jaw across the paper, the spring, and the lever you'd push.
+  piece(block, { color: ["#8f9c9f", "#c9d2d4"], gloss: 1 }, { at: [0, BOARD.h / 2 - 0.036, 0.004], size: [0.17, 0.02, 0.012] }),
+  piece(rod, { color: "#7b898c", gloss: 1 }, { at: [0, BOARD.h / 2 - 0.023, 0.009], size: [0.012, 0.12, 0.012], turn: [0, 0, Math.PI / 2] }),
+  piece(block, { color: ["#aab5b8", "#e3e9ea"], gloss: 1 }, { at: [0, BOARD.h / 2 - 0.012, 0.012], size: [0.094, 0.026, 0.01], turn: [-0.3, 0, 0] }),
   // Your paw, round the lower left edge.
   piece(ball, { color: ["#b98a5a", "#d9ac78"], on: "fur" }, { at: [-BOARD.w / 2 - 0.012, -0.1, -0.03], size: [0.045, 0.055, 0.04] }),
   piece(capsule, { color: ["#c49461", "#e2b885"], on: "fur" }, { at: [-BOARD.w / 2 - 0.008, -0.085, 0.006], size: [0.014, 0.016, 0.012], turn: [0, 0, 1.15] }),
@@ -47,7 +52,7 @@ export class Clipboard {
   private size = { w: 1, h: 1 };
 
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly on: { changed: () => void; say: (text: string) => void }) {
-    Object.assign(this.sheet, { width: PX.w, height: PX.h });
+    Object.assign(this.sheet, { width: PX.w * SHARP, height: PX.h * SHARP });
     this.paper = picture(this.sheet, { glow: 1 });
     const page = new THREE.Mesh(new THREE.PlaneGeometry(SHEET.w, SHEET.h), this.paper);
     page.position.set(0, -0.014, 0);
@@ -135,69 +140,110 @@ export class Clipboard {
     this.at = at;
     const g = this.sheet.getContext("2d")!;
     const { vitals } = this;
-    const [left, right] = [34, PX.w - 34];
+    const [left, right] = [TRACTOR + 20, PX.w - TRACTOR - 20];
     g.reset();
-    g.fillStyle = "#fdfdf9";
-    g.fillRect(0, 0, PX.w, PX.h);
+    g.scale(SHARP, SHARP);
     this.paper.uniforms.map!.value.needsUpdate = true;
+    g.fillStyle = PAPER;
+    g.fillRect(0, 0, PX.w, PX.h);
+    g.fillStyle = GREEN;
+    for (let y = TOP + ROW; y < PX.h; y += 2 * ROW) g.fillRect(TRACTOR, y, PX.w - 2 * TRACTOR, ROW);
+    g.fillStyle = HOLE;
+    for (let y = TOP - ROW / 2; y < PX.h; y += ROW) for (const x of [TRACTOR / 2, PX.w - TRACTOR / 2]) {
+      g.beginPath();
+      g.arc(x, y, 7.5, 0, 7);
+      g.fill();
+    }
+    // Where you'd tear those off.
+    g.strokeStyle = "#a9bdb4";
+    g.lineWidth = 2;
+    g.setLineDash([5, 6]);
+    for (const x of [TRACTOR, PX.w - TRACTOR]) {
+      g.beginPath();
+      g.moveTo(x, 0);
+      g.lineTo(x, PX.h);
+      g.stroke();
+    }
 
-    const text = (words: string, x: number, y: number, { size = 27, weight = 550, color = INK, align = "left" as CanvasTextAlign, width = Infinity } = {}) => {
-      g.font = `${weight} ${size}px ${FONT}`;
+    /** Which line of the paper is next. */
+    let row = 0;
+    const base = () => TOP + row * ROW + 29;
+    const text = (words: string, x: number, { size = 27, weight = 600, color = INK, align = "left" as CanvasTextAlign, wide = "semi-condensed", width = Infinity } = {}) => {
+      g.font = `${weight} ${wide} ${size}px ${FONT}`;
       g.fillStyle = color;
       g.textAlign = align;
       if (g.measureText(words).width > width) {
         while (g.measureText(`${words}…`).width > width) words = words.slice(0, -1);
         words = `${words.trimEnd()}…`;
       }
-      g.fillText(words, x, y);
+      g.fillText(words, x, base());
     };
-    text("This Mac", left, 84, { size: 34, weight: 750 });
-    if (!vitals) return text("Measuring…", left, 130, { color: QUIET });
+    text("This Mac", left, { size: 33, weight: 800, wide: "expanded" });
+    row++;
+    if (!vitals) return text("Measuring…", left, { color: QUIET });
 
     const { machine } = vitals;
-    const gauge = (y: number, name: string, value: string, share: number) => {
-      text(name, left, y, { weight: 650 });
-      text(value, right, y, { align: "right" });
-      g.fillStyle = TRACK;
-      g.fillRect(left, y + 12, right - left, 14);
-      g.fillStyle = share > 0.85 ? RED : BAR;
-      g.fillRect(left, y + 12, (right - left) * Math.min(1, share), 14);
-    };
-    gauge(128, "CPU", `${Math.round(machine.cpu / machine.cores)}% of ${machine.cores} cores`, cpuShare(machine, machine));
-    gauge(194, "Memory", `${memoryText(machine)} of ${Math.round(machine.total / 2 ** 30)} GB`, memoryShare(machine, machine));
-
-    let y = 268;
-    const heading = (name: string, columns: boolean) => {
-      text(name, left, y, { size: 24, weight: 650, color: QUIET });
-      if (columns) {
-        text("CPU", right - 130, y, { size: 24, weight: 650, color: QUIET, align: "right" });
-        text("Memory", right, y, { size: 24, weight: 650, color: QUIET, align: "right" });
-      }
-      g.fillStyle = TRACK;
-      g.fillRect(left, y + 10, right - left, 2);
-      y += 43;
-    };
-    const line = (name: string, load: Load, dot: string, here = false) => {
-      if (here) {
-        g.fillStyle = "#e2ede8";
-        g.fillRect(left - 14, y - 29, right - left + 28, 40);
-      }
-      g.fillStyle = dot;
-      g.fillRect(left, y - 19, 18, 18);
-      text(name, left + 30, y, { weight: here ? 750 : 550, width: right - left - 252 });
-      text(cpuText(load), right - 130, y, { weight: 650, align: "right", color: cpuShare(load, machine) >= HOG ? RED : INK });
-      text(memoryText(load), right, y, { weight: 650, align: "right", color: memoryShare(load, machine) >= HOG ? RED : INK });
-      y += 40;
-    };
-
     const here = areasOf(town).find(({ area }) => area === at)?.section.id;
     const sections = town.sections.flatMap((section) => (vitals.sections[section.id] ? [{ ...section, load: vitals.sections[section.id]! }] : [])).sort((a, b) => b.load.memory - a.load.memory);
     // Never leave out the one you're standing in.
     const listed = sections.length > MOST_WORKSPACES ? sections.filter(({ id }, i) => i < MOST_WORKSPACES - 1 || id === here).slice(0, MOST_WORKSPACES) : sections;
+
+    /** All of the machine, with every workspace's part of it in its own colour, and in grey what isn't on the list. */
+    const gauge = (name: string, value: string, shareOf: (load: Load) => number, steps: number) => {
+      const all = Math.min(1, shareOf(machine));
+      text(name, left, { weight: 750 });
+      text(value, right, { align: "right", weight: 750, color: all > 0.85 ? RED : INK });
+      row++;
+      const [y, h, w] = [TOP + row * ROW + 5, ROW - 12, right - left];
+      g.fillStyle = "#fff";
+      g.fillRect(left, y, w, h);
+      let from = 0;
+      for (const { share, color } of [...listed.map(({ emblem, load }) => ({ share: shareOf(load), color: trimOf(emblem) })), { share: 1, color: "#a3b3ae" }]) {
+        const to = Math.min(all, from + share);
+        g.fillStyle = color;
+        g.fillRect(left + from * w, y, Math.max(0, (to - from) * w - 2), h);
+        from = to;
+      }
+      g.fillStyle = INK;
+      for (let i = 1; i < steps; i++) g.fillRect(left + (i / steps) * w - 1, y + h - 7, 2, 7);
+      g.strokeStyle = INK;
+      g.setLineDash([]);
+      g.lineWidth = 3;
+      g.strokeRect(left, y, w, h);
+      row++;
+    };
+    gauge("CPU", `${Math.round(machine.cpu / machine.cores)}% of ${machine.cores} cores`, (load) => cpuShare(load, machine), machine.cores);
+    gauge("Memory", `${memoryText(machine)} of ${Math.round(machine.total / 2 ** 30)} GB`, (load) => memoryShare(load, machine), 4);
+
+    const heading = (name: string, columns: boolean) => {
+      row++;
+      text(name, left, { size: 25, weight: 800 });
+      if (columns) {
+        text("CPU", right - 124, { size: 25, weight: 800, align: "right" });
+        text("Memory", right, { size: 25, weight: 800, align: "right" });
+      }
+      row++;
+    };
+    const line = (name: string, load: Load, color: string, marked = false) => {
+      const y = TOP + row * ROW;
+      if (marked) {
+        // By hand, with a marker.
+        g.fillStyle = MARKER;
+        g.beginPath();
+        for (const [x, dy] of [[left - 13, 7], [right + 8, 3], [right + 13, 33], [left - 8, 37]] as const) g.lineTo(x, y + dy);
+        g.fill();
+      }
+      g.fillStyle = color;
+      g.fillRect(left, y + 10, 20, 20);
+      text(name, left + 32, { weight: marked ? 750 : 600, width: right - left - 262 });
+      text(cpuText(load), right - 124, { weight: 700, align: "right", color: cpuShare(load, machine) >= HOG ? RED : INK });
+      text(memoryText(load), right, { weight: 700, align: "right", color: memoryShare(load, machine) >= HOG ? RED : INK });
+      row++;
+    };
+
     heading(listed.length < sections.length ? `Top ${listed.length} of ${sections.length} workspaces` : "Workspaces", true);
     for (const { id, name, emblem, load } of listed) line(name, load, trimOf(emblem), id === here);
 
-    y += 30;
     heading("Biggest processes", false);
     const share = (load: Load) => Math.max(cpuShare(load, machine), memoryShare(load, machine));
     const programs = sections.flatMap(({ emblem, load }) => load.programs.map((program) => ({ ...program, dot: trimOf(emblem) }))).sort((a, b) => share(b) - share(a));
