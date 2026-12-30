@@ -113,9 +113,6 @@ async function stills() {
   await s.page.keyboard.press("Tab");
   await s.frames(5);
   await save("people");
-  await s.page.keyboard.press("KeyM");
-  await s.frames(5);
-  await save("map");
   await s.close();
 }
 
@@ -123,7 +120,7 @@ async function stills() {
 async function social() {
   const s = await open({ width: 1280, height: 640 }, 30, 2);
   await s.page.addStyleTag({ content: `
-    #bar, #wheel, #gear { display: none; }
+    #bar, #wheel, #gear, #map { display: none; }
     #world { width: 1900px; } /* they stand in the middle of it, so this puts them on the right */
     #panel { bottom: -300px; opacity: 0; }
     #title { position: fixed; left: 64px; top: 0; width: 600px; padding: 40px 44px 42px; background: #f8fbf9; border-bottom: 12px solid #d9674f; }

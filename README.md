@@ -36,7 +36,7 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | `1` | Hold up your clipboard, or put it away. While you hold it, CPU and memory hang under every workspace's sign and over every agent in the area you're in. Look at an agent to see its processes. |
 | `E` at the radio | Next channel: Elevator, Bossa, On hold, Quiet, off. The radio is on your left as you come out of the elevator, and it plays all over the office. You can click it too. |
 | `,`, or the gear in the corner | Settings, where you can change the hearing range |
-| `M` | Open the map |
+| Look at the map in the corner | See who sits where, how they're doing, where you are and which way you're facing. With your mouse free, click anyone or any area on it to go there. |
 | `H` | Hire a manager or an employee for the area you're in. Anywhere else, the assistant manager, who runs the entire office and reports to you, or a new branch. |
 | `F` | Fire whoever you're with or looking at: `1` for yes, `2` for no. Looking at nobody, you get to pick. This ends their session at once. |
 | `Esc` | Walk away, or get your mouse back |

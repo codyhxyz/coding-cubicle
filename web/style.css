@@ -39,10 +39,13 @@ body:not([data-mode="walking"]) #aim { display: none; }
 .close::before, .close::after { content: ""; position: absolute; left: 9px; top: 15px; width: 14px; height: 2px; border-radius: 1px; background: currentColor; rotate: 45deg; }
 .close::after { rotate: -45deg; }
 
+/* The office from above, in the other corner. */
+#map { position: fixed; right: 14px; top: 14px; border-radius: 8px; background: var(--paper); box-shadow: 0 4px 16px rgb(23 48 47 / 0.18); cursor: pointer; }
+
 /* Settings, in the corner. It says its name and its key once you point at it. */
-#gear { position: fixed; right: 14px; top: 14px; display: flex; align-items: center; height: 36px; border-radius: 18px; color: var(--ink); }
+#gear { position: fixed; left: 14px; top: 14px; display: flex; align-items: center; height: 36px; border-radius: 18px; color: var(--ink); }
 #gear:is(:hover, :focus-visible) { background: var(--paper); }
-#gear span { display: none; padding-left: 14px; font-weight: 650; }
+#gear span { display: none; padding-right: 14px; font-weight: 650; }
 #gear:is(:hover, :focus-visible) span { display: block; }
 #gear svg { width: 36px; height: 36px; padding: 7px; fill: none; stroke: currentColor; stroke-width: 3.4; }
 
@@ -117,7 +120,7 @@ body:not([data-mode="paused"]) #how { display: none; }
 
 #bar { position: fixed; z-index: 2; left: 14px; bottom: 14px; max-width: calc(100% - 28px); display: flex; flex-wrap: wrap-reverse; gap: 6px; align-items: stretch; }
 #bar > * { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 6px; background: var(--paper); font-weight: 650; white-space: nowrap; }
-#bar > button:hover, .area button:hover { background: #fff; }
+#bar > button:hover { background: #fff; }
 /* Two keys that belong together, each with its own word to click. */
 #bar .pair { gap: 0; padding: 0 6px 0 8px; color: var(--quiet); }
 #bar .pair kbd { margin-right: 4px; cursor: pointer; }
@@ -130,24 +133,6 @@ body:not([data-mode="paused"]) #how { display: none; }
 #bar [aria-pressed="true"], #bar [aria-pressed="true"]:hover { background: var(--ink); color: #fff; }
 #bar .mic[aria-pressed="true"] { background: #c23c1c; }
 #bar .voice.on { background: var(--ink); color: #fff; }
-
-#map { position: fixed; inset: 0; overflow: auto; padding: 22px 22px 76px; background: rgb(228 235 232 / 0.97); display: grid; align-items: center; }
-.plan { display: grid; width: min(1200px, 100%); margin: auto; border-radius: 6px; background: #fff; }
-.elevator { justify-self: end; padding: 3px 14px; border-radius: 4px 4px 0 0; background: #dbe4e0; font-size: 12px; font-weight: 650; color: var(--quiet); }
-.podium { z-index: 1; justify-self: center; align-self: start; margin-top: 4px; padding: 5px 16px 6px; border-radius: 4px; background: #8d5c3a; color: #fff; font-weight: 650; }
-.podium:hover { background: #7a4d2f; }
-.area { display: flex; flex-direction: column; gap: 1px; min-height: 96px; padding: 6px; border-radius: 4px; background: #edf3f0; }
-.area button { padding: 4px 6px; border-radius: 4px; }
-.area .enter { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: 15px; }
-.area .enter b { flex: 1 1 0; min-width: min-content; font-weight: 700; line-height: 1.15; }
-.area .enter img { width: 30px; height: 30px; }
-.area .person { display: grid; grid-template-columns: 14px 1fr; gap: 7px; font-size: 13px; line-height: 1.25; }
-.area .person i { margin-top: 1px; }
-.area .person small { font-size: 12px; color: var(--mood-ink); white-space: nowrap; }
-.you { padding: 1px 8px; border-radius: 10px; background: var(--ink); color: #fff; font-size: 12px; font-weight: 650; white-space: nowrap; }
-.you.afoot { position: relative; z-index: 1; justify-self: start; align-self: start; width: max-content; translate: -50% -50%; }
-.heading { display: inline-block; margin-right: 4px; font-size: 9px; }
-.enter .you { margin-left: auto; }
 
 /* A conversation: what they say in a bubble, your line under it, and the two ways out where the bar was. */
 #panel {
@@ -234,7 +219,7 @@ body:not([data-mode="paused"]) #how { display: none; }
 /* The reaction wheel. Its own middle is at 0, 0. */
 #wheel { position: fixed; z-index: 4; left: 0; top: 0; width: 0; height: 0; transition: transform 0.42s cubic-bezier(0.2, 1.25, 0.35, 1); }
 #wheel:not(.open) { transition: transform 0.24s cubic-bezier(0.4, 0, 0.2, 1); }
-body:is([data-mode="people"], [data-mode="map"], [data-mode="menu"], [data-mode="settings"]) #wheel { visibility: hidden; }
+body:is([data-mode="people"], [data-mode="menu"], [data-mode="settings"]) #wheel { visibility: hidden; }
 #wheel svg { position: absolute; left: -250px; top: -250px; width: 500px; height: 500px; overflow: visible; pointer-events: none; filter: drop-shadow(0 6px 22px rgb(23 48 47 / 0.28)); }
 #wheel .wedge { transition: transform 0.16s cubic-bezier(0.2, 1.6, 0.4, 1), opacity 0.16s; }
 #wheel .wedge path { fill: var(--color); stroke: var(--color); stroke-linejoin: round; transition: fill 0.12s, stroke 0.12s; }
@@ -361,7 +346,6 @@ body:is([data-mode="people"], [data-mode="map"], [data-mode="menu"], [data-mode=
   #people { padding: 16px 8px; border-radius: 26px; }
   #people .row kbd { display: none; }
   #people .row { grid-template-columns: 44px 1fr auto; padding: 6px 8px; }
-  .plan { width: 680px; }
   #menu { max-width: calc(100vw - 16px); max-height: calc(100% - 90px); padding: 16px 16px 18px; border-radius: 26px; }
   .cards { gap: 10px; }
   .card, [data-kind="hire"] .card { width: calc(50% - 5px); padding: 14px 10px 16px; }
