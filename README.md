@@ -33,7 +33,7 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | `E` on the podium | Turn on the microphone. Every agent in the office is within earshot until you step down, so hold `V` to talk to all of them. |
 | `1` | Hold up your clipboard, or put it away. While you hold it, CPU and memory hang under every workspace's sign and over every agent in the area you're in. Look at an agent to see its processes. |
 | `E` at the radio | Next channel: Elevator, Bossa, On hold, Quiet, off. The radio is on your left as you come out of the elevator, and it plays all over the office. You can click it too. |
-| `,` | Settings, where you can change the hearing range |
+| `,`, or the gear in the corner | Settings, where you can change the hearing range |
 | `N` | Go to whoever has waited longest |
 | `M` | Open the map |
 | `H` | Hire a manager or an employee for the area you're in. Anywhere else, the assistant manager, who runs the entire office and reports to you, or a new branch. |
