@@ -27,8 +27,8 @@ const MOST_PIXELS = 1.5;
 const EYESIGHT = 18;
 /** As far as you can stand from the radio and still turn its dial. */
 const ARM = 3;
-/** As far as you can be from furniture and still take hold of it. */
-const GRASP = 3.2;
+/** As far as you can be from furniture and still take hold of it. You step up to it first. */
+const GRASP = 4.2;
 /** Nothing lower than this is in the way of anyone, and neither is anything less than this far in front of them. */
 const KNEE = 0.35, CLOSE = 0.3;
 const AT_MIC: Stand = { ...MIC, y: groundAt(MIC.x, MIC.z) };
@@ -184,6 +184,19 @@ export class World {
     const { ray } = this.rayTo(camera, { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight / 2 });
     return ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -height), new THREE.Vector3());
   }
+  /** Whether you can stand here and see that, with nobody's head in between. */
+  overlooks(spot: { x: number; z: number }, { x, z }: { x: number; z: number }) {
+    const [dx, dz] = [x - spot.x, z - spot.z];
+    const past = (hx: number, hz: number) => {
+      const t = Math.max(0, Math.min(1, ((hx - spot.x) * dx + (hz - spot.z) * dz) / (dx * dx + dz * dz)));
+      return Math.hypot(spot.x + dx * t - hx, spot.z + dz * t - hz) > 0.5;
+    };
+    return roomAround(this.solids, GIRTH, spot) && clear(spot.x, spot.z, x, z, this.dividers) && [...this.desks.values()].every(({ head, villager }) => {
+      const angle = villager.root.rotation.y; // asleep, their head hangs over the desk
+      return past(head.x, head.z) && past(head.x + Math.sin(angle) * 0.4, head.z + Math.cos(angle) * 0.4);
+    });
+  }
+  middleOf = (target: Target) => this.building.furniture.meshOf(target)!.getWorldPosition(new THREE.Vector3());
   topOf = ({ thing }: Target) => (onDesk(thing) ? DESK_TOP : 0);
 
   /** They panic from when you fire them until their session has really ended, and then up they go. */

@@ -436,6 +436,7 @@ function say(text: string, ongoing = false) {
 let destination: View | null = null;
 /** On foot if there's a clear way, otherwise through a blink of white. */
 async function travel(to: View) {
+  grab.drop();
   if (player.stroll(to)) return;
   const already = destination !== null;
   destination = to;

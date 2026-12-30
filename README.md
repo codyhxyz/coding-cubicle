@@ -29,6 +29,7 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | `E` or click, pointing at an agent or their bubble | Go to them, see what they need from you and what that holds up, and start typing. `Enter` sends it. |
 | `R` | Open the reaction wheel. Hold it, flick the mouse and let go, or tap it and click. |
 | `B` | See who's blocked and what it holds up, longest wait first |
+| `G` | Grab the furniture you're looking at, and put it down again. It goes where you go, and `R` turns it. A mug or a keepsake goes where you look. |
 | Hold `V` | Talk out loud to the agent you're with or looking at, or else the nearest one within 5 metres. It's sent when you let go. |
 | Hold `Shift` + `V` | Talk to every agent within 5 metres, and the one you're looking at. You can add or let go of `Shift` while you talk. Whoever will get it lights up. |
 | `E` on the podium | Turn on the microphone. Every agent in the office is within earshot until you step down, so hold `V` to talk to all of them. |
@@ -77,7 +78,7 @@ If an agent is stopped at an approval, a thumb picks its plain "Yes" or its "No"
 | Asleep | Nothing needed |
 | Lost in grey cloud | herdr can't tell |
 
-Every herdr workspace has its own patch of carpet, and nobody ever changes desks. Managers sit at the wooden ones. Talk to them to get a report or hand out work; when an agent is fired they get a post-mortem to review. [How it works](docs/how-it-works.md).
+Every herdr workspace has its own patch of carpet, everyone there has a cubicle of their own, and nobody ever changes desks. Press `G` to rearrange the place: cubicles with whoever is in them, boards, plants, the mug on a desk. It all stays on its own carpet. Managers sit at the wooden ones. Talk to them to get a report or hand out work; when an agent is fired they get a post-mortem to review. [How it works](docs/how-it-works.md).
 
 ## Limits
 

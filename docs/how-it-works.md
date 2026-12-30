@@ -58,7 +58,9 @@ The numbers mean what they mean in Activity Monitor. 100% CPU is one core, and m
 
 ## Seats
 
-A new section takes the free area nearest the elevator, a hire takes the first free desk in their section's area, and a section with more than six people gets a second area. Its manager sits at the end of the table, and the assistant manager by the elevator. The floor grows away from the elevator as areas are needed. The rules are in `bridge/seating.ts` and the floor plan in `bridge/floor.ts`.
+A new section takes the free area nearest the elevator, a hire takes the first free desk in their section's area, and a section with more than six people gets a second area. Its manager sits at the east end, and the assistant manager by the elevator. The floor grows away from the elevator as areas are needed. The rules are in `bridge/seating.ts` and the floor plan in `bridge/floor.ts`.
+
+Where the furniture stands is in `bridge/layout.ts`, and only what you've moved is saved, in `data/seating.json`. The page and the bridge go by the same rules: furniture has to fit on its area's carpet, what's on a desk has to fit on that desk, and nothing can stand in anything else. Someone new gets the nearest free spot if you've put something where their desk would go. If there's none left, that area goes back to how it was at first.
 
 ## The lock
 

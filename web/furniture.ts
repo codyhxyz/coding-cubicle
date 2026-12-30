@@ -17,7 +17,7 @@ export type Grip = { w: number; d: number; ahead: number; y: number };
 const GRIPS: Record<Kind, Grip> = {
   desk: { w: 1.98, d: 0.84, ahead: 0.46, y: 0.82 },
   board: { w: 1.38, d: 0.14, ahead: 0, y: 0.82 },
-  emblem: { w: 0.6, d: 0.6, ahead: 0, y: 0.5 },
+  emblem: { w: 0.6, d: 0.6, ahead: 0, y: 0.6 },
   corner: { w: 0.62, d: 0.56, ahead: 0, y: 0.42 },
   keepsake: { w: 0.24, d: 0.2, ahead: 0, y: 0.1 },
   mug: { w: 0.12, d: 0.12, ahead: 0, y: 0.06 },
