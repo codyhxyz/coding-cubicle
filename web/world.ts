@@ -280,7 +280,11 @@ export class World {
   private emblem = (index: number) => this.pictureOf(`emblem${index}`, () => snap(this.renderer, new THREE.Mesh(emblemShape(index), solid), { at: [0, 0, 0], from: [2, 1.4, 8], reach: 1.65 }));
 
   portraitOf = (emblem: number) => this.emblem(emblem).url;
-  faceOf = (look: number) => this.pictureOf(`face${look}`, () => snap(this.renderer, bust(look), { at: [0, 1.42, 0], from: [1.2, 0.5, 8], reach: 0.86, px: 192 })).url;
+  private face = (look: number) => this.pictureOf(`face${look}`, () => snap(this.renderer, bust(look), { at: [0, 1.42, 0], from: [1.2, 0.5, 8], reach: 0.86, px: 192 }));
+  faceOf = (look: number) => this.face(look).url;
+  emblemOf = (emblem: number) => this.emblem(emblem).canvas;
+  /** Every living creature, and where they are right now. */
+  everyone = () => [...this.desks].map(([paneId, { worker, villager, head }]) => ({ paneId, x: head.x, z: head.z, face: this.face(worker.look).canvas, chicks: villager.brood }));
   deskOf = (manager: boolean) =>
     this.pictureOf(`desk${manager}`, () => {
       const seat = chair(manager ? "#7a3b34" : "#46607e", manager).translate(...([SEAT[0], 0, SEAT[2]] as const));
