@@ -184,9 +184,11 @@ const zone = () => {
 function openMenu(kind: "hire" | "fire") {
   if (menu.kind === kind) return resume();
   const here = zone();
+  const suspect = watching(); // before the menu takes your eyes off them
   player.stop();
   enter("menu");
-  menu[kind](town, here);
+  if (kind === "fire" && suspect) menu.confirm(suspect, town.sections.find((s) => s.id === suspect.sectionId)!);
+  else menu[kind](town, here);
 }
 
 /** Hired a moment ago, and where you stood when you did it. */
@@ -217,10 +219,12 @@ function greet() {
 
 async function fire(worker: Worker) {
   resume();
+  world.doom(worker.paneId, true);
   try {
     await post("/fire", { paneId: worker.paneId });
     say(`Fired: ${goalOf(worker)}`);
   } catch (error) {
+    world.doom(worker.paneId, false);
     say(`Nobody was fired: ${(error as Error).message}`);
   }
 }
@@ -258,10 +262,13 @@ async function speak(crowd: boolean) {
   }
 }
 
+/** Everyone in range, and whoever you're looking straight at, however far away they are. */
+const earshot = () => [...new Set([...world.within(settings.hearing, player.camera), ...(aimed ? [aimed] : [])])];
+
 /** Keeps up with who hears you, while you hold the key. */
 function reach() {
   if (!speech || speech.release.signal.aborted) return;
-  const hears = audience(town.workers, speech, world.within(settings.hearing, player.camera)).hears.map((w) => w.paneId);
+  const hears = audience(town.workers, speech, earshot()).hears.map((w) => w.paneId);
   if (hears.join() === speech.hears.join()) return;
   speech.hears = hears;
   showReach();
@@ -274,7 +281,7 @@ function showReach() {
 
 const LISTENING = "Listening: ";
 function listening() {
-  const { hears, busy } = audience(town.workers, speech!, world.within(settings.hearing, player.camera));
+  const { hears, busy } = audience(town.workers, speech!, earshot());
   const left = busy.length ? `. ${agents(busy.length)} at a prompt won't hear this` : "";
   return LISTENING + (speech!.crowd ? agents(hears.length) + left : hears.map(goalOf).join());
 }
@@ -508,7 +515,7 @@ function frame(ms: number) {
   const here = world.areaBy(player);
   if (clipboard.held && here !== clipboard.at) showLoad();
   const hears = speech?.hears ?? [];
-  const shown = seen.filter((s) => (onFoot() && ((s.area === here && !clipboard.covers(s)) || s.paneId === aimed)) || (hears.includes(s.paneId) && s.paneId !== picked));
+  const shown = seen.filter((s) => (onFoot() && ((s.area === here && !s.behind && !clipboard.covers(s)) || s.paneId === aimed)) || (hears.includes(s.paneId) && s.paneId !== picked));
   labels.frame(dt, shown, town.workers, aimed, hears, canvas.clientWidth, clipboard);
   const engaged = picked ?? (speech && !speech.crowd ? speech.to : null) ?? (aimed && world.distanceTo(aimed, player.camera) < HELLO ? aimed : null);
   // With reduced motion everyone holds one pose, already settled.

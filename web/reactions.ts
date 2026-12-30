@@ -9,10 +9,12 @@ export const REACTIONS = [
   { id: "up", label: "Yes", says: "👍 Yes, go ahead.", color: "#2e7d5b" },
   { id: "clap", label: "Nice work", says: "👏 Nice work!", color: "#a87412" },
   { id: "point", label: "Keep going", says: "👉 Keep going.", color: "#2a5fa8" },
+  { id: "you", label: "You do it", says: "🫵 You do it. Don't leave it for me.", color: "#5b7a1e" },
   { id: "shrug", label: "Your call", says: "🤷 Your call. Pick what you think is best and keep going.", color: "#6d55a0" },
   { id: "down", label: "No", says: "👎 No, don't do that.", color: "#c23c1c" },
   { id: "pinch", label: "Shorter", says: "🤏 Too long. Tell me again in one or two short sentences.", color: "#b85a1e" },
-  { id: "stop", label: "Hold on", says: "✋ Hold on. Stop there and wait for me.", color: "#a3195b" },
+  { id: "stop", label: "Stop", says: "✋ Stop. Wait for me.", color: "#a3195b" },
+  { id: "out", label: "Get out", says: "🚪 You're done here. Stop now, leave everything as it is, and don't start anything else.", color: "#5a4a42" },
   { id: "wave", label: "Status?", says: "👋 How's it going? Tell me in one short line.", color: "#1f7f88" },
 ] as const;
 

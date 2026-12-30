@@ -2,8 +2,8 @@ import type { Usage, Vitals, Worker } from "../bridge/types.ts";
 import { cpuShare, cpuText, HOG, memoryShare, memoryText } from "./load.ts";
 import { el, goalOf, lineFor, MOODS, needsYou, roleTag, span } from "./words.ts";
 
-/** Someone in plain view, and where the top of their head is on screen. */
-export type Sighting = { paneId: string; area: number; x: number; y: number; away: number };
+/** Someone you can see, and where the top of their head is on screen. `behind` a divider, that's all of them there is to see. */
+export type Sighting = { paneId: string; area: number; x: number; y: number; away: number; behind: boolean };
 export type Box = { x: number; y: number; w: number; h: number };
 
 const GAP = 5;

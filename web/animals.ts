@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { both, merge, piece, shapes, type Layer, type Paint, type Piece, type Vec } from "./kit.ts";
+import { both, merge, piece, placed, shapes, type Layer, type Paint, type Piece, type Vec } from "./kit.ts";
 
 /**
  * Who the villagers are. A head is a sphere pushed into shape by a function of direction,
@@ -307,6 +307,23 @@ export const armShape = ({ coat, outfit }: Look) =>
     piece(capsule, fur(coat.fur), { at: [0, -0.24, 0], size: [0.062, 0.1, 0.062] }),
     piece(ball, fur(coat.fur, 0.94), { at: [0, -0.37, 0], size: [0.092, 0.088, 0.092] }),
   ]);
+
+/** Their outline, flat on the ground with its head to the north: arms and legs out, and whatever sticks out of them sticking out sideways. */
+export function outlineShape(who: Look, ink: Paint) {
+  const beaked = who.species.mouth === null; // a beak only shows from the side
+  const tail = tailShape(who);
+  const shape = merge([
+    placed(headShape(who), [0, 1.1, 0], beaked ? 1.2 : 0),
+    bodyShape(who),
+    ...both((s) => [
+      armShape(who).rotateZ(1.6 * s).translate(0.23 * s, 0.63, 0),
+      piece(capsule, ink, { at: [0.19 * s, 0.02, 0], size: [0.1, 0.13, 0.1], turn: [0, 0, 0.4 * s] }),
+    ]),
+    ...(tail ? [placed(tail, [-0.22, 0.24, 0], Math.PI / 2)] : []),
+  ]);
+  const flat = piece(shape, ink);
+  return flat.applyMatrix4(new THREE.Matrix4().makeRotationX(-Math.PI / 2)).translate(0, 0, 0.9).scale(1, 0.01, 1);
+}
 
 /** Expressions, in the order they sit in the face picture. */
 export const FACES = ["open", "blink", "asleep", "asking", "happy", "blank"] as const;
