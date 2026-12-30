@@ -1,11 +1,17 @@
-import type { Rect } from "../bridge/floor.ts";
+import { groundAt, type Rect, type Solid } from "../bridge/floor.ts";
 
 /** How much room you take up. */
 export const GIRTH = 0.32;
 
-/** Slide out of anything you've walked into. */
-export function keepClear(x: number, z: number, solids: Rect[]): { x: number; z: number } {
-  for (const { x0, z0, x1, z1 } of solids) {
+/** Your feet are over something once they're this close to its top, and on it once you're this much further than touching it. */
+const TOE = 0.02, HOLD = 0.03;
+const under = ({ top = Infinity }: Solid, feet: number) => top <= feet + TOE;
+
+/** Slide out of anything you've walked into. What your feet are above isn't in your way. */
+export function keepClear(x: number, z: number, solids: Solid[], feet = 0): { x: number; z: number } {
+  for (const solid of solids) {
+    if (under(solid, feet)) continue;
+    const { x0, z0, x1, z1 } = solid;
     const [nx, nz] = [Math.max(x0, Math.min(x, x1)), Math.max(z0, Math.min(z, z1))];
     const [dx, dz] = [x - nx, z - nz];
     const away = Math.hypot(dx, dz);
@@ -22,6 +28,12 @@ export function keepClear(x: number, z: number, solids: Rect[]): { x: number; z:
     z = outZ;
   }
   return { x, z };
+}
+
+/** How high what you're standing on is, or what you'd land on. */
+export function standingOn(x: number, z: number, solids: Solid[], feet: number) {
+  const tops = solids.filter((solid) => under(solid, feet) && Math.hypot(x - Math.max(solid.x0, Math.min(x, solid.x1)), z - Math.max(solid.z0, Math.min(z, solid.z1))) < GIRTH - HOLD);
+  return Math.max(groundAt(x, z), ...tops.map(({ top }) => top!));
 }
 
 /** Whether a straight line meets nothing. `margin` widens everything, to ask if a person fits and not just a glance. */

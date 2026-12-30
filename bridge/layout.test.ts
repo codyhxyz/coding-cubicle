@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
-import { AREAS, areaAt, DESKS, FRONT_DESK, inside, MANAGER } from "./floor.ts";
-import { fits, footprint, from, into, keyOf, onDesk, onFloor, placeOf, slide, standing, tidy, turn, type Layout, type Plan } from "./layout.ts";
+import { GIRTH, keepClear, standingOn } from "../web/walk.ts";
+import { AREAS, areaAt, DESKS, FRONT_DESK, hallFor, inside, MANAGER, wallsOf } from "./floor.ts";
+import { fits, footprint, from, furniture, into, keyOf, onDesk, onFloor, placeOf, roomAround, seatsOf, slide, solidsOf, standing, tidy, turn, type Layout, type Plan } from "./layout.ts";
 import { Seating } from "./seating.ts";
 
 const FULL = [...DESKS.map((_, desk) => desk), MANAGER];
@@ -88,4 +89,36 @@ test("the office turns down what isn't there, what doesn't fit and what isn't a 
   for (const [area, thing, place] of [[0, "desk4", at], [3, "board", at], [0, "piano", at], [0, "keepsake9", at], [0, "corner0", { ...at, x: 6 }], [0, "corner0", placeOf({}, 0, "desk0")], [0, "corner0", { ...at, x: NaN }], [0, "corner0", { ...at, x: 4, turn: 0.5 }]] as const)
     expect(() => seating.move(area, thing, place)).toThrow();
   expect(seating.layout).toEqual({});
+});
+
+test("you land on furniture from above, bump into it from below, and get off anywhere", () => {
+  const desk = solidsOf(0, "desk0", placeOf({}, 0, "desk0")).find(({ top }) => top === 0.62)!;
+  const [x, z] = [(desk.x0 + desk.x1) / 2, (desk.z0 + desk.z1) / 2];
+  expect(standingOn(x, z, [desk], 0)).toBe(0);
+  expect(standingOn(x, z, [desk], 0.62)).toBe(0.62);
+  expect(standingOn(x, desk.z1 + 1, [desk], 0.62)).toBe(0);
+  expect(keepClear(x, z, [desk], 0.62)).toEqual({ x, z });
+  expect(keepClear(x, z, [desk], 0.3)).not.toEqual({ x, z });
+  // Touching it isn't being on it, or jumping beside it would put you up there.
+  expect(standingOn(x, desk.z1 + GIRTH - 1e-9, [desk], 1)).toBe(0);
+  // Nobody stands on whoever works there.
+  expect(solidsOf(0, "desk0", placeOf({}, 0, "desk0")).filter(({ top }) => top === undefined)).toHaveLength(1);
+});
+
+test("you can sit in every armchair and get up again, whichever way it's turned", () => {
+  let chairs = 0;
+  for (const area of [FRONT_DESK, ...AREAS.keys()]) for (const quarter of [0, 1, 2, 3]) {
+    const layout: Layout = {};
+    for (const thing of ["corner0", "corner1"]) layout[keyOf(area, thing)] = { ...placeOf({}, area, thing), turn: quarter };
+    const plan = planOf(area, layout);
+    const solids = [...wallsOf(hallFor([area])), ...furniture([plan])];
+    for (const { x, z, yaw, top, exits } of seatsOf(plan)) {
+      chairs++;
+      expect(standingOn(x, z, solids, top)).toBe(top);
+      expect(exits.some((exit) => roomAround(solids, GIRTH * 0.95, exit))).toBe(true);
+      // The first way out is straight ahead of you.
+      expect((exits[0]!.x - x) * Math.sin(yaw) - (exits[0]!.z - z) * Math.cos(yaw)).toBeCloseTo(0.8);
+    }
+  }
+  expect(chairs).toBeGreaterThan(100);
 });

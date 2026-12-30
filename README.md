@@ -23,7 +23,8 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | Do this | To |
 |---|---|
 | `W` `A` `S` `D` and the mouse | Walk and look. Hold `Shift` to run. |
-| `Space` | Jump |
+| `Space` | Jump, also onto chairs, desks, filing cabinets and the walls of a cubicle |
+| `E` or click, pointing at an armchair | Sit down in it. `E` again gets you up, and so does walking off. |
 | Hold `C` or `Z` | Zoom in. Whoever you point at can be clicked and can hear you, however far away they are. |
 | Point at an agent, or their bubble | See what they need from you, even if that's nothing. From outside their area you only see their goal, unless you zoom in. |
 | `E` or click, pointing at an agent or their bubble | Go to them, see what they need from you and what that holds up, and start typing. `Enter` sends it. |
