@@ -42,6 +42,15 @@ const START: View = { x: ELEVATOR.x, z: ELEVATOR.z - 1, yaw: 0, pitch: -0.03 };
 const HELLO = 3.6;
 const CALM_FPS = 30;
 
+/** You've walked here before, so you know how. Then the card with all the keys never comes back, only the line that says to click. */
+const WALKED = "walked";
+document.body.classList.toggle("walked", localStorage.getItem(WALKED) !== null);
+document.body.dataset.mode = "paused"; // not before that's known, or the whole card flashes by
+function knowsHow() {
+  document.body.classList.add("walked");
+  localStorage.setItem(WALKED, "yes");
+}
+
 // Signs and screens are painted with this font, so it has to be here first.
 await Promise.all([500, 600, 700, 800].map((weight) => document.fonts.load(`${weight} 20px "Archivo Variable"`)));
 
@@ -129,7 +138,8 @@ function enter(next: Mode) {
 /** Back on your feet, from anywhere. */
 function resume() {
   enter("walking");
-  if (!fingers) player.lock().catch(() => enter("paused")); // refused: the card stays up and says so
+  if (fingers) knowsHow();
+  else player.lock().catch(() => enter("paused")); // refused: the card stays up and says so
 }
 
 /** When you last walked up to someone. The second half of a double click comes right after, and shouldn't walk you off again. */
@@ -608,7 +618,7 @@ let locked = false;
 function followLock() {
   if (player.locked === locked) return;
   locked = player.locked;
-  if (locked) document.body.classList.add("walked"); // they know how now, so the card gets short
+  if (locked) knowsHow();
   if (locked && mode === "paused") enter("walking");
   if (locked && mode !== "walking") player.stop(); // you opened something before the browser was done
   if (!locked && mode === "walking") enter("paused");
