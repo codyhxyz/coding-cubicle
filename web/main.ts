@@ -256,6 +256,11 @@ async function fire(worker: Worker) {
 const onFoot = () => mode === "walking" || mode === "paused";
 /** Close enough to turn the dial, and looking at it. Not from the podium, where E is the microphone. */
 const atRadio = () => (onFoot() && !onStage ? world.radioAt(player.camera) : null);
+/** What a click or E does with whatever you're looking at. */
+function use() {
+  if (atRadio()) muzak.next();
+  else if (aimed) visit(aimed);
+}
 /** Whoever would hear you if you spoke now: who you're with, else who you're looking at, else the nearest. */
 let near: string | null = null;
 /**
@@ -275,6 +280,7 @@ function followStage() {
   if (world.live && !up && !speech) toggleMic();
   if (up === onStage) return;
   onStage = up;
+  keys.firstElementChild!.replaceChildren(...(up ? ["Click to talk"] : ["Press ", el("kbd", {}, "E"), " to talk"])); // up here E is the microphone
   if (up && !world.live && onFoot()) say(fingers ? "Turn on the microphone, and everyone hears you" : "Press E to turn on the microphone");
   drawBar();
 }
@@ -464,9 +470,12 @@ document.addEventListener("keydown", (event) => {
   if (event.code === "KeyB") queue.open ? resume() : openQueue();
   if (event.code === "KeyM") map.open ? resume() : openMap();
   if (event.code === "KeyV") speak(event.shiftKey);
-  if (event.code === "KeyE" && onStage && onFoot()) toggleMic();
+  if (event.code === "KeyE") {
+    event.preventDefault(); // or it's the first letter you write to them
+    if (onStage && onFoot()) toggleMic();
+    else use();
+  }
   if (event.code === "Comma") toggleSettings();
-  if (event.code === "KeyE" && atRadio()) muzak.next();
   if (event.code === "KeyH") openMenu("hire");
   if (event.code === "KeyF") openMenu("fire");
   const digit = Number(event.code.match(/^(?:Digit|Numpad)([1-9])$/)?.[1]);
@@ -521,8 +530,7 @@ if (fingers) {
   canvas.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     if (!player.locked) resume();
-    else if (atRadio()) muzak.next();
-    else if (aimed) visit(aimed);
+    else use();
   });
 }
 
