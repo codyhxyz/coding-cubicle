@@ -50,7 +50,7 @@ let arrived = false;
 
 const world = new World(canvas);
 const labels = new Labels($("labels"));
-const panel = new Panel($("panel"), { close: resume, word: haveWord });
+const panel = new Panel($("panel"), { say, talk: (event) => speak(event.shiftKey) });
 const queue = new Queue($("queue"), { portraitOf: world.portraitOf, visit, close: resume });
 const map = new FloorMap($("map"), {
   portraitOf: world.portraitOf,
@@ -111,19 +111,24 @@ function resume() {
   if (!fingers) player.lock().catch(() => enter("paused")); // refused: the card stays up and says to click
 }
 
+/** When you last walked up to someone. The second half of a double click comes right after, and shouldn't walk you off again. */
+let metAt = 0;
+const DOUBLE_CLICK_MS = 500;
+
 function visit(paneId: string) {
   player.stop();
   picked = paneId;
+  metAt = performance.now();
   enter("talking");
   travel(world.meet(paneId, panel.box));
 }
 
-/** They have your attention, and now you want theirs. */
-function haveWord() {
-  panel.chat();
+/** What they say takes more room, or less, so look up or down a little. */
+new ResizeObserver(() => {
+  if (!picked) return;
   placeWheel();
-  travel(world.meet(picked!, panel.box)); // the panel just grew
-}
+  if (!destination) player.stroll(world.meet(picked, panel.box));
+}).observe(panel.el);
 
 /** Whoever would see what your paws do: who you're with, or who you're looking straight at. */
 const watching = () => town.workers.find((w) => w.paneId === (picked ?? aimed)) ?? null;
@@ -140,20 +145,18 @@ async function react(reaction: Reaction) {
   }
 }
 
-/** The part of the screen the panel leaves open. */
-function free() {
-  const [w, h] = [canvas.clientWidth, canvas.clientHeight];
-  const { box } = panel;
-  if (mode !== "talking") return { x: 0, y: 0, w, h };
-  return box.w > w / 2 ? { x: 0, y: 0, w, h: box.y } : { x: 0, y: 0, w: box.x, h };
-}
+/** The part of the screen a conversation leaves open. */
+const free = () => ({ x: 0, y: 0, w: canvas.clientWidth, h: mode === "talking" ? panel.box.y : canvas.clientHeight });
 
-/** In the bottom right corner of whatever is open, or above the bar or the clipboard where one is in the way. */
+/** The wheel opens over someone's face. When what they say leaves less than this, it covers a bit of that too, or you couldn't read it. */
+const WHEEL_ROOM = 390;
+/** In your line of a conversation. On foot it's in the bottom right corner, or above the bar or the clipboard where one is in the way. */
 function placeWheel() {
   const space = free();
+  if (mode === "talking") return wheel.place(panel.dock, { ...space, h: Math.min(canvas.clientHeight, Math.max(space.h, WHEEL_ROOM)) });
   const x = space.w - 50;
   const floor = bar.offsetLeft + bar.offsetWidth > x - 40 ? bar.offsetTop : space.h;
-  wheel.place({ x, y: Math.min(floor, space.h, onFoot() ? clipboard.top : space.h) - 50 }, space);
+  wheel.place({ x, y: Math.min(floor, space.h, onFoot() ? clipboard.top : space.h) - 50, size: 65 }, space);
 }
 
 function openQueue() {
@@ -359,18 +362,24 @@ function widen(crowd: boolean) {
   else narrowing = setTimeout(change, 300);
 }
 
-/** In the reply box V is a letter, unless the box is empty and you hold it. */
+/** With someone, letters are words. Hold one of these while you haven't written any, and it does what it does on foot. */
+const HOLDS: Record<string, (event: KeyboardEvent) => void> = {
+  KeyV: (event) => speak(event.shiftKey),
+  KeyR: () => wheel.press(),
+  KeyN: goNext,
+};
 let holding: Timer | undefined;
-function holdToTalk(event: KeyboardEvent) {
-  const box = event.target;
+/** Whichever has done that. It types nothing until it's up. */
+let held: string | null = null;
+function hold(event: KeyboardEvent) {
   if (event.key === "Shift" || event.repeat) return;
   clearTimeout(holding);
-  if (event.code !== "KeyV" || event.metaKey || event.ctrlKey || event.altKey || mode !== "talking") return;
-  if (!(box instanceof HTMLTextAreaElement) || box.value) return;
+  const act = HOLDS[event.code];
+  if (!act || event.metaKey || event.ctrlKey || event.altKey || !panel.blank) return;
   holding = setTimeout(() => {
-    box.value = "";
-    box.dispatchEvent(new Event("input")); // so it isn't kept as a draft either
-    speak(event.shiftKey);
+    held = event.code;
+    panel.clear();
+    act(event);
   }, 300);
 }
 
@@ -380,7 +389,6 @@ function pickable({ prompt }: Worker) {
 }
 
 function hush() {
-  clearTimeout(holding);
   reach(); // whoever is lit now is who gets it
   speech?.release.abort();
 }
@@ -412,16 +420,24 @@ function next(): Worker | undefined {
   return [...blocked, ...finished].find((w) => w.paneId !== picked);
 }
 
+function goNext() {
+  const worker = next();
+  if (worker) visit(worker.paneId);
+}
+
 function drawBar() {
   const worker = next();
   const section = town.sections.find((s) => s.id === worker?.sectionId);
   const focused = [...bar.querySelectorAll("button")].indexOf(document.activeElement as HTMLButtonElement);
   const waiting = town.workers.filter(needsYou).length;
-  const buttons = [
-    ...(worker && section ? [el("button", { className: "next", onclick: () => visit(worker.paneId) },
-      el("kbd", {}, "N"),
-      el("img", { src: world.portraitOf(section.emblem), alt: "" }),
-      el("span", {}, el("b", {}, section.name), el("small", {}, `${needsYou(worker) ? "waiting" : "finished"}${worker.since ? ` ${span(worker.since)}` : ""}`)))] : []),
+  const onward = worker && section ? [el("button", { className: "next", onclick: goNext },
+    el("kbd", {}, mode === "talking" && typing() ? "Hold N" : "N"),
+    el("img", { src: world.portraitOf(section.emblem), alt: "" }),
+    el("span", {}, el("b", {}, section.name), el("small", {}, `${needsYou(worker) ? "waiting" : "finished"}${worker.since ? ` ${span(worker.since)}` : ""}`)))] : [];
+  if (worker && onward[0]) onward[0].dataset.mood = worker.mood;
+  // With someone, there is only leaving them, or going on to the next.
+  const buttons = mode === "talking" ? [el("button", { onclick: resume }, el("kbd", {}, "Esc"), "Walk away"), ...onward] : [
+    ...onward,
     el("button", { onclick: () => (queue.open ? resume() : openQueue()) }, el("kbd", {}, "B"), waiting ? `${waiting} blocked` : "Blocked"),
     el("button", { onclick: () => (map.open ? resume() : openMap()) }, el("kbd", {}, "M"), "Map"),
     el("div", { className: "pair" },
@@ -431,8 +447,8 @@ function drawBar() {
     ...(onStage && onFoot() ? [el("button", { className: "mic", onclick: toggleMic, ariaPressed: String(world.live) }, el("kbd", {}, "E"), "Microphone")] : []),
     ...(speech || near ? [el("button", { className: `voice${speech ? " on" : ""}`, onpointerdown: (event: PointerEvent) => speak(event.shiftKey) }, el("kbd", {}, "V"), talkText())] : []),
   ];
-  if (worker) buttons[0]!.dataset.mood = worker.mood;
   bar.replaceChildren(...buttons);
+  panel.hear(speech && talkText());
   bar.querySelectorAll("button")[focused]?.focus();
   placeWheel();
 }
@@ -449,16 +465,12 @@ function redraw() {
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Shift") widen(true);
-  if (event.code === "KeyV" && speech) event.preventDefault(); // or it types itself while you talk
-  holdToTalk(event);
+  if (event.code === held) return event.preventDefault();
+  hold(event);
   if (event.key === "Escape" && mode === "menu" && menu.back()) return;
   if (event.key === "Escape" && (mode === "talking" || mode === "queue" || mode === "map" || mode === "menu" || mode === "settings")) return resume();
   if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || typing()) return;
   if (event.code === "KeyR" && (onFoot() || mode === "talking")) wheel.press();
-  if (event.code === "Enter" && mode === "talking" && !panel.chatting && document.activeElement?.tagName !== "BUTTON") {
-    event.preventDefault(); // or it sends an empty line
-    haveWord();
-  }
   if (event.code === "KeyB") queue.open ? resume() : openQueue();
   if (event.code === "KeyM") map.open ? resume() : openMap();
   if (event.code === "KeyV") speak(event.shiftKey);
@@ -472,26 +484,31 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault(); // or the 2 lands in the name box
     menu.press(digit);
   } else if (digit && mode === "queue") {
+    event.preventDefault(); // or it's the first thing you say to them
     queue.press(digit);
   } else if (digit === 1) {
     event.preventDefault();
     toggleClipboard();
   }
   if (event.code === "KeyN") {
-    const worker = next();
-    if (!worker) return;
-    event.preventDefault(); // or the N lands in the reply box
-    visit(worker.paneId);
+    event.preventDefault(); // or it's the first thing you say to them
+    goNext();
   }
 });
 
 document.addEventListener("keyup", (event) => {
+  clearTimeout(holding);
+  if (event.code === held) held = null;
   if (event.code === "KeyV") hush();
   if (event.key === "Shift") widen(false);
 });
 addEventListener("pointerup", hush);
 addEventListener("pointercancel", hush);
-addEventListener("blur", hush);
+addEventListener("blur", () => {
+  clearTimeout(holding);
+  held = null;
+  hush();
+});
 
 /** Music from the moment you walk in. On the way up, because a finger touching down doesn't count as a yes to sound yet. */
 const strikeUp = () => mode !== "paused" && navigator.userActivation.hasBeenActive && muzak.start();
@@ -516,6 +533,7 @@ if (fingers) {
 } else {
   canvas.addEventListener("pointerdown", (event) => {
     event.preventDefault();
+    if (mode === "talking" && performance.now() - metAt < DOUBLE_CLICK_MS) return;
     if (!player.locked) resume();
     else if (atRadio()) muzak.next();
     else if (aimed) visit(aimed);

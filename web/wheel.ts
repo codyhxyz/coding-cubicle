@@ -2,7 +2,7 @@ import { REACTIONS, type Gesture, type Reaction } from "./reactions.ts";
 import { el } from "./words.ts";
 
 /**
- * The reaction wheel. Closed, it's a pinwheel turning by itself in a corner. Open, it blooms where you're looking and you
+ * The reaction wheel. Closed, it's a pinwheel turning by itself, in your line of a conversation or else in a corner. Open, it blooms where you're looking and you
  * pick by direction, like a buy wheel: with the mouse given to your head it's a flick, otherwise you point.
  */
 
@@ -21,8 +21,6 @@ const NO = REACTIONS.findIndex(({ id }) => id === "down");
 const ANGLES = REACTIONS.map((_, i) => (i <= NO ? (i / NO) * 180 : 180 + ((i - NO) / (REACTIONS.length - NO)) * 180));
 /** The short way round from one angle to another. */
 const between = (from: number, to: number) => ((((to - from) % 360) + 540) % 360) - 180;
-/** Shut, it's this much of itself. */
-const SHUT = 0.13;
 /** Pixels of flick before it counts, and as far out as the cursor goes: onto the pictures, never off the wheel. */
 const DEAD = 26, LEASH = 184;
 /** Holding the key this long means letting go picks. */
@@ -64,7 +62,7 @@ export class Wheel {
   private travelled = 0;
   private pressed = 0;
   private bearing = 0;
-  private dock: Spot = { x: 0, y: 0, scale: SHUT };
+  private dock: Spot = { x: 0, y: 0, scale: 0 };
   private stage: Spot = { x: 0, y: 0, scale: 1 };
 
   constructor(private readonly el: HTMLElement, private readonly on: Handlers) {
@@ -81,6 +79,7 @@ export class Wheel {
     this.spin = this.turn();
     this.hub.onpointerenter = () => (this.spin.playbackRate = 5);
     this.hub.onpointerleave = () => (this.spin.playbackRate = 1);
+    this.hub.onmousedown = (event) => event.preventDefault(); // you may be in the middle of typing
     this.listen();
   }
 
@@ -90,9 +89,9 @@ export class Wheel {
     return spin;
   }
 
-  /** Where it rests, and where it would open. */
-  place(dock: { x: number; y: number }, free: { x: number; y: number; w: number; h: number }) {
-    this.dock = { ...dock, scale: SHUT };
+  /** Where it rests and how wide it is there, and where it would open. */
+  place(dock: { x: number; y: number; size: number }, free: { x: number; y: number; w: number; h: number }) {
+    this.dock = { x: dock.x, y: dock.y, scale: dock.size / SIZE };
     this.stage = { x: free.x + free.w / 2, y: free.y + free.h / 2, scale: Math.min(1, (Math.min(free.w, free.h) - 12) / (OUTER * 2 + 24)) };
     this.move();
   }

@@ -25,8 +25,7 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | `W` `A` `S` `D` and the mouse | Walk and look. Hold `Shift` to run. |
 | Hold `C` or `Z` | Zoom in. Whoever you point at can be clicked and can hear you, however far away they are. |
 | Look at an agent | See what they need from you, even if that's nothing |
-| Click an agent | Go to them and see their goal, what they need from you and what that holds up |
-| `Enter` | Have a word: the question, the facts you need to answer it, and a box to type in |
+| Click an agent | Go to them, see what they need from you and what that holds up, and start typing. `Enter` sends it. |
 | `R` | Open the reaction wheel. Hold it, flick the mouse and let go, or tap it and click. |
 | `B` | See who's blocked and what it holds up, longest wait first |
 | Hold `V` | Talk out loud to the agent you're with or looking at, or else the nearest one within 5 metres. It's sent when you let go. |
@@ -40,6 +39,8 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | `H` | Hire a manager or an employee for the area you're in. Anywhere else, the assistant manager, who runs the entire office and reports to you, or a new branch. |
 | `F` | Fire whoever you're with or looking at: `1` for yes, `2` for no. Looking at nobody, you get to pick. This ends their session at once. |
 | `Esc` | Walk away, or get your mouse back |
+
+With an agent, letters go into what you're writing. While you haven't written anything, hold `V`, `R` or `N` for a moment to talk, react or go to the next one.
 
 To talk with `V`, run `brew install whisper-cpp` and `bun run voice` once. The second one downloads a 574 MB speech model.
 
