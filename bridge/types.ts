@@ -9,6 +9,7 @@ export type Mood =
   | "blocked" // stopped at a prompt in the terminal: a question, an approval, a plan
   | "asking" // stopped, and the last message needs a decision from you
   | "finished" // stopped, unread, something to look at
+  | "reading" // just stopped, and it isn't clear yet whether they need you
   | "working"
   | "resting" // stopped, nothing needed
   | "unknown"; // herdr can't tell

@@ -1,7 +1,7 @@
 import type { Mood, Worker } from "../bridge/types.ts";
 import { shade } from "./animals.ts";
 import { both, merge, piece, placed, shapes, type Paint, type Piece, type Vec } from "./kit.ts";
-import { briefOf, goalOf } from "./words.ts";
+import { briefOf, goalOf, lineFor } from "./words.ts";
 
 /** Office furniture. Desks are in their own frame: chair at the origin, sitter facing +z, their right hand at -x. */
 
@@ -122,6 +122,7 @@ const SCREEN_INK: Record<Mood, [background: string, ink: string]> = {
   asking: ["#b93a1b", "#ffffff"],
   blocked: ["#8f1650", "#ffffff"],
   finished: ["#1d4f86", "#eaf4ff"],
+  reading: ["#2f4650", "#dbe8e8"],
   resting: ["#0e1d26", "#4f7280"],
   unknown: ["#40464a", "#c4cbcd"],
 };
@@ -147,6 +148,7 @@ export function drawScreen(canvas: HTMLCanvasElement, worker: Worker) {
   if (mood === "asking") say("Question for you", briefOf(worker).ask);
   else if (mood === "blocked") say("Needs your decision", briefOf(worker).ask);
   else if (mood === "finished") say("Finished", briefOf(worker).ask || goalOf(worker));
+  else if (mood === "reading") say("Just stopped", lineFor(worker));
   else if (mood === "resting") say("Nothing needed", goalOf(worker));
   else if (mood === "unknown") {
     for (let i = 0; i < 1400; i++) {

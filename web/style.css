@@ -8,6 +8,7 @@
   --asking: #c23c1c;
   --blocked: #a3195b;
   --finished: #2a5fa8;
+  --reading: #4d6b78;
   --working: #2e7d5b;
   --resting: #83938f;
   --unknown: #5b6164;
@@ -31,6 +32,7 @@ body:not([data-mode="walking"]) #aim { display: none; }
 [data-mood="asking"] { --mood: var(--asking); }
 [data-mood="blocked"] { --mood: var(--blocked); }
 [data-mood="finished"] { --mood: var(--finished); }
+[data-mood="reading"] { --mood: var(--reading); }
 [data-mood="working"] { --mood: var(--working); }
 [data-mood="resting"] { --mood: var(--resting); }
 [data-mood="unknown"] { --mood: var(--unknown); }
