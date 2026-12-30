@@ -23,7 +23,8 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | Do this | To |
 |---|---|
 | `W` `A` `S` `D` and the mouse | Walk and look. Hold `Shift` to run. |
-| `Space` | Jump |
+| `Space` | Jump, also onto chairs, desks, filing cabinets and the walls of a cubicle |
+| `E` or click, pointing at an armchair | Sit down in it. `E` again gets you up, and so does walking off. |
 | Hold `C` or `Z` | Zoom in. Whoever you point at can be clicked and can hear you, however far away they are. |
 | Point at an agent, or their bubble | See what they need from you, even if that's nothing. From outside their area you only see their goal, unless you zoom in. |
 | `E` or click, pointing at an agent or their bubble | Go to them, see what they need from you and what that holds up, and start typing. `Enter` sends it. |
@@ -33,7 +34,7 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | Hold `V` | Talk out loud to the agent you're with or looking at, or else the nearest one within 5 metres. It's sent when you let go. |
 | Hold `Shift` + `V` | Talk to every agent within 5 metres, and the one you're looking at. You can add or let go of `Shift` while you talk. Whoever will get it lights up. |
 | `E` on the podium | Turn on the microphone. Every agent in the office is within earshot until you step down, so hold `V` to talk to all of them. |
-| `1` | Hold up your clipboard, or put it away. While you hold it, CPU and memory hang under every workspace's sign and over every agent in the area you're in. Look at an agent to see its processes. |
+| `1`, or the clipboard in the corner | Hold up your clipboard, or put it away. While you hold it, CPU and memory hang under every workspace's sign and over every agent in the area you're in. Look at an agent to see its processes. |
 | `E` at the radio | Next channel: Elevator, Bossa, On hold, Quiet, off. The radio is on your left as you come out of the elevator, and it plays all over the office. You can click it too. |
 | `,`, or the gear in the corner | Settings, where you can change the hearing range |
 | Look at the map in the corner | See who sits where, how they're doing, where you are and which way you're facing. With your mouse free, click anyone or any area on it to go there. |

@@ -5,12 +5,15 @@
 
 export const AREA = { w: 10.4, d: 8.4 };
 export const WALL = 0.2;
+export const CEILING = 3.35;
 /** The aisle you arrive in, the ones between other areas, and the open floor in front of the elevator. */
 const MIDDLE = 3.6, AISLE = 2.6, FRONT = 7.4;
 /** This close to an area's carpet, you're at that area. In the middle of any aisle you're at none. */
 const AT = 1.1;
 
 export type Rect = { x0: number; z0: number; x1: number; z1: number };
+/** Something you bump into. With a `top` you can get on it, that high up. */
+export type Solid = Rect & { top?: number };
 export type Spot = { area: number; desk: number };
 
 export const ELEVATOR = { x: 0, z: AREA.d / 2 + FRONT };
