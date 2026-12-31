@@ -329,13 +329,18 @@ const listen = (to: Listeners, joined: (mine: ReadableStreamDefaultController<st
   return new Response(stream, { headers: { "content-type": "text/event-stream", "cache-control": "no-store" } });
 };
 
+/** Things being done for a page that hasn't heard back yet. */
+let underway = 0;
 const act = <Body>(run: (body: Body) => Promise<object | void>, read = (request: Request): Promise<any> => request.json()) => async (request: Request) => {
   const refused = guard(request);
   if (refused) return refused;
+  underway++;
   try {
     return Response.json((await run(await read(request))) ?? {});
   } catch (error) {
-    return Response.json({ error: (error as Error).message }, { status: 502 });
+    return Response.json({ error: (error as Error).message }, { status: 500 }); // not 502: Cloudflare puts a page of its own in place of those
+  } finally {
+    underway--;
   }
 };
 type Who = { paneId: string };
@@ -388,11 +393,12 @@ Bun.serve({
   },
 });
 
-/** Asked to stop, which is also how launchd restarts it, the office lets you finish what you're saying first. */
+/** Asked to stop, which is also how launchd restarts it, the office lets you finish what you're saying first, and finishes what it's doing, like hiring somebody. */
 process.on("SIGTERM", async () => {
   const talking = () => [...talkers.values()].some((until) => until > Date.now());
   if (talking()) console.log("Stopping as soon as nobody is talking");
-  while (talking()) await Bun.sleep(50);
+  while (talking() || underway) await Bun.sleep(50);
+  await Bun.sleep(100); // for the last reply to get out
   process.exit();
 });
 

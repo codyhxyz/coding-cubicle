@@ -33,6 +33,7 @@ export async function openGate({ host, port, office, keyFile }: { host: string; 
   const gate = Bun.serve<Line>({
     hostname: "127.0.0.1",
     port,
+    development: false, // or a mistake in here is shown as a page with the code around it
     idleTimeout: 0,
     async fetch(request, server) {
       const { pathname, search } = new URL(request.url);
