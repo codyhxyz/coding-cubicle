@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Coding Cubicle: a first-person office for your coding agents</title>
+    <meta name="description" content="Every coding agent you run gets a desk in a first-person office. Walk up to one, see what it needs from you and answer it. It runs on your own computer." />
+    <link rel="canonical" href="https://codingcubicle.codyh.xyz/" />
+    <meta name="theme-color" content="#e4ebe8" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://codingcubicle.codyh.xyz/" />
+    <meta property="og:title" content="Coding Cubicle" />
+    <meta property="og:description" content="A first-person office where every coding agent has a desk." />
+    <meta property="og:image" content="https://codingcubicle.codyh.xyz/og.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content="A cat in a striped shirt holding up a letter at its desk in an office" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header>
+      <video id="film" autoplay muted loop playsinline poster="./film.jpg" aria-label="Walking up to a mouse with a question, typing an answer, and giving a thumbs up">
+        <source src="./film.mp4" type="video/mp4" />
+      </video>
+      <div class="sign">
+        <h1>Coding Cubicle</h1>
+        <p>A first-person office where every coding agent you run has a desk.</p>
+        <a id="open" href="http://localhost:4747">Open my office</a>
+        <p id="status" role="status"></p>
+      </div>
+    </header>
+
+    <main>
+      <section>
+        <h2>Set it up</h2>
+        <p>The office runs on your own computer, a Mac or Linux, and this page opens it. You need <a href="https://bun.sh">Bun</a> and <a href="https://claude.com/claude-code">Claude Code</a>, signed in.</p>
+        <ol>
+          <li>
+            <h3>Get herdr</h3>
+            <p>Your agents run in <a href="https://herdr.dev/tui">herdr</a>, a terminal app that keeps them going. The second line lets the office read what they're working on.</p>
+            <div class="command"><pre>curl -fsSL https://herdr.dev/install.sh | sh
+herdr integration install claude</pre><button class="copy" type="button">Copy</button></div>
+          </li>
+          <li>
+            <h3>Start an agent</h3>
+            <p>Open <code>herdr</code> in a project and run <code>claude</code> in it. Every workspace you open there gets its own area in the office.</p>
+          </li>
+          <li>
+            <h3>Open the office</h3>
+            <p>Leave this running in another terminal. Then press “Open my office”, and allow this page to reach apps on your computer when your browser asks.</p>
+            <div class="command"><pre>git clone https://github.com/codyhxyz/coding-cubicle.git
+cd coding-cubicle
+bun install
+bun start</pre><button class="copy" type="button">Copy</button></div>
+          </li>
+        </ol>
+      </section>
+
+      <section>
+        <h2>What you do there</h2>
+        <p>You walk around with <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> and the mouse. An agent with a question holds up a letter, and one that's stopped at an approval holds up a stop sign. Point at anyone to see what they need from you. Press <kbd>E</kbd> to talk, and what you type goes straight to that agent.</p>
+        <p>You can also hold <kbd>V</kbd> to speak to them, give a thumbs up with your own paws, hire someone new, or take the elevator to the roof. The <a href="https://github.com/codyhxyz/coding-cubicle#getting-around">list of controls</a> has the rest.</p>
+      </section>
+
+      <section>
+        <h2>What stays on your computer</h2>
+        <p>Your office does. This page puts it in a frame, and your browser keeps the two apart, so the page can't see your agents or type to them. There's no account, and none of it goes through this site.</p>
+        <p>To write each agent's goal, the office sends the end of its conversation to Anthropic, through your own Claude Code. What you say out loud is turned into text on your computer.</p>
+        <p>You can also skip this page: the same office is at <a href="http://localhost:4747">localhost:4747</a>. In Safari the button takes you there, because Safari doesn't show it inside another page.</p>
+      </section>
+    </main>
+
+    <footer><a href="https://github.com/codyhxyz/coding-cubicle">Source on GitHub</a><span>AGPL-3.0. Not affiliated with herdr or Anthropic.</span></footer>
+
+    <iframe id="office" title="Your office" allow="microphone; autoplay; clipboard-write; fullscreen; loopback-network"></iframe>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

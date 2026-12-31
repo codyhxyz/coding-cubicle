@@ -23,6 +23,7 @@ import { carry, type Reaction } from "./reactions.ts";
 import { Settings } from "./settings.ts";
 import { sounds } from "./sounds.ts";
 import { Spectrum } from "./spectrum.ts";
+import { framedBySite } from "./front.ts";
 import { fingers, touch } from "./touch.ts";
 import { FastTravel } from "./travel.ts";
 import { Viewer } from "./viewer.ts";
@@ -60,6 +61,8 @@ function knowsHow() {
   document.body.classList.add("walked");
   localStorage.setItem(WALKED, "yes");
 }
+
+await framedBySite();
 
 // Signs and screens are painted with this font, so it has to be here first.
 await Promise.all([500, 600, 700, 800].map((weight) => document.fonts.load(`${weight} 20px "Archivo Variable"`)));

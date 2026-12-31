@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["bridge", "web", "demo"]
+  "include": ["bridge", "web", "demo", "site"]
 }

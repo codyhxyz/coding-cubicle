@@ -23,6 +23,12 @@ bun install --frozen-lockfile
 bun run check
 bun test
 
+# The public page, before main: if this fails, shipping again tries it again.
+if ! git diff --quiet origin/main HEAD -- site web/front.ts docs/social.png; then
+  bun run site
+  (cd site && bunx wrangler@4 deploy)
+fi
+
 git -C "$main" merge -q --ff-only "$branch"
 (cd "$main" && bun install --frozen-lockfile)
 git -C "$main" push -q origin main

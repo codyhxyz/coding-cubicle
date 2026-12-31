@@ -86,6 +86,14 @@ Where the furniture stands is in `bridge/layout.ts`, and only what you've moved 
 
 With `CUBICLE_HOST` set, `bridge/gate.ts` opens a second port, for a tunnel. Every request there needs a cookie with the key from `data/key`; without it you get a page that says the office is private, whatever you asked for. A browser gets the cookie by trading in a code that only the office hands out. After that the gate passes everything on to the office, which only ever listens to your own machine.
 
+## The public page
+
+`site/` is codingcubicle.codyh.xyz: files on Cloudflare, with nothing of anybody's office in them. It puts `http://localhost:4747` in a frame, so each visitor gets the office on their own computer, in the version they have. Chrome and Firefox ask them first. Safari never shows a page from your own computer inside a public one, so there the button is a link to it.
+
+The frame is another origin, so the page around it can't read or press anything in it. The office in turn only opens in a frame when `web/front.ts` has heard from the public page's address. In anyone else's frame it stays shut, because they could lay their own page over it and have you press things you can't see.
+
+`bun run site` builds it. `ship.sh` puts it online when it has changed.
+
 ## The demo and the film
 
 `demo/office.ts` is the invented office, and `demo/town.ts` is what happens in it. `bun demo` serves it. `bun film` walks through it with a clock of its own, one picture per frame, and writes `docs/demo.gif`, `docs/social.png` and a `promo/` folder. It needs ffmpeg and `bunx playwright install chromium`.

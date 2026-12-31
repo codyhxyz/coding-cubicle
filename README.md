@@ -1,12 +1,21 @@
 # Coding Cubicle
 
-A first-person office where every coding agent you run in [herdr](https://herdr.dev) has a desk.
+A first-person office where every coding agent you run in [herdr](https://herdr.dev/tui) has a desk.
 
 ![Walking out of the elevator to a cat holding up a letter, answering its question, and giving a penguin a thumbs up from the reaction wheel](docs/demo.gif)
 
 Raised hands are questions. Click an agent to talk to it, and what you type goes straight there.
 
 ## Run it
+
+Your agents have to run in [herdr](https://herdr.dev/tui), the terminal app, with its Claude Code integration. Without that, the office can't read what they're working on.
+
+```bash
+curl -fsSL https://herdr.dev/install.sh | sh
+herdr integration install claude
+```
+
+Then get the office:
 
 ```bash
 git clone https://github.com/codyhxyz/coding-cubicle.git
@@ -15,6 +24,8 @@ bun install
 bun demo         # an invented office, http://localhost:4748
 bun start        # your own agents, http://localhost:4747
 ```
+
+With `bun start` running, open [codingcubicle.codyh.xyz](https://codingcubicle.codyh.xyz) and press "Open my office". That page shows the office on your own computer, and can't see into it. Or go to http://localhost:4747 yourself, which is also where the page takes you in Safari.
 
 You need [Bun](https://bun.sh). For your own agents you also need herdr running, and [Claude Code](https://claude.com/claude-code) signed in, which writes the goals.
 
@@ -119,7 +130,7 @@ Always tunnel to 4749, the locked door. 4747 has no lock. To let in a browser on
 
 ## Privacy
 
-The server listens on your machine only, unless you give it an address of its own. To write each goal and post-mortem, it sends the end of that agent's conversation, and any prompt it's stopped at, to Anthropic through your own Claude Code. `bun demo` sends nothing. The microphone is on only while you hold `V`, and your speech is turned into text on your machine.
+The server listens on your machine only, unless you give it an address of its own. The [public page](https://codingcubicle.codyh.xyz) is only files: it puts your office in a frame, which your browser keeps apart from it. To write each goal and post-mortem, it sends the end of that agent's conversation, and any prompt it's stopped at, to Anthropic through your own Claude Code. `bun demo` sends nothing. The microphone is on only while you hold `V`, and your speech is turned into text on your machine.
 
 ## License
 
