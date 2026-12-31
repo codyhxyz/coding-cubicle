@@ -1,5 +1,5 @@
 import { USUAL } from "./chatter.ts";
-import { cross, el, post } from "./words.ts";
+import { cross, el } from "./words.ts";
 
 type Range = { key: string; least: number; normal: number; most: number; unit: string };
 /** Starts as far as from the edge of someone's carpet to their desk, so whoever hears you is in the area you're at. */
@@ -44,24 +44,8 @@ export class Settings {
       slider("Hearing range", HEARING, this.hearing, (metres) => (this.hearing = metres)),
       el("p", {}, "Hold ", el("kbd", {}, "Shift"), el("kbd", {}, "V"), " and every agent in range hears you. ", el("kbd", {}, "V"), " alone is for one agent."),
       slider("How long replies stay", REPLY, this.reply, (seconds) => (this.reply = seconds)),
-      el("p", {}, "The bubble over someone's head after you talk to them out loud. A long sentence stays a bit longer."),
-      this.invite());
+      el("p", {}, "The bubble over someone's head after you talk to them out loud. A long sentence stays a bit longer."));
     this.el.hidden = false;
     this.el.querySelector("input")!.focus();
-  }
-
-  /** The office has a lock when it's reached from elsewhere, and this is how another device gets a key. */
-  private invite() {
-    const result = el("small", { role: "status" });
-    const button = el("button", { type: "button" }, "Copy a link for another device");
-    button.onclick = async () => {
-      try {
-        await navigator.clipboard.writeText((await post<{ link: string }>("/invite", {})).link);
-        result.textContent = "Copied. It works for 10 minutes. Whoever opens it can talk to your agents.";
-      } catch (error) {
-        result.textContent = `No link: ${(error as Error).message}`;
-      }
-    };
-    return el("div", { className: "invite" }, button, result);
   }
 }

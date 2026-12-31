@@ -82,10 +82,6 @@ A new section takes the free area nearest the elevator, a hire takes the first f
 
 Where the furniture stands is in `bridge/layout.ts`, and only what you've moved is saved, in `data/seating.json`. The page and the bridge go by the same rules: furniture has to fit on its area's carpet, what's on a desk has to fit on that desk, and nothing can stand in anything else. Someone new gets the nearest free spot if you've put something where their desk would go. If there's none left, that area goes back to how it was at first.
 
-## The lock
-
-With `CUBICLE_HOST` set, `bridge/gate.ts` opens a second port, for a tunnel. Every request there needs a cookie with the key from `data/key`; without it you get a page that says the office is private, whatever you asked for. A browser gets the cookie by trading in a code that only the office hands out. After that the gate passes everything on to the office, which only ever listens to your own machine.
-
 ## The public page
 
 `site/` is codingcubicle.codyh.xyz: files on Cloudflare, with nothing of anybody's office in them. It puts `http://localhost:4747` in a frame, so each visitor gets the office on their own computer, in the version they have. Chrome and Firefox ask them first. Safari never shows a page from your own computer inside a public one, so there the button is a link to it.
