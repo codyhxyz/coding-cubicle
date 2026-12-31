@@ -420,6 +420,8 @@ export class World {
   emblemOf = (emblem: number) => this.emblem(emblem).canvas;
   /** Every living creature, and where they are right now. */
   everyone = () => [...this.desks].map(([paneId, { worker, villager, head }]) => ({ paneId, x: head.x, z: head.z, face: this.face(worker.look).canvas, chicks: villager.brood }));
+  /** And whoever lives on the floor you're on, if it isn't the office. */
+  neighbours = () => this.floors.livingOn(this.lift.level);
   deskOf = (manager: boolean) =>
     this.pictureOf(`desk${manager}`, () => {
       const seat = chair(manager ? "#7a3b34" : "#46607e", manager).translate(...([SEAT[0], 0, SEAT[2]] as const));

@@ -31,7 +31,7 @@ const Z = ELEVATOR.z;
 
 /* The roof. */
 const HOUSE = 2.7;
-const DECK: Rect = { x0: -4.5, x1: 4.5, z0: -3.5, z1: 5.5 };
+export const DECK: Rect = { x0: -4.5, x1: 4.5, z0: -3.5, z1: 5.5 };
 const FUSE = { x: 6.6, z: 1 };
 const POSTS = [[DECK.x0, DECK.z0], [DECK.x1, DECK.z0], [DECK.x1, DECK.z1], [DECK.x0, DECK.z1]] as const;
 const PLANTS = [[-5.4, 6.4], [5.4, 6.4], [-5.4, -4.4], [5.4, -4.4]] as const;
@@ -292,6 +292,11 @@ export class Floors {
   solidsOf(level: Exclude<Level, "office">, shut: boolean): Solid[] {
     const down = LEVELS[level].z;
     return [...PLANS[level].solids.map((s) => ({ ...s, z0: s.z0 + down, z1: s.z1 + down })), ...shaftOf(level), ...(shut ? [doorsOf(level)] : [])];
+  }
+
+  /** Whoever lives there. */
+  livingOn(level: Level): { x: number; z: number }[] {
+    return level === "meadow" ? this.goats.map(({ middle: { x, z } }) => ({ x, z })) : [];
   }
 
   /** There by the time the doors open. */

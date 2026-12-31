@@ -44,13 +44,12 @@ body:not([data-mode="walking"]) #aim { display: none; }
 .close::before, .close::after { content: ""; position: absolute; left: 9px; top: 15px; width: 14px; height: 2px; border-radius: 1px; background: currentColor; rotate: 45deg; }
 .close::after { rotate: -45deg; }
 
-/* The office from above, in the other corner, and along its edge what opens the large one. */
-#corner { position: fixed; right: 14px; top: 14px; display: grid; overflow: hidden; border-radius: 8px; background: var(--paper); box-shadow: 0 4px 16px rgb(23 48 47 / 0.18); }
+/* What's around you from above, in the other corner, and on its rim what opens the large one. */
+#corner { position: fixed; right: 14px; top: 14px; display: grid; justify-items: center; }
 :is([data-mode="map"], [data-mode="show"]) :is(#corner, #topleft) { visibility: hidden; }
-#unfold { display: flex; align-items: center; gap: 6px; padding: 1px 8px 6px 6px; font-weight: 650; }
-#unfold:hover { text-decoration: underline; }
-#unfold:focus-visible { outline-offset: -2px; }
-#map { display: block; cursor: pointer; }
+#unfold { position: relative; display: flex; align-items: center; gap: 6px; margin-top: -15px; padding: 3px 11px 3px 4px; border-radius: 8px; background: var(--paper); box-shadow: 0 2px 8px rgb(23 48 47 / 0.22); font-size: 13px; font-weight: 650; }
+#unfold:hover { background: #fff; }
+#map { display: block; border-radius: 50%; box-shadow: 0 0 0 4px var(--paper), 0 6px 18px 2px rgb(23 48 47 / 0.24); cursor: pointer; }
 
 /* Whoever needs you, and settings, which say their name and their key once you point at them. */
 #topleft { position: fixed; z-index: 2; left: 14px; top: 14px; display: flex; align-items: center; gap: 6px; }

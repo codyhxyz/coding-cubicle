@@ -7,31 +7,23 @@ const QUIET = -82, LOUD = -28, TILT = 16;
 /** How fast a bar shoots up, and how slowly it sinks. */
 const RISE = 38, FALL = 9;
 
-/** Your voice, as you speak: low sounds in the middle and high ones at both ends. Once you've stopped, a wave runs through it until they have it. */
+/** Your voice, as you speak: low sounds in the middle and high ones at both ends. It's gone the moment you stop. */
 export class Spectrum {
   readonly el = el("canvas", { className: "spectrum", ariaHidden: "true" });
   private readonly g = this.el.getContext("2d")!;
   private readonly bars = new Float32Array(BARS);
   private analyser: AnalyserNode | null = null;
   private bins = new Float32Array(0);
-  private sent = false;
 
   /** Flat, until there's a voice. */
   reset() {
     this.analyser = null;
-    this.sent = false;
     this.bars.fill(0);
   }
 
   listen(analyser: AnalyserNode) {
     this.analyser = analyser;
     this.bins = new Float32Array(analyser.frequencyBinCount);
-  }
-
-  /** You're done, and it's on its way. */
-  send() {
-    this.analyser = null;
-    this.sent = true;
   }
 
   /** What hears you, for as long as you talk. */
@@ -51,10 +43,10 @@ export class Spectrum {
     };
   }
 
-  draw(seconds: number, dt: number, still: boolean) {
+  draw(dt: number) {
     if (!this.el.isConnected) return;
     const { g, bars, analyser } = this;
-    const wanted = analyser ? this.measure(analyser) : (_: number, n: number) => (this.sent ? (still ? 0.25 : 0.12 + 0.3 * Math.max(0, Math.sin(seconds * 7 - n * 0.42)) ** 3) : 0);
+    const wanted = analyser ? this.measure(analyser) : () => 0;
     bars.forEach((now, n) => {
       const to = wanted(now, n);
       bars[n] = now + (to - now) * (1 - Math.exp(-dt * (to > now ? RISE : FALL)));

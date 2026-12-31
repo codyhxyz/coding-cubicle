@@ -467,7 +467,6 @@ async function speak(wide: boolean) {
     silence(true);
     const sound = await record(mine.release.signal, (voice) => spectrum.listen(voice)).finally(() => silence(false));
     if (!sound) return say("Hold V for as long as you talk");
-    spectrum.send();
     if (!mine.everyone) chatter.think(mine.hears, !crowd);
     await officeOpen();
     const { text } = await post<{ text: string }>("/hear", sound);
@@ -494,7 +493,7 @@ function reach() {
 }
 
 /** What's in the talk button while you talk: your voice, and how many hear it if it's more than the one you're with. */
-const voice = () => (speech ? [spectrum.el, ...(speech.crowd ? [agents(speech.hears.length)] : [])] : []);
+const voice = () => (speech && !speech.release.signal.aborted ? [spectrum.el, ...(speech.crowd ? [agents(speech.hears.length)] : [])] : []);
 
 /** Whoever gets it says something back, or at least nods. Through the podium's microphone that would be the entire office at once. */
 async function deliver({ to, crowd, everyone, hears }: NonNullable<typeof speech>, text: string) {
@@ -554,7 +553,10 @@ function pickable({ prompt }: Worker) {
 
 function hush() {
   reach(); // whoever is lit now is who gets it
-  speech?.release.abort();
+  if (!speech || speech.release.signal.aborted) return;
+  speech.release.abort();
+  spectrum.reset();
+  drawBar();
 }
 
 let quiet: Timer | undefined;
@@ -602,7 +604,8 @@ function drawBar() {
   everyone.dataset.mood = first?.mood ?? "";
   const buttons = mode === "talking" ? [] : [
     ...(fingers && onStage && onFoot() ? [el("button", { className: "mic", onclick: toggleMic, ariaPressed: String(world.live) }, "Microphone")] : []), // a finger can't point at it to see that it works
-    ...(speech || near ? [el("button", { className: `voice${speech ? " on" : ""}`, onpointerdown: (event: PointerEvent) => speak(event.shiftKey) }, el("kbd", {}, "V"), ...(speech ? voice() : ["Hold to talk"]))] : []),
+    // Not while what you said is on its way: you can talk again once it's there.
+    ...(speech ? voice().length ? [el("button", { className: "voice on" }, el("kbd", {}, "V"), ...voice())] : [] : near ? [el("button", { className: "voice", onpointerdown: (event: PointerEvent) => speak(event.shiftKey) }, el("kbd", {}, "V"), "Hold to talk")] : []),
   ];
   bar.replaceChildren(...buttons);
   panel.hear(mode === "talking" ? voice() : []);
@@ -814,7 +817,7 @@ function frame(ms: number) {
   keys.style.left = bubble ? `${Math.round(bubble.x + bubble.w / 2)}px` : "";
   keys.style.top = mic ? "50%" : `${Math.round(bubble ? Math.max(8, bubble.y + bubble.h + 6) : canvas.clientHeight / 2 + 26)}px`;
   chatter.frame(dt, viewer.open ? [] : seen, free());
-  spectrum.draw(ms / 1000, dt, still.matches);
+  spectrum.draw(dt);
   if (spectrum.voice && !still.matches) attention.hear(loudness(spectrum.voice, samples), dt);
   const engaged = picked ?? viewer.paneId ?? (aimed && world.distanceTo(aimed, player.camera) < HELLO ? aimed : null);
   const mannerOf = (paneId: string) => chatter.mannerOf(paneId) ?? (hears.includes(paneId) ? "listening" : paneId === engaged ? "attending" : null);
