@@ -98,8 +98,9 @@ export class Transcript {
       this.recap = entry.content.replace(/\s*\(turn off recaps in \/config\)\s*$/, "");
       return;
     }
-    const queued = entry.attachment?.type === "queued_command" ? textOf(entry.attachment.prompt) : "";
-    if (queued && !queued.startsWith("<")) return this.hear(queued);
+    // Said while they were busy. What other agents and background tasks have to say comes the same way.
+    const { attachment } = entry;
+    if (attachment?.type === "queued_command" && attachment.origin?.kind === "human") return this.hear(textOf(attachment.prompt));
 
     const message = entry.message;
     if (!message) return;
@@ -108,7 +109,7 @@ export class Transcript {
       this.hear(textOf(message.content));
       this.recap = "";
       this.activity = "think";
-    } else if (message.role === "assistant") {
+    } else if (message.role === "assistant" && (fromPi || entry.type === "assistant")) { // Claude Code also logs copies of old messages, like after it has summarized a long session
       for (const block of message.content as Block[]) {
         if (block.type === "text" && block.text?.trim()) {
           this.say("agent", block.text);

@@ -10,6 +10,7 @@ const aloud = (text: string) => worded(text, { aloud: true }, "");
 test("what you said comes back without the request", () => {
   expect(unasked(aloud("make it blue"))).toEqual({ text: "make it blue", owed: true });
   expect(unasked(worded("Show me", { show: true }, "bun /a (b)/show.ts http://localhost:1"))).toEqual({ text: "Show me", owed: true });
+  expect(unasked('<pasted_content id="1">\nmake it blue\n</pasted_content id="1">')).toEqual({ text: "make it blue", owed: false });
   expect(unasked("make it blue")).toEqual({ text: "make it blue", owed: false });
 });
 
@@ -41,8 +42,14 @@ test("only the first thing they say after you spoke is said back to you", async 
   await transcript.poll();
   expect(transcript.spoken).toEqual({ id: "f", text: "Blue it is." });
 
+  // Claude Code logs copies of what they said before, right after your question. That isn't their answer.
+  await write(human("x", aloud("and the mic?")), { type: "api-request-blob", message: { role: "assistant", content: [text("All done.")] } }, agent("y", text("I'll fix the mic.")));
+  await transcript.poll();
+  expect(transcript.spoken).toEqual({ id: "y", text: "I'll fix the mic." });
+
   // Said while they were busy, it reaches them as something else.
-  await write({ type: "attachment", uuid: "h", attachment: { type: "queued_command", prompt: aloud("no, green") } }, agent("i", text("Green, got it.")));
+  const queued = (uuid: string, kind: string, prompt: string) => ({ type: "attachment", uuid, attachment: { type: "queued_command", origin: { kind }, prompt } });
+  await write(queued("h", "human", `<pasted_content id="1a2b">\n${aloud("no, green")}\n</pasted_content id="1a2b">`), queued("j", "peer", "<agent-message>Hi</agent-message>"), agent("i", text("Green, got it.")));
   await transcript.poll();
   expect(transcript.spoken).toEqual({ id: "i", text: "Green, got it." });
   expect(transcript.last("user")).toBe("no, green");
