@@ -1,0 +1,55 @@
+/** Everything that clicks, dings and quacks. Made up on the spot, so there's nothing to load. */
+
+let context: AudioContext | undefined;
+/** The first one always follows something you pressed, so the browser allows it. */
+const speakers = () => (context ??= new AudioContext());
+
+type Tone = { at?: number; seconds: number; level?: number; type?: OscillatorType; /** Where it slides to. */ to?: number; wobble?: number };
+function tone(frequency: number, { at = 0, seconds, level = 0.08, type = "sine", to = frequency, wobble = 0 }: Tone) {
+  const c = speakers(), start = c.currentTime + at;
+  const voice = new OscillatorNode(c, { type, frequency });
+  voice.frequency.setValueAtTime(frequency, start);
+  voice.frequency.exponentialRampToValueAtTime(to, start + seconds);
+  const volume = new GainNode(c, { gain: 0 });
+  volume.gain.setValueAtTime(0, start);
+  volume.gain.linearRampToValueAtTime(level, start + 0.008);
+  volume.gain.exponentialRampToValueAtTime(0.0001, start + seconds);
+  voice.connect(volume).connect(c.destination);
+  if (wobble) {
+    const shake = new OscillatorNode(c, { frequency: 11 });
+    shake.connect(new GainNode(c, { gain: wobble })).connect(voice.frequency);
+    shake.start(start);
+    shake.stop(start + seconds);
+  }
+  voice.start(start);
+  voice.stop(start + seconds);
+}
+
+let hiss: AudioBuffer | undefined;
+function rush(frequency: number, seconds: number, level: number, at = 0) {
+  const c = speakers(), start = c.currentTime + at;
+  if (!hiss) {
+    hiss = new AudioBuffer({ length: c.sampleRate, sampleRate: c.sampleRate });
+    hiss.getChannelData(0).forEach((_, i, samples) => (samples[i] = Math.random() * 2 - 1));
+  }
+  const volume = new GainNode(c, { gain: level });
+  volume.gain.setValueAtTime(level, start);
+  volume.gain.exponentialRampToValueAtTime(0.0001, start + seconds);
+  const source = new AudioBufferSourceNode(c, { buffer: hiss, loop: true });
+  source.connect(new BiquadFilterNode(c, { type: "lowpass", frequency })).connect(volume).connect(c.destination);
+  source.start(start);
+  source.stop(start + seconds);
+}
+
+export const sounds = {
+  click: () => tone(1900, { seconds: 0.03, level: 0.05, type: "square", to: 700 }),
+  ding: () => { tone(1318, { seconds: 0.9 }); tone(1046, { at: 0.28, seconds: 1.3 }); },
+  doors: () => rush(420, 0.9, 0.09),
+  chime: () => [784, 988, 1175].forEach((note, i) => tone(note, { at: i * 0.32, seconds: 1.6, level: 0.06 })),
+  bell: () => [2093, 2637].forEach((note) => tone(note, { seconds: 1.4, level: 0.04 })),
+  glug: () => [0, 0.16, 0.34].forEach((at) => tone(180, { at, seconds: 0.13, level: 0.14, to: 420 })),
+  pop: () => tone(520, { seconds: 0.09, level: 0.09, to: 1100 }),
+  quack: (at = 0) => tone(620 + Math.random() * 260, { at, seconds: 0.13, level: 0.025, type: "sawtooth", to: 380 }),
+  bleat: () => tone(430 + Math.random() * 130, { seconds: 0.55, level: 0.04, type: "sawtooth", to: 360, wobble: 32 }),
+  boom: () => rush(260, 1.4, 0.35),
+};

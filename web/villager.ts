@@ -71,6 +71,10 @@ const PROPS = {
 } satisfies Record<string, () => THREE.BufferGeometry>;
 type Prop = keyof typeof PROPS;
 
+const HAT = () => merge([
+  piece(cone, { color: "#e4572e", on: "stripes", tile: [1, 2] }, { at: [0, 0.16, 0], size: [0.13, 0.34, 0.13] }),
+  piece(ball, { color: "#ffd84d", on: "fur" }, { at: [0, 0.34, 0], size: 0.05 }),
+]);
 const FOG = () => piece(ball, { color: ["#8f8d9d", "#c6c4d0"], glow: 0.15 });
 const ZED = () => merge([
   piece(box, { color: "#5b678f", glow: 0.5 }, { at: [0, 0.4, 0], size: [1, 0.2, 0.2] }),
@@ -120,6 +124,11 @@ export class Villager {
   private activity: Activity = "think";
   private helpers = 0;
   private engaged = false;
+  /** There's a party on. */
+  private dancing = false;
+  /** Something nice, for a few seconds. */
+  private treat: { how: "cheer" | "stretch"; left: number } | null = null;
+  private hat: Part | null = null;
   /** You've fired them, and any moment now they'll be gone. */
   doomed = false;
   /** You're moving their desk, with them at it. */
@@ -134,7 +143,7 @@ export class Villager {
   private here = 1;
 
   /** `poof` is called with the middle of them, wherever they come or go. */
-  constructor(cast: Cast, readonly look: number, trim: string, manager: boolean, private readonly poof: (at: THREE.Vector3) => void) {
+  constructor(private readonly cast: Cast, readonly look: number, trim: string, manager: boolean, private readonly poof: (at: THREE.Vector3) => void) {
     this.phase = look * 1.7;
     const who = lookOf(look);
     const put = (key: string, make: () => THREE.BufferGeometry, parent: THREE.Object3D, at: Vec = [0, 0, 0], turn: Vec = [0, 0, 0]) => {
@@ -227,10 +236,29 @@ export class Villager {
     this.dress();
   }
 
+  /** A hat on, and off you go. */
+  dance(on: boolean) {
+    if (on === this.dancing) return;
+    this.dancing = on;
+    if (on && !this.hat) {
+      this.hat = this.cast.add("hat", HAT, this.head);
+      this.hat.node.position.set(0.05, 0.47, 0);
+      this.hat.node.rotation.z = -0.16;
+      this.parts.push(this.hat);
+    }
+    this.hat!.show(on);
+    this.dress();
+  }
+
+  enjoy(how: "cheer" | "stretch", seconds: number) {
+    this.treat = { how, left: seconds };
+    this.dress();
+  }
+
   /** What they hold. Tools go down while they talk to you, and stay behind when they go somewhere. */
   private dress() {
     const seated = !this.at && !this.bound && !this.leaving;
-    const busy = seated && !this.engaged && !this.carried;
+    const busy = seated && !this.engaged && !this.carried && !this.dancing && !this.treat;
     const doing = (which: Activity) => this.mood === "working" && this.activity === which;
     this.props.hammer.show(doing("build") && busy);
     this.props.job.show(doing("build") && !this.leaving);
@@ -282,6 +310,10 @@ export class Villager {
       this.dress();
     }
     this.travel(dt);
+    if (this.treat && (this.treat.left -= dt) <= 0) {
+      this.treat = null;
+      this.dress();
+    }
     const t = seconds + this.phase;
     this.body.position.copy(this.spot());
     this.body.scale.setScalar(Math.max(0.001, swell(this.here)));
@@ -289,7 +321,8 @@ export class Villager {
     // Measured from the desk round to the desk again, so walking behind them never spins them the long way.
     const behind = this.at ? this.ahead : Math.PI;
     const facing = behind + wrapAngle(Math.atan2(this.toYou.x, this.toYou.z) - behind);
-    const pose = this.doomed ? this.dreading(t, facing) : this.carried && !this.at ? this.riding(t) : engaged ? this.talking(t, facing) : this.at ? this.speaking(t) : this.pose(t);
+    const pose = this.doomed ? this.dreading(t, facing) : this.carried && !this.at ? this.riding(t) : engaged ? this.talking(t, facing) : this.at ? this.speaking(t) : this.treat || this.dancing ? this.having(t) : this.pose(t);
+    if (this.dancing && !engaged && !this.at) this.body.position.y += Math.abs(Math.sin(t * 5.2)) * 0.09;
 
     const k = 1 - Math.exp(-dt * 9);
     const ease = (euler: THREE.Euler, [x, y, z]: Vec) => euler.set(euler.x + (x - euler.x) * k, euler.y + (y - euler.y) * k, euler.z + (z - euler.z) * k);
@@ -378,6 +411,20 @@ export class Villager {
   /** Paws up, and enjoying it. */
   private riding(t: number): Pose {
     return { ...this.rest(t), lean: -0.06, head: [-0.1, 0, Math.sin(t * 5) * 0.08], right: [0, 0, -2.5 + Math.sin(t * 9) * 0.18], left: [0, 0, 2.5 + Math.sin(t * 8) * 0.18], tail: Math.sin(t * 9) * 0.3, face: "happy" };
+  }
+
+  /** Fun. Whoever needs you keeps their hand up, or you'd never know. */
+  private having(t: number): Pose {
+    const p: Pose = { ...this.rest(t), face: "happy", tail: Math.sin(t * 9) * 0.3 };
+    if (this.mood === "asking" || this.mood === "blocked") return { ...this.pose(t), left: [0, 0, 0.6 + Math.sin(t * 5.2) * 0.4], tail: p.tail };
+    if (this.treat?.how === "stretch") return { ...p, face: "asleep", lean: -0.12, head: [-0.25, 0, Math.sin(t * 1.4) * 0.22], right: [0, 0, -2.95], left: [0, 0, 2.95] };
+    if (this.treat) return this.riding(t);
+    const beat = Math.sin(t * 5.2);
+    return [
+      { ...p, turn: beat * 0.5, head: [0, 0, beat * 0.2] as Vec, right: [0, 0, -2.2 - beat * 0.6] as Vec, left: [0, 0, 2.2 - beat * 0.6] as Vec },
+      { ...p, turn: Math.sin(t * 2.6) * 0.9, lean: 0.08, head: [beat * 0.15, 0, 0] as Vec, right: [-1.5 + beat * 0.7, 0, -0.2] as Vec, left: [-1.5 - beat * 0.7, 0, 0.2] as Vec },
+      { ...p, turn: 0.3 + Math.sin(t * 1.3) * 0.4, head: [0, beat * 0.3, 0.1] as Vec, right: [0, 0, beat > 0 ? -2.7 : -0.5] as Vec, left: [0, 0, beat > 0 ? 0.5 : 2.7] as Vec },
+    ][this.look % 3]!;
   }
 
   /** They know. */

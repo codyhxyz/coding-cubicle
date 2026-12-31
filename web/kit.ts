@@ -84,7 +84,28 @@ const light = {
   above: { value: new THREE.Color("#d9dedd") },
   below: { value: new THREE.Color("#c9d0ce") },
   haze: { value: HAZE },
+  /** Off, none of the rest is even looked at: that's how the office is until you touch a switch. */
+  moody: { value: false },
+  /** The ceiling lights of the front half of the office and of the back half, from 0 to 1, and where one half ends. */
+  lamps: { value: new THREE.Vector2(1, 1) },
+  middle: { value: 0 },
+  /** How much of a party it is, and how far the colours have got. */
+  party: { value: 0 },
+  beat: { value: 0 },
 };
+/** The switches by the elevator, and the one with tape over it. */
+export const switches = { moody: light.moody, lamps: light.lamps.value, middle: light.middle, party: light.party, beat: light.beat };
+
+export type Light = { haze: string; sunlight: string; above: string; below: string };
+export const DAYLIGHT: Light = { haze: "#e9edec", sunlight: "#383a38", above: "#d9dedd", below: "#c9d0ce" };
+let shining = DAYLIGHT;
+/** Another floor has other light. Returns what it was. */
+export function illuminate(next: Light): Light {
+  const before = shining;
+  shining = next;
+  for (const key of ["haze", "sunlight", "above", "below"] as const) light[key].value.set(next[key]);
+  return before;
+}
 
 const VERTEX = /* glsl */ `
   #include <batching_pars_vertex>
@@ -123,7 +144,25 @@ const VERTEX = /* glsl */ `
     gl_Position = projectionMatrix * viewMatrix * world;
   }`;
 
+/** What's left of the light at a point, and of the lamps themselves. The elevator has a light of its own. */
+const ROOM = /* glsl */ `
+  uniform bool moody;
+  uniform vec2 lamps;
+  uniform float middle, party, beat;
+  vec4 room(vec3 at) {
+    float car = step(${(11.7).toFixed(1)}, at.z);
+    float on = max(car, mix(lamps.y, lamps.x, smoothstep(middle - 2.0, middle + 2.0, at.z)));
+    float fun = party * (1.0 - car);
+    vec3 wash = 0.62 + 0.26 * cos(beat * 0.5 + vec3(0.0, 2.1, 4.2) + at.x * 0.09 + at.z * 0.07);
+    // What the mirror ball throws around.
+    vec3 ray = normalize(at - vec3(0.0, 2.63, 4.6));
+    vec2 facet = fract(vec2(atan(ray.x, ray.z) * 4.4563 + beat * 0.35, asin(ray.y) * 5.5)) - 0.5;
+    wash += 0.55 * (1.0 - smoothstep(0.13, 0.2, length(facet))) * (1.0 - abs(ray.y));
+    return vec4(mix(mix(vec3(0.27, 0.32, 0.45), vec3(1.0), on), wash, fun), at.y > 3.3 ? on * (1.0 - fun) : 1.0);
+  }`;
+
 const SOLID = /* glsl */ `
+  ${ROOM}
   uniform sampler2DArray layers;
   uniform vec3 haze;
   varying vec2 vUv, vFinish;
@@ -134,11 +173,21 @@ const SOLID = /* glsl */ `
   void main() {
     float haziness = smoothstep(9.0, 55.0, distance(vWorld, cameraPosition)) * 0.8;
     float grain = texture(layers, vec3(vUv, floor(vFinish.x + 0.5))).r * 1.25;
-    vec3 lit = vTint.rgb * grain * mix(min(vLight, vec3(1.18)), vec3(1.0), vTint.a) + vShine;
-    gl_FragColor = vec4(mix(lit, haze, haziness), 1.0);
+    vec3 light = min(vLight, vec3(1.18)), air = haze, shine = vec3(vShine);
+    float glow = vTint.a;
+    if (moody) {
+      vec4 left = room(vWorld);
+      light *= left.rgb;
+      air *= left.rgb;
+      shine *= left.rgb;
+      glow *= left.a;
+    }
+    vec3 lit = vTint.rgb * grain * mix(light, vec3(1.0), glow) + shine;
+    gl_FragColor = vec4(mix(lit, air, haziness), 1.0);
   }`;
 
 const PICTURE = /* glsl */ `
+  ${ROOM}
   uniform sampler2D map;
   uniform vec3 haze;
   uniform float glow;
@@ -148,7 +197,13 @@ const PICTURE = /* glsl */ `
     float haziness = smoothstep(9.0, 55.0, distance(vWorld, cameraPosition)) * 0.8;
     vec4 texel = texture2D(map, vUv);
     if (texel.a < 0.02) discard;
-    gl_FragColor = vec4(mix(texel.rgb * mix(min(vLight, vec3(1.18)), vec3(1.0), glow), haze * texel.a, haziness), texel.a);
+    vec3 light = min(vLight, vec3(1.18)), air = haze;
+    if (moody) {
+      vec3 left = room(vWorld).rgb;
+      light *= left;
+      air *= left;
+    }
+    gl_FragColor = vec4(mix(texel.rgb * mix(light, vec3(1.0), glow), air * texel.a, haziness), texel.a);
   }`;
 
 export const solid = new THREE.ShaderMaterial({
@@ -225,6 +280,7 @@ export function snap(renderer: THREE.WebGLRenderer, model: THREE.Object3D, { at,
   camera.position.set(at[0] + from[0], at[1] + from[1], at[2] + from[2]);
   camera.lookAt(...at);
   const clear = renderer.getClearAlpha();
+  const outside = illuminate(DAYLIGHT); // it's kept, wherever you happen to be now
   renderer.setClearAlpha(0);
   renderer.setRenderTarget(target);
   renderer.clear();
@@ -233,6 +289,7 @@ export function snap(renderer: THREE.WebGLRenderer, model: THREE.Object3D, { at,
   renderer.readRenderTargetPixels(target, 0, 0, px, px, pixels);
   renderer.setRenderTarget(null);
   renderer.setClearAlpha(clear);
+  illuminate(outside);
   target.dispose();
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = px;

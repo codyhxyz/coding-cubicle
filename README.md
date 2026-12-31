@@ -25,6 +25,7 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | `W` `A` `S` `D` and the mouse | Walk and look. Hold `Shift` to run. |
 | `Space` | Jump, also onto chairs, desks, filing cabinets and the walls of a cubicle |
 | `E` or click, pointing at an armchair | Sit down in it. `E` again gets you up, and so does walking off. |
+| `E` or click, pointing at a button, a switch or a treat | Press it, or take it |
 | Hold `C` or `Z` | Zoom in. Whoever you point at can be clicked and can hear you, however far away they are. |
 | Point at an agent, or their bubble | See what they need from you, even if that's nothing. From outside their area you only see their goal, unless you zoom in. |
 | `E` or click, pointing at an agent or their bubble | Go to them, see what they need from you and what that holds up, and start typing. `Enter` sends it. |
@@ -46,6 +47,18 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 With an agent, letters go into what you're writing. While you haven't written anything, hold `V` or `R` for a moment to talk or react.
 
 To talk with `V`, run `brew install whisper-cpp` and `bun run voice` once. The second one downloads a 574 MB speech model.
+
+## Things to press
+
+| Where | What it does |
+|---|---|
+| Next to the elevator | Opens its doors. Walk in and point at a floor: the roof, the office or the meadow. The map and `Tab` still take you straight back to the office. |
+| The switches next to it | The lights of the front half of the office, and of the back half. Nobody has told us what the taped-over one is for. |
+| The brass chime | Everyone has a stretch |
+| The cart by the podium | Take a treat, and give it to an agent with `E`. The bell on it gives everyone one. It's only a treat: agents never get a message about it. |
+| The water cooler, the red button, and whatever is on the other floors | Find out |
+
+This browser remembers the lights and the treats. Nobody else sees them.
 
 ## Reactions
 

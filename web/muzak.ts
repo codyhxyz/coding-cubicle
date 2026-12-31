@@ -23,6 +23,9 @@ export const CHANNELS: Channel[] = [
   { name: "Quiet", songs: [{ title: "Gymnopedie No. 1", src: gymnopedie }, { title: "Daybreak", src: daybreak }, { title: "Meditation Impromptu 01", src: meditation }] },
 ];
 
+/** Past the end of the dial, where the needle can't normally go. */
+const PARTY = { number: CHANNELS.length + 1, channel: "Party", song: { title: "Disco Lounge", src: discoLounge } };
+
 const KEY = "muzakChannel";
 /** Under a conversation, not over it. */
 const LEVEL = 0.35;
@@ -39,6 +42,7 @@ export class Muzak {
   private allowed = false;
   private muted = false;
   private speakers: Speakers | null = null;
+  private partying = false;
 
   constructor(private readonly on: { changed: () => void; trouble: (message: string) => void }) {
     this.shuffle();
@@ -46,6 +50,7 @@ export class Muzak {
 
   /** Null when the radio is off. */
   get playing(): { number: number; channel: string; song: Song } | null {
+    if (this.partying) return PARTY;
     const channel = CHANNELS[this.at];
     return channel ? { number: this.at + 1, channel: channel.name, song: channel.songs[this.track]! } : null;
   }
@@ -59,9 +64,18 @@ export class Muzak {
 
   next() {
     this.allowed = true;
+    this.partying = false;
     this.at = (this.at + 1) % (CHANNELS.length + 1);
     localStorage.setItem(KEY, String(this.at));
     this.shuffle();
+    this.play(HISS);
+    this.on.changed();
+  }
+
+  /** Takes over from whatever is on, or from nothing, and gives it back afterwards. */
+  party(on: boolean) {
+    if (on === this.partying) return;
+    this.partying = on;
     this.play(HISS);
     this.on.changed();
   }
@@ -107,7 +121,7 @@ export class Muzak {
     const context = new AudioContext();
     const player = new Audio();
     player.onended = () => {
-      this.track = (this.track + 1) % CHANNELS[this.at]!.songs.length;
+      if (!this.partying) this.track = (this.track + 1) % CHANNELS[this.at]!.songs.length;
       this.play();
       this.on.changed();
     };

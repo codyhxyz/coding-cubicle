@@ -1,9 +1,12 @@
 import * as THREE from "three";
-import { areaAt, CEILING, ELEVATOR, FRONT_DESK, groundAt, hallFor, LECTERN, PODIUM, RADIO, STEPS, wallsOf, type Rect } from "../bridge/floor.ts";
+import { areaAt, CEILING, FRONT_DESK, groundAt, hallFor, LECTERN, PODIUM, RADIO, STEPS, wallsOf, type Rect } from "../bridge/floor.ts";
 import type { Area } from "./areas.ts";
 import { EMBLEMS } from "./emblems.ts";
+import { fixtures } from "./fixtures.ts";
 import { Furniture, softSpot } from "./furniture.ts";
+import { cart } from "./gifts.ts";
 import { merge, piece, picture, shapes, solid, type Paint, type Piece } from "./kit.ts";
+import { elevator } from "./lift.ts";
 import { radio } from "./radio.ts";
 
 const { block, box, plane, rod } = shapes;
@@ -31,19 +34,6 @@ function overhead(hall: Rect): Piece[] {
     return piece(plane, { color: "#ffffff", glow: 1 }, { at: [x, CEILING - 0.012, z], size: [1.5, 0.75, 1], turn: [Math.PI / 2, 0, 0] });
   });
   return [flat(hall, CEILING, { color: "#dfe6e3", on: "tiles", glow: 0.8 }, 1.2, true), ...lights];
-}
-
-/** Behind you when you arrive, and the one thing on the walls, so you always know which way is the front. */
-function elevator(): Piece[] {
-  const { x, z } = ELEVATOR;
-  const steel: Paint = { color: ["#9aa6a4", "#c8d1ce"], gloss: 0.5 };
-  return [
-    ...[-0.56, 0.56].map((dx) => piece(box, steel, { at: [x + dx, 1.1, z - 0.02], size: [1.1, 2.2, 0.05] })),
-    ...[-1.2, 1.2].map((dx) => piece(box, { color: "#6f7f7b" }, { at: [x + dx, 1.14, z - 0.05], size: [0.16, 2.28, 0.12] })),
-    piece(box, { color: "#6f7f7b" }, { at: [x, 2.28, z - 0.05], size: [2.56, 0.16, 0.12] }),
-    piece(box, { color: "#2b3a39" }, { at: [x + 1.6, 1.15, z - 0.02], size: [0.14, 0.24, 0.04] }),
-    piece(shapes.bead, { color: "#ffd98a", glow: 1 }, { at: [x + 1.6, 1.18, z - 0.045], size: 0.028 }),
-  ];
 }
 
 /** Where the microphone's own head is: between the lectern and whoever speaks, below their chin. */
@@ -105,7 +95,9 @@ export class Building {
     this.solids.geometry = merge([
       flat(hall, 0, { color: "#c3cdca", on: "tiles" }, 0.9),
       ...overhead(hall),
-      ...elevator(),
+      ...elevator("office"),
+      ...fixtures(),
+      ...cart(),
       radio(),
       ...podium(),
       ...wallsOf(hall).flatMap((w) => [

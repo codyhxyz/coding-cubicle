@@ -30,6 +30,42 @@ export const PODIUM = { x: -8.2, z: 7.9, w: 4.2, d: 2.6, step: 0.15, rim: 0.35 }
 export const MIC = { x: PODIUM.x, z: PODIUM.z + 0.05, angle: Math.PI };
 export const LECTERN = { x: PODIUM.x, z: PODIUM.z - 0.85 };
 
+/**
+ * What there is to play with in the open floor: along the elevator's wall a water cooler and the cart with treats, next to the podium,
+ * and on its own in the east a column with a red button on it.
+ */
+export const COOLER = { x: -3.7, z: 11.25, w: 0.42, d: 0.42 };
+export const CART = { x: -5.6, z: 11.1, w: 2, d: 0.6 };
+export const COLUMN = { x: 9.6, z: 8.6, w: 0.5, d: 0.5 };
+
+/**
+ * The other floors are this far south of the office, so far that nothing here can see, hear or bump into anything there. Each has the elevator in the same
+ * place, and riding it is only being moved from one car to the next while the doors are shut.
+ */
+export const LEVELS = { roof: { name: "Roof", number: 3, z: 400 }, office: { name: "Office", number: 2, z: 0 }, meadow: { name: "Meadow", number: 1, z: 800 } } as const;
+export type Level = keyof typeof LEVELS;
+export const levelAt = (z: number): Level => (z < 200 ? "office" : z < 600 ? "roof" : "meadow");
+
+/** The hole in the wall for the elevator, and the car behind it. */
+export const DOORWAY = { w: 2.24, h: 2.2 };
+export const CAR = { w: 2.5, d: 2.2 };
+export const doorsOf = (level: Level): Rect => ({ x0: -DOORWAY.w / 2, x1: DOORWAY.w / 2, z0: ELEVATOR.z + LEVELS[level].z, z1: ELEVATOR.z + LEVELS[level].z + WALL });
+export const carOf = (level: Level): Rect => ({ x0: -CAR.w / 2, x1: CAR.w / 2, z0: doorsOf(level).z1, z1: doorsOf(level).z1 + CAR.d });
+/** What you'd bump your head on. */
+export const ceilingAt = (x: number, z: number) => (inside({ ...carOf(levelAt(z)), z0: doorsOf(levelAt(z)).z0 }, x, z) ? DOORWAY.h : CEILING);
+/** The three walls round the car. */
+export function shaftOf(level: Level): Rect[] {
+  const { x0, z0, x1, z1 } = carOf(level);
+  return [{ x0: x0 - WALL, x1: x0, z0, z1: z1 + WALL }, { x0: x1, x1: x1 + WALL, z0, z1: z1 + WALL }, { x0, x1, z0: z1, z1: z1 + WALL }];
+}
+
+/** The meadow's own floor plan, measured from the same place as the office's: a strip of tiles by the elevator, and then grass. */
+export const MEADOW = { x0: -13, x1: 13, z0: -14, z1: ELEVATOR.z, grass: 8.8 };
+export function hillAt(x: number, z: number) {
+  const t = Math.max(0, Math.min(1, (MEADOW.grass - z) / 6));
+  return t * t * (3 - 2 * t) * Math.max(0, 0.45 + 0.3 * Math.sin(x * 0.42 + 0.8) * Math.cos(z * 0.36) + 0.22 * Math.sin(x * 0.19 - z * 0.27 + 2));
+}
+
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
 /**
@@ -54,7 +90,7 @@ export const inside = (r: Rect, x: number, z: number) => x > r.x0 && x < r.x1 &&
 /** The podium's two levels, the lower one first. */
 export const STEPS = [PODIUM.rim, 0].map((by) => grow(around(PODIUM.x, PODIUM.z, PODIUM.w, PODIUM.d), by));
 /** How high the floor is where you're standing. */
-export const groundAt = (x: number, z: number) => STEPS.filter((step) => inside(step, x, z)).length * PODIUM.step;
+export const groundAt = (x: number, z: number) => levelAt(z) === "meadow" ? hillAt(x, z - LEVELS.meadow.z) : STEPS.filter((step) => inside(step, x, z)).length * PODIUM.step;
 export const onPodium = ({ x, z }: { x: number; z: number }) => inside(STEPS[1]!, x, z);
 
 export function areaAt(area: number) {
@@ -83,10 +119,11 @@ export function hallFor(areas: number[]): Rect {
   };
 }
 
-/** The only walls there are. */
+/** The only walls there are, with a hole for the elevator. Its doors are `doorsOf`. */
 export const wallsOf = ({ x0, z0, x1, z1 }: Rect): Rect[] => [
   { x0: x0 - WALL, x1: x1 + WALL, z0: z0 - WALL, z1: z0 },
-  { x0: x0 - WALL, x1: x1 + WALL, z0: z1, z1: z1 + WALL },
+  { x0: x0 - WALL, x1: -DOORWAY.w / 2, z0: z1, z1: z1 + WALL },
+  { x0: DOORWAY.w / 2, x1: x1 + WALL, z0: z1, z1: z1 + WALL },
   { x0: x0 - WALL, x1: x0, z0, z1 },
   { x0: x1, x1: x1 + WALL, z0, z1 },
 ];

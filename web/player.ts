@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { clear, GIRTH, keepClear, standingOn } from "./walk.ts";
-import { CEILING, groundAt, type Solid } from "../bridge/floor.ts";
+import { ceilingAt, groundAt, type Solid } from "../bridge/floor.ts";
 import { roomAround, type Seat } from "../bridge/layout.ts";
 
 /**
@@ -119,6 +119,12 @@ export class Player {
     this.rising = false;
   }
 
+  /** The floor you're on goes somewhere, and you with it. */
+  carry(z: number) {
+    this.z += z;
+    if (this.trip) for (const end of [this.trip.from, this.trip.to]) end.z += z;
+  }
+
   /** Off the floor, on something. */
   get perched() {
     return this.ground > groundAt(this.x, this.z) + STAIR;
@@ -229,7 +235,7 @@ export class Player {
     this.rise -= UP * up;
     this.air += this.rise * down - (DOWN * down * down) / 2;
     this.rise -= DOWN * down;
-    const room = CEILING - HEADROOM - EYE - this.ground;
+    const room = ceilingAt(this.x, this.z) - HEADROOM - EYE - this.ground;
     if (this.air > room) [this.air, this.rise] = [room, Math.min(0, this.rise)];
     if (this.air > 0) return;
     this.air = this.rise = 0;

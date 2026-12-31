@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { areaAt, areaNear, around, FRONT_DESK, groundAt, grow, hallFor, inside, LECTERN, MANAGER, MIC, onPodium, RADIO, wallsOf, type Rect, type Solid } from "../bridge/floor.ts";
+import { areaAt, areaNear, around, doorsOf, FRONT_DESK, groundAt, grow, hallFor, inside, LECTERN, levelAt, MANAGER, MIC, onPodium, RADIO, shaftOf, wallsOf, type Level, type Rect, type Solid } from "../bridge/floor.ts";
 import { besides, CHAIR, deskAt, dividersOf, furniture, keyOf, kindOf, onDesk, roomAround, seatsOf, standing, type Layout, type Place, type Plan, type Seat } from "../bridge/layout.ts";
 import type { Town, Vitals, Worker } from "../bridge/types.ts";
 import { FINGERTIP, whoIsMeant } from "./aim.ts";
@@ -7,16 +7,23 @@ import { areasOf } from "./areas.ts";
 import { Building, fence, MOUTHPIECE, onAir, trimOf } from "./building.ts";
 import { Ejection } from "./ejection.ts";
 import { emblemShape } from "./emblems.ts";
+import { Fixtures } from "./fixtures.ts";
+import { Floors, lightOf } from "./floors.ts";
 import type { Target } from "./furniture.ts";
+import { pointedAt, type Gadget } from "./gadget.ts";
+import { Gifts } from "./gifts.ts";
 import { Arms } from "./hands.ts";
-import { Cast, type Part, HAZE, merge, picture, placed, snap, solid } from "./kit.ts";
+import { Cast, type Part, HAZE, illuminate, merge, picture, placed, snap, solid, switches } from "./kit.ts";
 import type { Box, Bubble, Sighting } from "./labels.ts";
+import { Lift } from "./lift.ts";
 import type { Trend } from "./load.ts";
 import { booth, chair, desk, DESK_TOP, drawScreen, keepsake, mug, SCREEN } from "./office.ts";
 import { EYE, focalOf, type View } from "./player.ts";
+import { Party } from "./party.ts";
 import { Poofs } from "./poof.ts";
 import { Dial } from "./radio.ts";
 import { Signage } from "./signage.ts";
+import { sounds } from "./sounds.ts";
 import { bust, SEAT, TALL, Villager, type Stand } from "./villager.ts";
 import { clear, GIRTH, keepClear } from "./walk.ts";
 import { goalOf, stateOf } from "./words.ts";
@@ -38,7 +45,10 @@ type Desk = { worker: Worker; villager: Villager; screen: HTMLCanvasElement; scr
 export class World {
   readonly scene = new THREE.Scene();
   readonly renderer: THREE.WebGLRenderer;
+  /** What you bump into in the office. */
   solids: Solid[] = [];
+  /** And wherever you are now. */
+  footing: Solid[] = [];
   private seats: Seat[] = [];
   readonly dial = new Dial();
   /** You have the microphone on. */
@@ -46,6 +56,11 @@ export class World {
   private readonly building = new Building();
   private readonly cast = new Cast();
   private readonly poofs = new Poofs(this.cast, this.scene);
+  readonly party = new Party(this.cast, this.scene);
+  readonly gifts = new Gifts(this.cast, this.scene, () => this.treatAll());
+  private readonly fixtures = new Fixtures(this.cast, this.scene, this.party, { party: () => this.celebrate(), stretch: () => this.enjoy("stretch", 7) });
+  private readonly floors = new Floors(this.cast, this.scene, this.poofs);
+  private readonly lift: Lift;
   private readonly light: Part = this.cast.add("onAir", onAir, this.scene);
   private readonly leaving = new Set<Villager>();
   /** Where everything is: what the office says, what you've moved that it hasn't said yet, and what you have hold of. */
@@ -68,7 +83,9 @@ export class World {
   private areas: number[] = [];
   private plan = "";
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
+  /** `ridden` is called when the elevator has taken you this much further south, and `partied` when a party starts or ends. */
+  constructor(private readonly canvas: HTMLCanvasElement, private readonly on: { ridden: (z: number) => void; partied: (on: boolean) => void }) {
+    this.lift = new Lift(this.cast, this.scene, { moved: (z) => { this.settleOn(this.lift.level); on.ridden(z); }, changed: () => this.tread() });
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // colours are authored in screen space already
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, MOST_PIXELS));
@@ -101,6 +118,8 @@ export class World {
       this.areas = areas.map(({ area }) => area);
       this.plans = areas.map(({ area, members }) => ({ area, desks: members.map((m) => m.desk), layout: this.layout }));
       this.building.rebuild(areas);
+      const { z0, z1 } = hallFor(this.areas);
+      switches.middle.value = (z0 + z1) / 2;
       this.building.furniture.update(areas, this.layout);
       this.settle(town, opening);
       changed = true;
@@ -122,6 +141,62 @@ export class World {
     return changed;
   }
 
+  /** Before you take a step: the elevator, and which floor that makes it. */
+  step(dt: number, you: { x: number; z: number }) {
+    const level = levelAt(you.z);
+    if (level !== this.lift.level) {
+      this.lift.goTo(level); // you were carried there some other way
+      this.settleOn(level);
+    }
+    this.lift.animate(dt, you);
+  }
+
+  private settleOn(level: Level) {
+    if (level !== "office") this.floors.prepare(level);
+    illuminate(lightOf(level));
+    this.renderer.setClearColor(HAZE);
+    this.tread();
+  }
+
+  private tread() {
+    const { level, shut } = this.lift;
+    this.footing = level !== "office" ? this.floors.solidsOf(level, shut) : [...this.solids, ...shaftOf(level), ...(shut ? [doorsOf(level)] : [])];
+  }
+
+  /** The small thing you're pointing at that does something, if it's in reach. */
+  gadgetAt(camera: THREE.PerspectiveCamera, point = { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight / 2 }): Gadget | null {
+    const { ray } = this.rayTo(camera, point);
+    const { level } = this.lift;
+    return pointedAt(this.lift.gadgets, ray) ?? (level === "office" ? (pointedAt(this.fixtures.gadgets, ray) ?? pointedAt(this.gifts.gadgets, ray)) : pointedAt(this.floors.gadgets, ray));
+  }
+
+  private celebrate() {
+    this.party.toggle();
+    for (const { villager } of this.desks.values()) villager.dance(this.party.on);
+    this.on.partied(this.party.on);
+  }
+
+  private enjoy(how: "cheer" | "stretch", seconds: number) {
+    for (const { villager } of this.desks.values()) villager.enjoy(how, seconds);
+  }
+
+  /** What you're carrying is theirs now. */
+  give(paneId: string) {
+    const { villager, head } = this.desks.get(paneId)!;
+    this.gifts.give(paneId, this.gifts.carrying!);
+    this.gifts.carrying = null;
+    this.gifts.serve(this.desks);
+    villager.enjoy("cheer", 3);
+    this.poofs.burst(head.clone().setY(1.2));
+    sounds.pop();
+  }
+
+  private treatAll() {
+    for (const paneId of this.desks.keys()) this.gifts.give(paneId);
+    this.gifts.serve(this.desks);
+    this.enjoy("cheer", 3);
+  }
+
   /** Puts everything where `layout` has it. */
   private arrange() {
     this.plans = this.plans.map((plan) => ({ ...plan, layout: this.layout }));
@@ -134,6 +209,7 @@ export class World {
       ...furniture(this.plans, held),
       ...(this.speaker ? [around(MIC.x, MIC.z, 0.6, 0.6)] : []),
     ];
+    this.tread();
   }
 
   planOf = (area: number) => this.plans.find((plan) => plan.area === area)!;
@@ -248,7 +324,9 @@ export class World {
       const desk = this.sit(worker, trimOf(sections.find((s) => s.id === worker.sectionId)!.emblem));
       this.desks.set(worker.paneId, desk);
       if (!opening) desk.villager.appear();
+      if (this.party.on) desk.villager.dance(true);
     }
+    this.gifts.serve(this.desks);
   }
 
   private sit(worker: Worker, trim: string): Desk {
@@ -288,7 +366,7 @@ export class World {
       return snap(this.renderer, new THREE.Mesh(merge([desk(manager), ...(manager ? [] : booth("#46607e")), placed(merge(keepsake(manager ? 5 : 0)), [0.68, DESK_TOP, 1.12], Math.PI), placed(merge(mug("#46607e")), [0.8, DESK_TOP, 0.72]), seat]), solid), { at: [0, 0.6, 0.55], from: manager ? [4, 3.4, 7] : [5, 4, -6], reach: 1.22, px: 256 });
     }).url;
 
-  draw(seconds: number, dt: number, camera: THREE.PerspectiveCamera, engaged: string | null) {
+  draw(seconds: number, dt: number, camera: THREE.PerspectiveCamera, engaged: string | null, still: boolean, holding: boolean) {
     this.building.furniture.settle(dt);
     for (const [paneId, desk] of this.desks) this.seat(paneId, desk);
     if (this.held) this.arms.take(dt, this.building.furniture.meshOf(this.held)!, this.building.furniture.gripOf(this.held), camera);
@@ -300,11 +378,18 @@ export class World {
       this.leaving.delete(villager);
     }
     this.poofs.animate(dt);
+    this.fixtures.animate(dt);
+    this.party.animate(dt, still, camera.position);
+    this.floors.animate(dt, this.lift.level, camera.position);
+    this.gifts.hold(camera, holding);
     this.light.show(this.live || this.speaker !== null);
     this.ejections = this.ejections.filter((ejection) => ejection.animate(dt));
     this.scene.updateMatrixWorld();
     this.cast.sync();
+    // Only here, so your paws, the clipboard and everyone's portrait stay readable in the dark.
+    switches.moody.value = this.lift.level === "office" && (this.party.on || Math.min(switches.lamps.x, switches.lamps.y) < 0.995);
     this.renderer.render(this.scene, camera);
+    switches.moody.value = false;
   }
 
   /** Whoever sits at a desk goes where it goes. */

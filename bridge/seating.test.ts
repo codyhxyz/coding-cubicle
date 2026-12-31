@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { clear, GIRTH, keepClear } from "../web/walk.ts";
-import { AREAS, areaAt, areaNear, DESKS, ELEVATOR, FRONT_DESK, groundAt, hallFor, inside, MANAGER, MIC, onPodium, PODIUM, wallsOf } from "./floor.ts";
+import { AREAS, areaAt, areaNear, CART, COLUMN, COOLER, DESKS, doorsOf, ELEVATOR, FRONT_DESK, groundAt, hallFor, inside, MANAGER, MIC, onPodium, PODIUM, wallsOf, around, carOf, ceilingAt, LEVELS, levelAt, shaftOf, STEPS, type Level, type Rect } from "./floor.ts";
 import { besides, furniture, roomAround } from "./layout.ts";
 import { Seating } from "./seating.ts";
 import { OFFICE } from "./types.ts";
@@ -65,7 +65,7 @@ test("you can walk from the elevator to everyone, and the walls hold", () => {
     const areas = [...new Set([...Object.values(seating.homes), ...seats].map((held) => held.area))];
     const hall = hallFor(areas);
     const plans = areas.map((area) => ({ area, desks: seats.filter((seat) => seat.area === area).map((seat) => seat.desk), layout: seating.layout }));
-    const solids = [...wallsOf(hall), ...furniture(plans)];
+    const solids = [...wallsOf(hall), doorsOf("office"), ...furniture(plans)];
 
     // Flood the floor in steps of 30 cm.
     const step = 0.3;
@@ -110,6 +110,24 @@ test("the podium is two steps up, belongs to no area, and has the whole floor in
   const all = [FRONT_DESK, ...AREAS.map((_, area) => area)];
   expect(areaNear(MIC.x, MIC.z, all)).toBeNull();
   for (const area of all.slice(1)) expect(areaAt(area).floor.z1).toBeLessThan(PODIUM.z - PODIUM.d / 2 - PODIUM.rim);
+});
+
+test("what stands in the open floor is on nobody's carpet, and leaves the podium free", () => {
+  const all = [FRONT_DESK, ...AREAS.map((_, area) => area)].map((area) => areaAt(area).floor);
+  const meet = (a: Rect, b: Rect) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1;
+  for (const { x, z, w, d } of [COOLER, CART, COLUMN]) expect([...all, ...STEPS].some((other) => meet(around(x, z, w, d), other))).toBe(false);
+});
+
+test("every floor has its elevator in the same place, and only the meadow has hills", () => {
+  for (const level of Object.keys(LEVELS) as Level[]) {
+    const car = carOf(level), [x, z] = [(car.x0 + car.x1) / 2, (car.z0 + car.z1) / 2];
+    expect(levelAt(z)).toBe(level);
+    expect(z - LEVELS[level].z).toBeCloseTo(carOf("office").z0 + (car.z1 - car.z0) / 2);
+    expect(groundAt(x, z)).toBe(0);
+    expect(ceilingAt(x, z)).toBeLessThan(ceilingAt(x, z - 4));
+    expect(roomAround([...shaftOf(level), doorsOf(level)], GIRTH, { x, z })).toBe(true);
+  }
+  expect(groundAt(0, LEVELS.meadow.z)).toBeGreaterThan(0.1);
 });
 
 test("walking into things slides you along them and never through", () => {

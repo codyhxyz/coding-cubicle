@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { GIRTH, keepClear, standingOn } from "../web/walk.ts";
-import { AREAS, areaAt, DESKS, FRONT_DESK, hallFor, inside, MANAGER, wallsOf } from "./floor.ts";
+import { AREAS, areaAt, DESKS, doorsOf, FRONT_DESK, hallFor, inside, MANAGER, wallsOf } from "./floor.ts";
 import { fits, footprint, from, furniture, into, keyOf, onDesk, onFloor, placeOf, roomAround, seatsOf, slide, solidsOf, standing, tidy, turn, type Layout, type Plan } from "./layout.ts";
 import { Seating } from "./seating.ts";
 
@@ -111,7 +111,7 @@ test("you can sit in every armchair and get up again, whichever way it's turned"
     const layout: Layout = {};
     for (const thing of ["corner0", "corner1"]) layout[keyOf(area, thing)] = { ...placeOf({}, area, thing), turn: quarter };
     const plan = planOf(area, layout);
-    const solids = [...wallsOf(hallFor([area])), ...furniture([plan])];
+    const solids = [...wallsOf(hallFor([area])), doorsOf("office"), ...furniture([plan])];
     for (const { x, z, yaw, top, exits } of seatsOf(plan)) {
       chairs++;
       expect(standingOn(x, z, solids, top)).toBe(top);
