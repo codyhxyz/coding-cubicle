@@ -12,7 +12,7 @@ import { Floors, lightOf } from "./floors.ts";
 import type { Target } from "./furniture.ts";
 import { pointedAt, type Gadget } from "./gadget.ts";
 import { Balloons } from "./balloons.ts";
-import { Gifts } from "./gifts.ts";
+import { awayTo, Gifts, REACH } from "./gifts.ts";
 import { Litter } from "./litter.ts";
 import { Arms } from "./hands.ts";
 import { Cast, type Part, HAZE, illuminate, merge, picture, placed, snap, solid, switches } from "./kit.ts";
@@ -28,7 +28,7 @@ import { Signage } from "./signage.ts";
 import { sounds } from "./sounds.ts";
 import type { Attention } from "./attention.ts";
 import { Notice } from "./gaze.ts";
-import { bust, SEAT, TALL, Villager, type Manner, type Stand } from "./villager.ts";
+import { bust, PARCEL, PRESENT, SEAT, TALL, Villager, type Manner, type Stand } from "./villager.ts";
 import { clear, GIRTH, keepClear } from "./walk.ts";
 import { Water } from "./water.ts";
 import { goalOf, onScreen, stateOf } from "./words.ts";
@@ -97,8 +97,8 @@ export class World {
   private areas: number[] = [];
   private plan = "";
 
-  /** `ridden` is called when the elevator has taken you this much further south, and `partied` when a party starts or ends. */
-  constructor(private readonly canvas: HTMLCanvasElement, private readonly on: { ridden: (z: number) => void; partied: (on: boolean) => void }) {
+  /** `ridden` is called when the elevator has taken you this much further south, and `partied` when a party starts or ends, and `unwrapped` when you've opened somebody's present. */
+  constructor(private readonly canvas: HTMLCanvasElement, private readonly on: { ridden: (z: number) => void; partied: (on: boolean) => void; unwrapped: (paneId: string) => void }) {
     this.lift = new Lift(this.cast, this.scene, { moved: (z) => { this.settleOn(this.lift.level); on.ridden(z); }, changed: () => this.tread() });
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // colours are authored in screen space already
@@ -200,7 +200,7 @@ export class World {
   gadgetAt(camera: THREE.PerspectiveCamera, point = { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight / 2 }): Gadget | null {
     const { ray } = this.rayTo(camera, point);
     const { level } = this.lift;
-    return pointedAt(this.lift.gadgets, ray) ?? (level === "office" ? (pointedAt(this.fixtures.gadgets, ray) ?? pointedAt(this.water.gadgets, ray) ?? pointedAt(this.gifts.gadgets, ray) ?? this.giftAt(camera, point)) : pointedAt(this.floors.gadgets, ray));
+    return pointedAt(this.lift.gadgets, ray) ?? (level === "office" ? (pointedAt(this.fixtures.gadgets, ray) ?? pointedAt(this.water.gadgets, ray) ?? pointedAt(this.gifts.gadgets, ray) ?? this.giftAt(camera, point) ?? this.presentAt(camera, point)) : pointedAt(this.floors.gadgets, ray));
   }
 
   /** What you gave someone, if you can see it from here. */
@@ -208,12 +208,32 @@ export class World {
     const caster = this.rayTo(camera, point), { ray } = caster;
     const gift = this.gifts.onDesk(ray);
     if (!gift) return null;
-    const { paneId, n, name, away } = gift, at = ray.at(away, new THREE.Vector3());
-    const hidden = (hit: THREE.Vector3 | null) => hit !== null && hit.distanceTo(ray.origin) < away;
+    const { paneId, n, name, away } = gift;
+    if (this.hides(caster, away)) return null;
+    return { at: ray.at(away, new THREE.Vector3()), size: 0, reach: 0, word: () => `Take ${name.toLowerCase()}`, use: () => { this.gifts.take(paneId, n, camera); this.gifts.serve(this.desks); } };
+  }
+
+  /** What someone has finished, wrapped up next to their chair. */
+  private presentAt(camera: THREE.PerspectiveCamera, point: { x: number; y: number }): Gadget | null {
+    const caster = this.rayTo(camera, point), { ray } = caster;
+    const [nearest] = [...this.desks].flatMap(([paneId, { villager }]) => (villager.present ? [{ paneId, villager, away: awayTo(ray, villager.present, PRESENT) }] : [])).sort((a, b) => a.away - b.away);
+    if (!nearest || nearest.away > REACH || this.hides(caster, nearest.away)) return null;
+    const { paneId, villager, away } = nearest;
+    return { at: ray.at(away, new THREE.Vector3()), size: 0, reach: 0, word: () => "Open", use: () => {
+      villager.unwrap();
+      this.poofs.burst(villager.root.localToWorld(new THREE.Vector3(...PARCEL)).setY(0.5), 1, false);
+      sounds.unwrap();
+      this.on.unwrapped(paneId);
+    } };
+  }
+
+  /** Whether somebody, or a wall or a piece of furniture, is in front of what's this far away. */
+  private hides(caster: THREE.Raycaster, away: number) {
+    const { ray } = caster;
+    const nearer = (hit: THREE.Vector3 | null) => hit !== null && hit.distanceTo(ray.origin) < away;
     const size = new THREE.Vector3(BROAD * 2, TALL - KNEE, BROAD * 2), on = new THREE.Vector3();
-    if ([...this.desks.values()].some(({ head: { x, y, z } }) => hidden(ray.intersectBox(new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(x, y - size.y / 2, z), size), on)))) return null;
-    if (hidden(caster.intersectObject(this.building.root)[0]?.point ?? null)) return null;
-    return { at, size: 0, reach: 0, word: () => `Take ${name.toLowerCase()}`, use: () => { this.gifts.take(paneId, n, camera); this.gifts.serve(this.desks); } };
+    return [...this.desks.values()].some(({ head: { x, y, z } }) => nearer(ray.intersectBox(new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(x, y - size.y / 2, z), size), on)))
+      || nearer(caster.intersectObject(this.building.root)[0]?.point ?? null);
   }
 
   private celebrate() {

@@ -1,3 +1,4 @@
+import type { Manner } from "./aloud.ts";
 import type { Layout } from "./layout.ts";
 
 /** What the bridge sends to the page. One full snapshot per change. */
@@ -106,11 +107,7 @@ export type Address = {
   /** Pane ids. Without them, it's for every agent but the one who's saying it. */
   to?: string[];
   text: string;
-  /** You said it out loud, so they each say something back. */
-  aloud?: boolean;
-  /** Through the podium's microphone. */
-  podium?: boolean;
-};
+} & Pick<Manner, "aloud" | "podium">;
 export type Reception = { heard: number; missed: number; /** Why, for the first of them. */ why: string };
 
 /** What something costs this machine. 100 is one core flat out, as in Activity Monitor; memory is in bytes. */

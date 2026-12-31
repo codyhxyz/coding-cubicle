@@ -73,7 +73,7 @@ let picked: string | null = null;
 let aimed: string | null = null;
 let arrived = false;
 
-const world = new World(canvas, { ridden: (z) => player.carry(z), partied: (on) => muzak.party(on) });
+const world = new World(canvas, { ridden: (z) => player.carry(z), partied: (on) => muzak.party(on), unwrapped: unwrap });
 const labels = new Labels($("labels"));
 const chatter = new Chatter($("chatter"), (paneId) => world.faceOf(town.workers.find((w) => w.paneId === paneId)!.look), () => settings.reply);
 const spectrum = new Spectrum();
@@ -189,6 +189,7 @@ function enter(next: Mode) {
   wheel.hide();
   document.body.dataset.mode = next;
   if (next !== "talking") picked = null;
+  if (next !== "talking" && next !== "show") clearAway();
   if (next !== "show") viewer.hide();
   if (next !== "people") people.hide();
   if (next !== "map") fastTravel.hide();
@@ -214,6 +215,23 @@ function visit(paneId: string) {
   metAt = performance.now();
   enter("talking");
   travel(world.meet(paneId, panel.box));
+}
+
+/** The present you've opened, and what they had said by then. It's gone once you're done looking at what was in it. */
+let unwrapped: { paneId: string; said: string } | null = null;
+/** Long enough to see the lid come off. */
+const UNWRAP_MS = 750;
+/** What was in it: whatever they've put on their monitor, or else what they have to say about it. */
+function unwrap(paneId: string) {
+  unwrapped = { paneId, said: town.workers.find((w) => w.paneId === paneId)!.lastSaid };
+  setTimeout(() => {
+    const worker = town.workers.find((w) => w.paneId === paneId);
+    if (worker && onFoot()) (worker.shown?.seen === false ? look : visit)(paneId);
+  }, UNWRAP_MS);
+}
+function clearAway() {
+  if (unwrapped) post("/unwrap", unwrapped).catch((error: Error) => say(`The present is still there: ${error.message}`));
+  unwrapped = null;
 }
 
 /** What they say takes more room, or less, so look up or down a little. */
@@ -502,15 +520,19 @@ async function speak(wide: boolean, open = false) {
 
 /** Keeps up with who hears you, while you hold the key. */
 function reach() {
-  if (!speech || !speaking()) return;
-  const ids = audience(town.workers, speech, earshot()).map((w) => w.paneId);
-  if (ids.join() === speech.hears.join()) return;
-  speech.hears = ids;
+  const mine = speaking();
+  if (!mine) return;
+  const ids = audience(town.workers, mine, earshot()).map((w) => w.paneId);
+  if (ids.join() === mine.hears.join()) return;
+  mine.hears = ids;
   drawBar();
 }
 
 /** What's in the talk button while you talk: your voice, and how many hear it if it's more than the one you're with. */
-const voice = () => (speech && speaking() ? [spectrum.el, ...(speech.crowd ? [agents(speech.hears.length)] : [])] : []);
+function voice() {
+  const mine = speaking();
+  return mine ? [spectrum.el, ...(mine.crowd ? [agents(mine.hears.length)] : [])] : [];
+}
 
 /** Whoever gets it says something back, or at least nods. */
 async function deliver({ to, crowd, everyone, hears }: NonNullable<typeof speech>, text: string) {
@@ -524,7 +546,7 @@ async function deliver({ to, crowd, everyone, hears }: NonNullable<typeof speech
     return;
   }
   if (!hears.length) throw new Error("no agent in range could hear you");
-  const { heard, missed, why } = await post<Reception>("/address", { to: hears, text, aloud: true, podium: everyone } satisfies Address);
+  const { heard, missed, why } = await post<Reception>("/address", { to: hears, text, ...(everyone ? { podium: true } : { aloud: true }) } satisfies Address);
   if (!heard) throw new Error(why);
   if (missed) say(`${agents(missed)} didn't hear that: ${why}`);
   else if (everyone) say(`${agents(heard)} heard you`);
@@ -535,8 +557,9 @@ let narrowing: Timer | undefined;
 function widen(crowd: boolean) {
   clearTimeout(narrowing);
   const change = () => {
-    if (!speech || !speaking()) return;
-    speech.crowd = crowd || speech.everyone;
+    const mine = speaking();
+    if (!mine) return;
+    mine.crowd = crowd || mine.everyone;
     reach();
   };
   if (crowd) change();
@@ -570,8 +593,9 @@ function pickable({ prompt }: Worker) {
 
 function hush() {
   reach(); // whoever is lit now is who gets it
-  if (!speech || !speaking()) return;
-  speech.release.abort();
+  const mine = speaking();
+  if (!mine) return;
+  mine.release.abort();
   world.live = false;
   spectrum.reset();
   drawBar();

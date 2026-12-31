@@ -81,6 +81,7 @@ export const sounds = {
   gulp: () => tone(300, { seconds: 0.12, level: 0.13, to: 120 }),
   crumple: () => [0, 0.05, 0.11].forEach((at) => rush(6000, 0.06, 0.09, at)),
   bump: () => tone(190, { seconds: 0.11, level: 0.05, to: 130 }),
+  unwrap: () => { rush(5200, 0.22, 0.08); [784, 988, 1318].forEach((note, i) => tone(note, { at: 0.12 + i * 0.09, seconds: 0.7, level: 0.05 })); },
   pop: () => tone(520, { seconds: 0.09, level: 0.09, to: 1100 }),
   quack: (at = 0) => tone(620 + Math.random() * 260, { at, seconds: 0.13, level: 0.025, type: "sawtooth", to: 380 }),
   bleat: () => tone(430 + Math.random() * 130, { seconds: 0.55, level: 0.04, type: "sawtooth", to: 360, wobble: 32 }),

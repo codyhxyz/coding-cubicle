@@ -7,7 +7,7 @@ import { join } from "node:path";
 const KINDS: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
 /** Long enough for an agent to look again. */
 const KEEP_MS = 7 * 24 * 3600_000;
-const NAME = /^[0-9a-f-]{36}\.(png|jpg|gif|webp)$/;
+const NAME = new RegExp(`^[0-9a-f-]{36}\\.(${Object.values(KINDS).join("|")})$`);
 
 export class Pasted {
   constructor(private readonly dir: string) {}

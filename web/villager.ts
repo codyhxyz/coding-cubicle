@@ -19,11 +19,18 @@ export const SEAT: Vec = [0.4, 0.2, 0];
 /** Top of the head, where the goal floats. */
 export const TALL = 2.12;
 const JOB: Vec = [0.52, DESK_TOP, 0.98];
-const PARCEL: Vec = [1.02, 0, -0.12];
+export const PARCEL: Vec = [1.02, 0, -0.12];
+/** Around it, bow included. */
+export const PRESENT = new THREE.Box3(new THREE.Vector3(-0.28, 0, -0.25), new THREE.Vector3(0.28, 0.5, 0.25));
+/** Seconds the lid is in the air, how high it goes, and how far in front of the box it lands. */
+const FLIGHT = 0.55, TOSS = 0.7, LANDS = 0.6;
 const MOST_HELPERS = 6;
 
 const { ball, bead, block, box, cone, ring, rod } = shapes;
 const WOOD = "#a8703f", STEEL = "#97a1b3", BRASS = "#d9a441", PAPER = "#fdfaf0";
+
+/** How high the box with their finished work is, without its lid. */
+const LID = 0.3;
 
 const PROPS = {
   hammer: () => merge([
@@ -64,11 +71,18 @@ const PROPS = {
     piece(block, { color: "#ffffff", glow: 0.5 }, { at: [0, 0.67, 0], size: [0.08, 0.24, 0.1] }),
     piece(block, { color: "#ffffff", glow: 0.5 }, { at: [0, 0.47, 0], size: [0.08, 0.075, 0.1] }),
   ]),
+  /** What they've finished, wrapped up for you. */
   parcel: () => merge([
-    piece(block, { color: ["#cf9a5c", "#eec48a"] }, { at: [0, 0.2, 0], size: [0.5, 0.4, 0.44] }),
-    piece(box, { color: "#1aa595", gloss: 0.4 }, { at: [0, 0.2, 0], size: [0.1, 0.415, 0.455] }),
-    piece(box, { color: "#1aa595", gloss: 0.4 }, { at: [0, 0.2, 0], size: [0.515, 0.415, 0.09] }),
-    ...both((s) => piece(ring, { color: "#4fc4b5", gloss: 0.4 }, { at: [0.09 * s, 0.46, 0], size: [0.09, 0.06, 0.12], turn: [0, 0, 0.5 * s] })),
+    piece(block, { color: ["#cf9a5c", "#eec48a"] }, { at: [0, LID / 2, 0], size: [0.48, LID, 0.42] }),
+    piece(box, { color: "#5a3d22" }, { at: [0, LID + 0.001, 0], size: [0.43, 0.004, 0.37] }),
+    piece(box, { color: "#1aa595", gloss: 0.4 }, { at: [0, LID / 2 - 0.004, 0], size: [0.1, LID - 0.008, 0.435] }),
+    piece(box, { color: "#1aa595", gloss: 0.4 }, { at: [0, LID / 2 - 0.004, 0], size: [0.495, LID - 0.008, 0.09] }),
+  ]),
+  lid: () => merge([
+    piece(block, { color: ["#d9a668", "#f3cd97"] }, { at: [0, 0.05, 0], size: [0.52, 0.1, 0.46] }),
+    piece(box, { color: "#1aa595", gloss: 0.4 }, { at: [0, 0.05, 0], size: [0.1, 0.112, 0.472] }),
+    piece(box, { color: "#1aa595", gloss: 0.4 }, { at: [0, 0.05, 0], size: [0.532, 0.112, 0.09] }),
+    ...both((s) => piece(ring, { color: "#4fc4b5", gloss: 0.4 }, { at: [0.09 * s, 0.16, 0], size: [0.09, 0.06, 0.12], turn: [0, 0, 0.5 * s] })),
   ]),
 } satisfies Record<string, () => THREE.BufferGeometry>;
 type Prop = keyof typeof PROPS;
@@ -139,6 +153,8 @@ export class Villager {
   private dancing = false;
   /** Something nice, for a few seconds. */
   private treat: { how: "cheer" | "stretch"; left: number } | null = null;
+  /** How far off the lid of their present is, from 0 to 1, or null while it's wrapped. */
+  private unwrapped: number | null = null;
   private hat: Part | null = null;
   /** You've fired them, and any moment now they'll be gone. */
   doomed = false;
@@ -196,6 +212,7 @@ export class Villager {
       letter: prop("letter", this.right, [0, -0.42, 0.02], [0, 0, Math.PI]),
       paddle: prop("paddle", this.right, [0, -0.4, 0.04], [0, 0, Math.PI]),
       parcel: prop("parcel", this.root, PARCEL, [0, -0.3, 0]),
+      lid: prop("lid", this.root, PARCEL),
     };
     const several = (n: number, key: string, make: () => THREE.BufferGeometry) => Array.from({ length: n }, () => put(key, make, this.root));
     this.puffs = several(3, "puff", PUFF);
@@ -216,6 +233,7 @@ export class Villager {
 
   set(mood: Mood, activity: Activity, helpers: number) {
     Object.assign(this, { mood, activity, helpers });
+    if (mood !== "finished") this.unwrapped = null;
     this.dress();
   }
 
@@ -271,6 +289,17 @@ export class Villager {
     this.dress();
   }
 
+  /** The box you can still open. */
+  get present() {
+    return this.mood === "finished" && !this.leaving && this.unwrapped === null ? this.props.parcel.node : null;
+  }
+
+  /** They've been looking forward to this. */
+  unwrap() {
+    this.unwrapped = 0;
+    this.enjoy("cheer", 3);
+  }
+
   /** What they hold. Tools go down while they talk to you, and stay behind when they go somewhere. */
   private dress() {
     const seated = !this.at && !this.bound && !this.leaving;
@@ -283,7 +312,7 @@ export class Villager {
     this.props.megaphone.show(doing("delegate") && busy);
     this.props.letter.show(this.mood === "asking" && seated);
     this.props.paddle.show(this.mood === "blocked" && seated);
-    this.props.parcel.show(this.mood === "finished" && !this.leaving);
+    for (const part of [this.props.parcel, this.props.lid]) part.show(this.mood === "finished" && !this.leaving);
     const show = (parts: Part[], visible: boolean) => parts.forEach((part) => part.show(visible));
     show(this.puffs, doing("think") && busy);
     show(this.sparks, doing("build") && busy);
@@ -382,6 +411,10 @@ export class Villager {
       node.rotation.y = Math.PI;
       node.scale.setScalar(0.12 * Math.sin(rise * Math.PI) * (0.6 + rise * 0.6));
     });
+    if (this.unwrapped !== null) this.unwrapped = Math.min(1, this.unwrapped + dt / FLIGHT);
+    const off = this.unwrapped ?? 0;
+    this.props.lid.node.position.set(PARCEL[0], LID * (1 - off) + Math.sin(off * Math.PI) * TOSS, PARCEL[2] - off * LANDS);
+    this.props.lid.node.rotation.set(-off * Math.PI * 2, off * 0.5 - 0.3, 0);
     const sinceHit = (t * 1.2) % 1;
     this.sparks.forEach(({ node }, n) => {
       const a = n * 1.7 + 0.4;

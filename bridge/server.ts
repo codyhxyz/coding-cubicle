@@ -6,6 +6,7 @@ import { digestKey, writeDigest } from "./digest.ts";
 import { Exhibits } from "./exhibits.ts";
 import { herdr, nameOf, snapshot, type HerdrAgent } from "./herdr.ts";
 import { Pasted } from "./pasted.ts";
+import { Presents } from "./presents.ts";
 import { answer, promptOf, type Answer } from "./prompt.ts";
 import type { Place } from "./layout.ts";
 import { Seating } from "./seating.ts";
@@ -50,6 +51,7 @@ const savedDigests: Record<string, { key: string; digest: Digest }> = Object.fro
 
 const exhibits = await Exhibits.open(join(DATA, "shown"));
 const pasted = new Pasted(join(DATA, "pasted"));
+const presents = await Presents.open(join(DATA, "presents.json"));
 
 const desks = new Map<string, Desk>();
 type Listeners = Set<ReadableStreamDefaultController<string>>;
@@ -123,12 +125,12 @@ function startDigest(desk: Desk, agent: HerdrAgent, { key, working, prompt }: { 
     });
 }
 
-function moodOf(status: HerdrAgent["agent_status"], digest: Digest | null, reading: boolean, showing: boolean): Mood {
+function moodOf(status: HerdrAgent["agent_status"], digest: Digest | null, reading: boolean, showing: boolean, unwrapped: boolean): Mood {
   if (status === "blocked" || status === "working" || status === "unknown") return status;
   if (reading) return "reading"; // or they'd still look the way they did before
   if (digest?.needs === "answer") return "asking";
   if (showing) return "finished";
-  if (status === "done" && digest?.needs !== "nothing") return "finished";
+  if (status === "done" && digest?.needs !== "nothing" && !unwrapped) return "finished";
   return "resting";
 }
 
@@ -154,6 +156,7 @@ async function workerFor(agent: HerdrAgent, prompt: Prompt | null): Promise<Work
   // herdr has nothing to go on for the first seconds after a hire.
   const settlingIn = agent.agent_status === "unknown" && agent.name && !transcript?.turns.length;
   const shown = exhibits.of(agent.pane_id);
+  const lastSaid = transcript?.last("agent") ?? "";
   return {
     paneId: agent.pane_id,
     sectionId: sectionOf(agent),
@@ -163,14 +166,14 @@ async function workerFor(agent: HerdrAgent, prompt: Prompt | null): Promise<Work
     desk: seat.desk,
     look: seat.look,
     agent: agent.agent,
-    mood: settlingIn ? "resting" : moodOf(agent.agent_status, desk?.digest ?? null, reading, shown?.seen === false),
+    mood: settlingIn ? "resting" : moodOf(agent.agent_status, desk?.digest ?? null, reading, shown?.seen === false, presents.unwrapped(agent.pane_id, lastSaid)),
     activity: transcript?.activity ?? "think",
     prompt,
     digest: desk?.digest ?? null,
     digestError: desk?.digestError ?? null,
     reading,
     lastPrompt: transcript?.last("user") ?? "",
-    lastSaid: transcript?.last("agent") ?? "",
+    lastSaid,
     spoken: transcript?.spoken ?? null,
     shown,
     since: transcript?.since ?? null,
@@ -183,6 +186,7 @@ async function look(): Promise<Town> {
   const prompts = await findPrompts(agents);
   await deliverMail(agents);
   await exhibits.keep(agents.map((agent) => agent.pane_id));
+  await presents.keep(agents.filter((agent) => agent.agent_status !== "working").map((agent) => agent.pane_id));
   const sections = [
     ...workspaces.map((w) => ({ id: w.workspace_id, name: nameOf(w) })),
     { id: OFFICE, name: "General office" },
@@ -219,7 +223,7 @@ function announce(text: string) {
   for (const listener of listeners) listener.enqueue(`event: news\ndata: ${JSON.stringify(text)}\n\n`);
 }
 
-const say = (text: string, manner: Manner) => worded(text, manner, showOf(HOME));
+const say = (text: string, manner: Manner, pictures: string[] = []) => illustrated(worded(text, manner, showOf(HOME)), pasted.paths(pictures));
 
 /** An agent puts something on their own monitor. */
 async function show({ from, path, title }: { from: string; path: string; title: string }) {
@@ -354,6 +358,8 @@ const act = <Body>(run: (body: Body) => Promise<object | void>, read = (request:
   }
 };
 type Who = { paneId: string };
+/** By the names they were kept under, see pasted.ts. */
+type Pictures = { pictures?: string[] };
 
 Bun.serve({
   hostname: "127.0.0.1",
@@ -368,14 +374,15 @@ Bun.serve({
     }),
     "/talking": { POST: act(async ({ page, on }: { page: string; on: boolean }) => void (on ? talkers.set(page, Date.now() + TALKING_MS) : talkers.delete(page))) },
     "/vitals": listen(readers, () => void measure()),
-    "/tell": { POST: act(({ paneId, text, pictures = [], ...manner }: Who & Manner & { text: string; pictures?: string[] }) => herdr("agent.prompt", { target: paneId, text: illustrated(say(text, manner), pasted.paths(pictures)) })) },
+    "/tell": { POST: act(({ paneId, text, pictures, ...manner }: Who & Manner & Pictures & { text: string }) => herdr("agent.prompt", { target: paneId, text: say(text, manner, pictures) })) },
     "/picture": { POST: act((picture: Blob) => pasted.keep(picture), async (request) => new Blob([await request.arrayBuffer()], { type: request.headers.get("content-type") ?? "" })) }, // Bun's own blob() says it's text
     "/hear": { POST: act(async (wav: ArrayBuffer) => ({ text: await transcribe(wav) }), (request) => request.arrayBuffer()) },
-    "/answer": { POST: act(({ show, pictures = [], ...one }: Answer & Manner & { pictures?: string[] }) => answer(one.typed !== undefined ? { ...one, typed: illustrated(say(one.typed, { show }), pasted.paths(pictures)) } : one)) },
+    "/answer": { POST: act(({ show, pictures, ...one }: Answer & Manner & Pictures) => answer(one.typed !== undefined ? { ...one, typed: say(one.typed, { show }, pictures) } : one)) },
     "/show": { POST: act(show) },
     "/shown/:id": async (request) => guard(request) ?? exhibits.reply(request.params.id),
     "/shown/:id/still": async (request) => guard(request) ?? exhibits.reply(request.params.id, true),
     "/seen": { POST: act(({ id }: { id: string }) => exhibits.see(id)) },
+    "/unwrap": { POST: act(({ paneId, said }: Who & { said: string }) => presents.unwrap(paneId, said)) },
     "/address": { POST: act(address) },
     "/hire": { POST: act((opening: Opening) => hire(opening, HOME)) },
     "/place": {

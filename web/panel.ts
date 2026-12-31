@@ -24,11 +24,7 @@ const bars = (...widths: string[]) => widths.map((width) => {
 });
 
 type Picture = { file: Blob; url: string };
-/** Copying words can put a picture of them along, and copying a file its name. What you meant is the words, or the file. */
-function picturesIn({ files, getData }: { files: FileList; getData: (type: string) => string }) {
-  const words = getData("text/plain");
-  return [...files].filter(({ type, name }) => type.startsWith("image/") && (!words || words.includes(name)));
-}
+const picturesIn = (held: DataTransfer) => [...held.files].filter(({ type }) => type.startsWith("image/"));
 
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 /** Everything in the bubble that can turn up later. */
@@ -72,14 +68,15 @@ export class Panel {
       this.send();
     };
     el.addEventListener("paste", (event) => {
-      const { clipboardData: held } = event;
-      if (this.add(picturesIn({ files: held!.files, getData: (type) => held!.getData(type) }))) event.preventDefault();
+      // Copying words can put a picture of them along, and copying a file its name. What you meant is the words, or the file.
+      const words = event.clipboardData!.getData("text/plain");
+      if (this.add(picturesIn(event.clipboardData!).filter(({ name }) => !words || words.includes(name)))) event.preventDefault();
     });
     // Anywhere on the page, or the browser would leave the office to open what you drop.
     document.addEventListener("dragover", (event) => event.preventDefault());
     document.addEventListener("drop", (event) => {
       event.preventDefault();
-      this.add([...event.dataTransfer!.files].filter(({ type }) => type.startsWith("image/")));
+      this.add(picturesIn(event.dataTransfer!));
     });
     // Nothing changes under a click, from when you press until it has landed.
     el.addEventListener("pointerdown", (event) => (this.pressing = Boolean((event.target as Element).closest(".bubble button"))));
@@ -226,31 +223,33 @@ export class Panel {
     this.drafts.delete(this.worker!.paneId);
   }
 
+  private with = (paneId: string) => this.pictures.get(paneId) ?? [];
+
   /** Puts pictures in your line. Returns whether it took any. */
   private add(files: Blob[]) {
     if (!files.length || !this.worker || this.text.disabled) return false;
     const { paneId } = this.worker;
-    this.pictures.set(paneId, [...(this.pictures.get(paneId) ?? []), ...files.map((file) => ({ file, url: URL.createObjectURL(file) }))]);
+    this.pictures.set(paneId, [...this.with(paneId), ...files.map((file) => ({ file, url: URL.createObjectURL(file) }))]);
     this.lay();
     this.focus();
     return true;
   }
 
   private drop(paneId: string, gone: Picture[]) {
-    this.pictures.set(paneId, this.pictures.get(paneId)!.filter((one) => !gone.includes(one)));
+    this.pictures.set(paneId, this.with(paneId).filter((one) => !gone.includes(one)));
     gone.forEach(({ url }) => URL.revokeObjectURL(url));
     if (this.worker?.paneId === paneId) this.lay();
   }
 
   private lay() {
     const { paneId } = this.worker!;
-    this.album.replaceChildren(...(this.pictures.get(paneId) ?? []).map((one) =>
+    this.album.replaceChildren(...this.with(paneId).map((one) =>
       el("figure", {}, el("img", { src: one.url, alt: "Picture to send" }), el("button", { type: "button", className: "close", ariaLabel: "Take it out", onclick: () => this.drop(paneId, [one]) }))));
   }
 
   /** Gives them what you say, along with the pictures in your line. */
   async give(paneId: string, path: string, body: object) {
-    const mine = this.pictures.get(paneId) ?? [];
+    const mine = this.with(paneId);
     const pictures = await Promise.all(mine.map(({ file }) => post<{ id: string }>("/picture", file).then(({ id }) => id)));
     await post(path, { ...body, pictures });
     if (mine.length) this.drop(paneId, mine);
@@ -259,7 +258,7 @@ export class Panel {
   private async send() {
     const { paneId, prompt } = this.worker!;
     const message = this.text.value.trim();
-    if (!message && !this.pictures.get(paneId)?.length) return;
+    if (!message && !this.with(paneId).length) return;
     if (!(await this.tried(this.give(paneId, ...letter(paneId, prompt, message)), "They got it"))) return;
     // Anything typed while it was sending is the next message, and by now you may be with someone else.
     if (this.drafts.get(paneId)?.trim() === message) this.drafts.delete(paneId);

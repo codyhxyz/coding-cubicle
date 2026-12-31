@@ -140,16 +140,12 @@ export class Chatter {
       } else {
         const { x, y, metre } = sighting;
         const over = y - GAP - h;
-        if (over >= EDGE) {
-          // Whoever spoke first keeps their place.
-          const { x: left, y: top } = stack([{ x: across(x - w / 2), y: over, w, h }], space.w, taken)[0]!;
-          place = { side: "over", x: left, y: top, tail: Math.min(w - 26, Math.max(26, x - left)) };
-        } else if (!this.confidant) {
-          // No room over their head, and next to it is somebody else who's answering.
-          const { x: left, y: top } = stack([{ x: across(x - w / 2), y: y + CHIN * metre + GAP, w, h }], space.w, taken)[0]!;
-          place = { side: "under", x: left, y: top, tail: Math.min(w - 26, Math.max(26, x - left)) };
+        const roomy = over >= EDGE;
+        if (roomy || !this.confidant) {
+          // Under their chin if there's no room over their head, because next to it is somebody else who's answering. Whoever spoke first keeps their place.
+          const { x: left, y: top } = stack([{ x: across(x - w / 2), y: roomy ? over : y + CHIN * metre + GAP, w, h }], space.w, taken)[0]!;
+          place = { side: roomy ? "over" : "under", x: left, y: top, tail: Math.min(w - 26, Math.max(26, x - left)) };
         } else {
-          // No room over their head, so next to it.
           const right = x + CHEEK * metre + GAP + w <= space.w - EDGE;
           const beside = right ? x + CHEEK * metre + GAP : x - CHEEK * metre - GAP - w;
           const y0 = Math.max(EDGE, Math.min(space.h - h - EDGE, y + MOUTH * metre - h / 2));

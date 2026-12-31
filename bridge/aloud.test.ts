@@ -10,7 +10,7 @@ const aloud = (text: string) => worded(text, { aloud: true }, "");
 test("what you said comes back without the request", () => {
   expect(unasked(aloud("make it blue"))).toEqual({ text: "make it blue", owed: true });
   expect(unasked(worded("Show me", { show: true }, "bun /a (b)/show.ts http://localhost:1"))).toEqual({ text: "Show me", owed: true });
-  expect(unasked(worded("Hello all", { aloud: true, podium: true }, ""))).toEqual({ text: "Hello all", owed: true });
+  expect(unasked(worded("Hello all", { podium: true }, ""))).toEqual({ text: "Hello all", owed: true });
   expect(unasked(worded("👏 Nice work!", { reacted: true }, ""))).toEqual({ text: "👏 Nice work!", owed: true });
   expect(unasked('<pasted_content id="1">\nmake it blue\n</pasted_content id="1">')).toEqual({ text: "make it blue", owed: false });
   expect(unasked(`[Image #1] [Image #2] ${aloud("like these")}`)).toEqual({ text: "like these (with 2 pictures)", owed: true });

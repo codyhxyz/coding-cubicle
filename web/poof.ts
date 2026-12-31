@@ -21,16 +21,16 @@ export class Poofs {
 
   constructor(private readonly cast: Cast, private readonly scene: THREE.Object3D) {}
 
-  /** `at` is the middle of whoever it is. Many times as `big`, it's fireworks, and those have no smoke. */
-  burst(at: THREE.Vector3, big = 1) {
+  /** `at` is the middle of whoever it is. Many times as `big`, it's fireworks. Those have no smoke, and nor does anything you want to see come out of it. */
+  burst(at: THREE.Vector3, big = 1, smoke = big === 1) {
     // Spread evenly over a ball, so there's no side it looks thin from.
-    const bit = (n: number, of: number, smoke: boolean): Bit => {
+    const bit = (n: number, of: number, smoke = false): Bit => {
       const up = 1 - (2 * (n + 0.5)) / of, a = n * 2.4;
       const flat = Math.sqrt(1 - up * up);
       const part = smoke ? this.cast.add("puff", PUFF, this.scene) : this.cast.add(`sparkle${n % COLORS.length}`, sparkle(COLORS[n % COLORS.length]!), this.scene);
       return { part, smoke, way: new THREE.Vector3(Math.sin(a) * flat, up, Math.cos(a) * flat), size: 0.75 + ((n * 7) % 5) * 0.14, spin: n % 2 ? 3 : -3 };
     };
-    this.live.add({ at: at.clone(), age: 0, big, bits: [...Array.from({ length: big > 1 ? 0 : PUFFS }, (_, n) => bit(n, PUFFS, true)), ...Array.from({ length: SPARKLES }, (_, n) => bit(n, SPARKLES, false))] });
+    this.live.add({ at: at.clone(), age: 0, big, bits: [...Array.from({ length: smoke ? PUFFS : 0 }, (_, n) => bit(n, PUFFS, true)), ...Array.from({ length: SPARKLES }, (_, n) => bit(n, SPARKLES))] });
   }
 
   animate(dt: number) {

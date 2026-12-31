@@ -137,7 +137,14 @@ const palm = (treat: Treat): { at: Vec; size: number } =>
 const SPOTS: Vec[] = [[-0.28, DESK_TOP, 0.15 + CHAIR], [-0.54, DESK_TOP, 0.13 + CHAIR], [-0.79, DESK_TOP, 0.15 + CHAIR]];
 const KEY = "treats";
 /** How far beside something on a desk you may point, and how far away you may stand: as far as for furniture. */
-const SLACK = 0.03, REACH = 4.2;
+const SLACK = 0.03;
+export const REACH = 4.2;
+
+/** How far along this ray something is, if it hits the box around it. */
+export function awayTo(ray: THREE.Ray, node: THREE.Object3D, box: THREE.Box3) {
+  const local = ray.clone().applyMatrix4(node.matrixWorld.clone().invert());
+  return local.intersectBox(box, new THREE.Vector3())?.distanceTo(local.origin) ?? Infinity;
+}
 
 export class Gifts {
   carrying: Treat | null = null;
@@ -195,10 +202,8 @@ export class Gifts {
   /** What's on somebody's desk where this ray goes, and how far away it is. */
   onDesk(ray: THREE.Ray) {
     let best: { paneId: string; n: number; name: string; away: number } | null = null;
-    const at = new THREE.Vector3();
     for (const [paneId, { parts }] of this.shown) for (const { treat, n, part: { node } } of parts) {
-      const local = ray.clone().applyMatrix4(node.matrixWorld.clone().invert());
-      const away = local.intersectBox(this.boxOf(treat), at)?.distanceTo(local.origin) ?? Infinity;
+      const away = awayTo(ray, node, this.boxOf(treat));
       if (away < (best?.away ?? REACH)) best = { paneId, n, name: TREATS[treat].name, away };
     }
     return best;
