@@ -389,6 +389,12 @@ Bun.serve({
         await saveSeating();
       }),
     },
+    "/arrange": {
+      POST: act(async ({ area, places }: { area: number; places: Record<string, Place> }) => {
+        seating.arrange(area, places);
+        await saveSeating();
+      }),
+    },
     "/fire": { POST: act(({ paneId }: Who) => fire(paneId)) },
     "/branch": {
       POST: act(async ({ name }: { name: string }) => {

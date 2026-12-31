@@ -182,7 +182,7 @@ export const dividersOf = ({ area, desks, layout }: Plan) =>
 
 /** What's in a corner: a plant, a water cooler, filing cabinets or an armchair, as in office.ts. Two areas next to each other never match. */
 export const varietyOf = (area: number, n: number) => (Math.abs(area) * 2 + n + (area % 4 > 1 ? 1 : 0)) % 4;
-const CABINETS = 2, ARMCHAIR = 3;
+const WATER = 1, CABINETS = 2, ARMCHAIR = 3;
 
 /** What you bump into, and how high it is if you can get on it: for a desk, that, the walls round it, and whoever sits there. */
 const SITTER: Solid = { x0: 0.05, z0: -0.92, x1: 0.75, z1: -0.12 };
@@ -208,6 +208,13 @@ export const seatsOf = ({ area, desks, layout }: Plan, but: string | null = null
     const at = onFloor(area, placeOf(layout, area, thing));
     const exits = [[0, -0.8], [-0.85, 0], [0.85, 0], [0, 0.82]].map(([across, ahead]) => from(at, across!, ahead!));
     return { key: keyOf(area, thing), x: at.x, z: at.z, yaw: -angleOf(at), top: CORNERS[ARMCHAIR]![0]!.top!, exits };
+  });
+
+/** The water coolers in an area, and which way they're turned. */
+export const coolersOf = ({ area, desks, layout }: Plan) =>
+  standing(area, desks).filter((thing) => kindOf(thing) === "corner" && varietyOf(area, numberOf(thing)) === WATER).map((thing) => {
+    const at = onFloor(area, placeOf(layout, area, thing));
+    return { x: at.x, z: at.z, angle: angleOf(at) };
   });
 
 /** Everything you can bump into, besides walls. `but` is what you have in your paws. */

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { clear, GIRTH, keepClear } from "../web/walk.ts";
-import { AREAS, areaAt, areaNear, CART, COLUMN, COOLER, DESKS, doorsOf, ELEVATOR, FRONT_DESK, groundAt, hallFor, inside, MANAGER, MIC, onPodium, PODIUM, wallsOf, around, carOf, ceilingAt, LEVELS, levelAt, shaftOf, STEPS, type Level, type Rect } from "./floor.ts";
+import { clear, GIRTH, keepClear, standingOn } from "../web/walk.ts";
+import { AREAS, areaAt, areaNear, CART, COLUMN, COOLER, DESKS, doorsOf, ELEVATOR, FRONT_DESK, groundAt, hallFor, inside, MANAGER, MIC, onPodium, PODIUM, PARAPET, ROOF, STREET, wallsOf, around, carOf, ceilingAt, LEVELS, levelAt, shaftOf, STEPS, type Level, type Rect } from "./floor.ts";
 import { besides, furniture, roomAround } from "./layout.ts";
 import { COATS, coatOf, LOOKS, SPECIES, speciesOf } from "./looks.ts";
 import { Seating } from "./seating.ts";
@@ -51,6 +51,24 @@ test("a manager sits at the head of their area, and the assistant manager by the
   expect(seating.update(...herd(sections), new Set(["a1", "a2", "b1", "boss"]))).toBe(false);
   expect(seating.toJSON()).toEqual(settled);
   expect([seating.seats.a1!.desk, seating.seats.a2!.desk].sort()).toEqual([1, MANAGER]);
+});
+
+test("an area's furniture goes back to how it was at first, and that can be undone, without touching the others", () => {
+  const seating = new Seating();
+  seating.update(...herd({ a: team("a", 4), b: team("b", 2) }));
+  seating.move(1, "corner0", { x: -4.3, z: -1.25, turn: 2 });
+  seating.move(0, "corner0", { x: -4.3, z: -1.25, turn: 2 });
+  seating.move(0, "mug0", { x: 0.7, z: 0.4, turn: 0 });
+  const [before, other] = [structuredClone(seating.layout), structuredClone(seating.layout["1/corner0"])];
+  seating.arrange(0, {});
+  expect(seating.layout).toEqual({ "1/corner0": other! });
+  seating.arrange(0, { corner0: before["0/corner0"]!, mug0: before["0/mug0"]! });
+  expect(seating.layout).toEqual(before);
+  // All or nothing.
+  expect(() => seating.arrange(0, { corner0: { x: 0, z: 0, turn: 0 }, corner1: { x: 0, z: 0, turn: 0 } })).toThrow();
+  expect(() => seating.arrange(0, { corner0: { x: 90, z: 0, turn: 0 } })).toThrow();
+  expect(() => seating.arrange(7, {})).toThrow();
+  expect(seating.layout).toEqual(before);
 });
 
 test("you can walk from the elevator to everyone, and the walls hold", () => {
@@ -129,6 +147,16 @@ test("every floor has its elevator in the same place, and only the meadow has hi
     expect(roomAround([...shaftOf(level), doorsOf(level)], GIRTH, { x, z })).toBe(true);
   }
   expect(groundAt(0, LEVELS.meadow.z)).toBeGreaterThan(0.1);
+});
+
+test("you can get up on the wall round the roof, and past it there's nothing until the street", () => {
+  const z = LEVELS.roof.z, edge = ROOF.x1 + PARAPET.d;
+  const wall = { x0: ROOF.x1, x1: edge, z0: z + ROOF.z0, z1: z + ROOF.z1, top: PARAPET.top };
+  expect(keepClear(ROOF.x1 - 0.1, z, [wall]).x).toBeCloseTo(ROOF.x1 - GIRTH);
+  expect(standingOn(ROOF.x1 + 0.1, z, [wall], 1.2)).toBe(PARAPET.top);
+  expect(standingOn(edge + 0.1, z, [wall], 1.2)).toBe(PARAPET.top);
+  expect(standingOn(edge + GIRTH, z, [wall], 1.2)).toBe(STREET);
+  expect(standingOn(edge + GIRTH, 0, [], 0)).toBe(0);
 });
 
 test("walking into things slides you along them and never through", () => {

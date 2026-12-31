@@ -1,10 +1,10 @@
 import * as THREE from "three";
-import { areaAt, areaNear, around, doorsOf, FRONT_DESK, groundAt, grow, hallFor, inside, LECTERN, levelAt, MANAGER, MIC, onPodium, RADIO, shaftOf, wallsOf, type Level, type Rect, type Solid } from "../bridge/floor.ts";
-import { besides, CHAIR, deskAt, dividersOf, furniture, keyOf, kindOf, onDesk, roomAround, seatsOf, standing, type Layout, type Place, type Plan, type Seat } from "../bridge/layout.ts";
+import { areaAt, areaNear, around, COOLER, doorsOf, FRONT_DESK, groundAt, grow, hallFor, inside, LECTERN, levelAt, MANAGER, MIC, onPodium, RADIO, shaftOf, wallsOf, type Level, type Rect, type Solid } from "../bridge/floor.ts";
+import { besides, CHAIR, coolersOf, deskAt, dividersOf, furniture, keyOf, kindOf, onDesk, placeOf, roomAround, seatsOf, standing, type Layout, type Place, type Plan, type Seat } from "../bridge/layout.ts";
 import type { Town, Vitals, Worker } from "../bridge/types.ts";
 import { FINGERTIP, whoIsMeant } from "./aim.ts";
 import { areasOf } from "./areas.ts";
-import { Building, fence, MOUTHPIECE, onAir, trimOf } from "./building.ts";
+import { Building, fence, MOUTHPIECE, onAir, signAt, trimOf } from "./building.ts";
 import { Ejection } from "./ejection.ts";
 import { emblemShape } from "./emblems.ts";
 import { Fixtures } from "./fixtures.ts";
@@ -27,6 +27,7 @@ import { sounds } from "./sounds.ts";
 import type { Attention } from "./attention.ts";
 import { bust, SEAT, TALL, Villager, type Manner, type Stand } from "./villager.ts";
 import { clear, GIRTH, keepClear } from "./walk.ts";
+import { Water } from "./water.ts";
 import { goalOf, onScreen, stateOf } from "./words.ts";
 
 /** Sharp enough to read a goal board, soft enough to look like a console. */
@@ -39,6 +40,8 @@ const ARM = 3;
 const GRASP = 4.2;
 /** As far as you can be from a monitor and still go and look at what's on it. */
 const MONITOR = 6;
+/** As far as you can be from the sign over an area to use it: just off the carpet. */
+const UNDER = 6.5;
 /** Nothing lower than this is in the way of anyone, and neither is anything less than this far in front of them. */
 const KNEE = 0.35, CLOSE = 0.3;
 const AT_MIC: Stand = { ...MIC, y: groundAt(MIC.x, MIC.z) };
@@ -62,6 +65,7 @@ export class World {
   readonly party = new Party(this.cast, this.scene);
   readonly gifts = new Gifts(this.cast, this.scene, () => this.treatAll());
   private readonly fixtures = new Fixtures(this.cast, this.scene, this.party, { party: () => this.celebrate(), stretch: () => this.enjoy("stretch", 7) });
+  readonly water = new Water(this.cast, this.scene, this.gifts);
   private readonly floors = new Floors(this.cast, this.scene, this.poofs);
   private readonly lift: Lift;
   private readonly light: Part = this.cast.add("onAir", onAir, this.scene);
@@ -184,7 +188,7 @@ export class World {
   gadgetAt(camera: THREE.PerspectiveCamera, point = { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight / 2 }): Gadget | null {
     const { ray } = this.rayTo(camera, point);
     const { level } = this.lift;
-    return pointedAt(this.lift.gadgets, ray) ?? (level === "office" ? (pointedAt(this.fixtures.gadgets, ray) ?? pointedAt(this.gifts.gadgets, ray)) : pointedAt(this.floors.gadgets, ray));
+    return pointedAt(this.lift.gadgets, ray) ?? (level === "office" ? (pointedAt(this.fixtures.gadgets, ray) ?? pointedAt(this.water.gadgets, ray) ?? pointedAt(this.gifts.gadgets, ray)) : pointedAt(this.floors.gadgets, ray));
   }
 
   private celebrate() {
@@ -219,6 +223,7 @@ export class World {
     this.plans = this.plans.map((plan) => ({ ...plan, layout: this.layout }));
     this.building.furniture.arrange(this.layout);
     this.dividers = this.plans.flatMap(dividersOf);
+    this.water.place([{ ...COOLER, angle: 0 }, ...this.plans.flatMap((plan) => coolersOf(plan))]);
     const held = this.held && keyOf(this.held.area, this.held.thing);
     this.seats = this.plans.flatMap((plan) => seatsOf(plan, held));
     this.solids = [
@@ -249,6 +254,38 @@ export class World {
     const { [key]: _, ...rest } = this.layout;
     this.layout = this.told[key] ? { ...rest, [key]: this.told[key] } : rest;
     this.arrange();
+  }
+
+  /** What isn't where it was at first in an area. */
+  movedIn(area: number): Record<string, Place> {
+    const start = `${area}/`;
+    return Object.fromEntries(Object.entries(this.layout).flatMap(([key, place]) => {
+      const thing = key.slice(start.length);
+      return key.startsWith(start) && JSON.stringify(place) !== JSON.stringify(placeOf({}, area, thing)) ? [[thing, place]] : [];
+    }));
+  }
+
+  /** These things here, and the rest of the area where it was at first. The office is about to hear. */
+  rearrange(area: number, places: Record<string, Place>) {
+    for (const thing of Object.keys({ ...this.movedIn(area), ...places })) {
+      const key = keyOf(area, thing), place = places[thing] ?? placeOf({}, area, thing);
+      this.layout = { ...this.layout, [key]: place };
+      if (JSON.stringify(this.told[key]) === JSON.stringify(place)) this.moved.delete(key);
+      else this.leave({ area, thing }, place);
+    }
+    this.arrange();
+  }
+
+  /** The area whose sign you're pointing at, if you're near it: the one overhead. */
+  signAt(camera: THREE.PerspectiveCamera): number | null {
+    const { ray } = this.rayTo(camera, { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight / 2 });
+    const at = new THREE.Vector3();
+    const near = this.areas.map((area) => {
+      const { x, y, z, w, h } = signAt(area);
+      const box = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(x, y, z), new THREE.Vector3(w, h, w)).expandByScalar(0.08);
+      return { area, away: ray.intersectBox(box, at) ? at.distanceTo(ray.origin) : Infinity };
+    }).sort((a, b) => a.away - b.away)[0];
+    return near && near.away <= UNDER ? near.area : null;
   }
 
   /** What you have your paws on, and a line round where it can go. */
@@ -399,6 +436,7 @@ export class World {
     this.party.animate(dt, still, camera.position);
     this.floors.animate(dt, this.lift.level, camera.position);
     this.gifts.hold(camera, holding);
+    this.water.animate(dt, camera, holding);
     this.light.show(this.live || this.speaker !== null);
     this.ejections = this.ejections.filter((ejection) => ejection.animate(dt));
     this.scene.updateMatrixWorld();

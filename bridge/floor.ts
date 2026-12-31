@@ -66,6 +66,13 @@ export function hillAt(x: number, z: number) {
   return t * t * (3 - 2 * t) * Math.max(0, 0.45 + 0.3 * Math.sin(x * 0.42 + 0.8) * Math.cos(z * 0.36) + 0.22 * Math.sin(x * 0.19 - z * 0.27 + 2));
 }
 
+/** The roof's, measured from the same place too: the wall round it that you can get up on, and the street, this far below it. */
+export const ROOF: Rect = { x0: -12, x1: 12, z0: -8, z1: 16 };
+export const PARAPET = { d: 0.3, top: 1.08 };
+export const STREET = -60;
+/** The whole building, from the outside of that wall, where it stands on the map. */
+export const TOWER: Rect = { x0: ROOF.x0 - PARAPET.d, x1: ROOF.x1 + PARAPET.d, z0: ROOF.z0 - PARAPET.d + LEVELS.roof.z, z1: ROOF.z1 + PARAPET.d + LEVELS.roof.z };
+
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
 /**
@@ -90,7 +97,12 @@ export const inside = (r: Rect, x: number, z: number) => x > r.x0 && x < r.x1 &&
 /** The podium's two levels, the lower one first. */
 export const STEPS = [PODIUM.rim, 0].map((by) => grow(around(PODIUM.x, PODIUM.z, PODIUM.w, PODIUM.d), by));
 /** How high the floor is where you're standing. */
-export const groundAt = (x: number, z: number) => levelAt(z) === "meadow" ? hillAt(x, z - LEVELS.meadow.z) : STEPS.filter((step) => inside(step, x, z)).length * PODIUM.step;
+export function groundAt(x: number, z: number) {
+  const level = levelAt(z);
+  if (level === "meadow") return hillAt(x, z - LEVELS.meadow.z);
+  if (level === "roof") return inside(TOWER, x, z) ? 0 : STREET;
+  return STEPS.filter((step) => inside(step, x, z)).length * PODIUM.step;
+}
 export const onPodium = ({ x, z }: { x: number; z: number }) => inside(STEPS[1]!, x, z);
 
 export function areaAt(area: number) {

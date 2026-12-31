@@ -5,7 +5,7 @@ import { briefOf, goalOf, stateOf } from "./words.ts";
 
 /** Office furniture. Desks are in their own frame: chair at the origin, sitter facing +z, their right hand at -x. */
 
-const { ball, block, box, cone, lathe, ring, rod } = shapes;
+const { ball, bead, block, box, cone, lathe, ring, rod } = shapes;
 const PUTTY = "#dcdccf", PUTTY_DARK = "#a3a69b", SOOT = "#1d2a30", LAMINATE = "#eef0ea", WALNUT = "#8d5c3a";
 
 export const DESK_TOP = 0.62;
@@ -118,17 +118,49 @@ export const chair = (trim: string, manager = false) => {
   ]);
 };
 
+/** Under the cold tap of a water cooler: where the water comes out, and the tray a cup stands on. */
+export const TAP = { x: 0.065, y: 0.965, z: -0.125, tray: 0.792 };
+/** In front, at -z, a hollow with two taps over a tray. On top the bottle, upside down, and at the side a tube of paper cups. */
+function cooler(): Piece[] {
+  const white: Paint = { color: ["#cdd6d3", "#f5f8f6"] }, grey = "#aab6b3", glass = { on: "plain", gloss: 1, glow: 0.3 } as const;
+  /** Ribs, from this height up. */
+  const ribs = (from: number, to: number, n: number) => Array.from({ length: n * 2 + 1 }, (_, i) => [i % 2 ? 0.142 : 0.152, from + ((to - from) * i) / (n * 2)] as [number, number]);
+  return [
+    piece(block, { color: SOOT }, { at: [0, 0.03, 0.01], size: [0.32, 0.06, 0.32] }),
+    piece(block, white, { at: [0, 0.4, 0], size: [0.36, 0.72, 0.36] }),
+    piece(block, { color: ["#dde5e2", "#ffffff"] }, { at: [0, 0.42, -0.178], size: [0.29, 0.54, 0.02] }),
+    piece(rod, { color: grey, gloss: 0.8 }, { at: [-0.11, 0.52, -0.196], size: [0.008, 0.14, 0.008] }),
+    ...[0, 1, 2].map((n) => piece(box, { color: grey }, { at: [0, 0.085 + n * 0.022, -0.181], size: [0.22, 0.008, 0.004] })),
+    // The hollow: its back, its sides and the tray.
+    piece(box, { color: ["#5d6e70", "#7d8f90"] }, { at: [0, 0.87, 0.06], size: [0.34, 0.24, 0.22] }),
+    ...both((s) => piece(block, white, { at: [0.163 * s, 0.87, 0], size: [0.034, 0.26, 0.36] })),
+    piece(box, { color: SOOT, on: "stripes", tile: [1, 2] }, { at: [0, 0.777, -0.115], size: [0.28, 0.03, 0.13] }),
+    piece(block, white, { at: [0, 1.055, 0], size: [0.36, 0.13, 0.36] }),
+    ...([[0.065, "#3f8fd0"], [-0.065, "#d3443a"]] as const).flatMap(([x, color]) => [
+      piece(rod, { color: "#e6ecea", gloss: 0.8 }, { at: [x, 0.985, TAP.z], size: [0.014, 0.05, 0.014] }),
+      piece(block, { color }, { at: [x, 1.012, TAP.z - 0.05], size: [0.034, 0.02, 0.075], turn: [0.3, 0, 0] }),
+      piece(bead, { color, glow: 0.7 }, { at: [x, 1.07, -0.18], size: [0.01, 0.01, 0.005] }),
+    ]),
+    piece(lathe([[0.12, 1.115], [0.115, 1.14], [0.07, 1.15], [0, 1.15]], 16), { color: grey }),
+    // The water in the bottle, the air over it, and its bottom, which is on top.
+    piece(lathe([[0.05, 1.13], [0.055, 1.16], [0.11, 1.19], [0.148, 1.235], ...ribs(1.25, 1.44, 3)], 18), { color: ["#5fa9cf", "#8cc9e2"], ...glass }),
+    piece(lathe([[0.152, 1.44], [0.142, 1.47], [0.152, 1.5], [0.152, 1.545], [0.13, 1.575], [0.09, 1.57], [0, 1.56]], 18), { color: ["#c4e4ee", "#e6f5f8"], ...glass }),
+    piece(rod, { color: "#d9f1f8", ...glass }, { at: [0, 1.44, 0], size: [0.1535, 0.006, 0.1535] }),
+    // The cups.
+    piece(rod, { color: "#8fa3a5", gloss: 0.7 }, { at: [0.222, 0.98, -0.04], size: [0.044, 0.3, 0.044] }),
+    piece(ball, { color: "#8fa3a5", gloss: 0.7 }, { at: [0.222, 1.13, -0.04], size: [0.044, 0.02, 0.044] }),
+    ...both((s) => piece(box, { color: grey }, { at: [0.19, 0.98 + s * 0.1, -0.04], size: [0.03, 0.02, 0.05] })),
+    ...[0, 1, 2].map((n) => piece(lathe([[0.027, 0], [0.037, 0.06], [0.04, 0.062]], 12), { color: ["#e3ebe8", "#ffffff"] }, { at: [0.222, 0.75 + n * 0.022, -0.04] })),
+  ];
+}
+
 /** What stands in an area's back corners. Two areas next to each other never match. */
 const CORNERS: ((trim: string) => Piece[])[] = [
   () => [ // a tall plant
     piece(lathe([[0, 0], [0.2, 0], [0.27, 0.42], [0.23, 0.42], [0.22, 0.36], [0, 0.36]], 12), { color: ["#c9d0cb", "#f4f6f3"] }),
     ...Array.from({ length: 11 }, (_, i) => piece(ball, { color: ["#2f6b45", "#69a466"], on: "leaves", tile: 2 }, { at: [Math.sin(i * 2.4) * (0.16 + (i % 3) * 0.06), 0.72 + i * 0.075, Math.cos(i * 2.4) * (0.16 + (i % 3) * 0.06)], size: [0.075, 0.33, 0.15], turn: [0.65, i * 2.4, 0] })),
   ],
-  () => [ // a water cooler
-    piece(block, { color: ["#c3ccc9", "#f3f6f4"] }, { at: [0, 0.48, 0], size: [0.36, 0.96, 0.36] }),
-    piece(lathe([[0.06, 0.96], [0.15, 1.04], [0.165, 1.12], [0.165, 1.42], [0.1, 1.48], [0, 1.48]], 14), { color: ["#7fb9cf", "#c9e6ee"], glow: 0.35, gloss: 1 }),
-    piece(box, { color: SOOT }, { at: [0, 0.7, 0], size: [0.22, 0.14, 0.4] }),
-  ],
+  cooler,
   (trim) => [-0.24, 0.24].flatMap((x, i) => [ // filing cabinets
     piece(block, { color: [shade(trim, 0.62), shade(trim, 0.9)] }, { at: [x, 0.6 - i * 0.14, 0], size: [0.44, 1.2 - i * 0.28, 0.52] }),
     ...both((s) => Array.from({ length: 4 - i }, (_, n) => piece(box, { color: "#dfe5e1", gloss: 0.6 }, { at: [x, 0.2 + n * 0.28, 0.262 * s], size: [0.15, 0.025, 0.02] }))),

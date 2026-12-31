@@ -6,7 +6,7 @@ import { Labels, type Sighting } from "./labels.ts";
 import { areasOf } from "./areas.ts";
 import { Chatter } from "./chatter.ts";
 import { Clipboard } from "./clipboard.ts";
-import type { Seat } from "../bridge/layout.ts";
+import type { Place, Seat } from "../bridge/layout.ts";
 import type { Target } from "./furniture.ts";
 import type { Gadget } from "./gadget.ts";
 import { Grab } from "./grab.ts";
@@ -20,6 +20,7 @@ import { focalOf, fovOf, Player, type View } from "./player.ts";
 import { lineUp, needing, People } from "./people.ts";
 import { carry, type Reaction } from "./reactions.ts";
 import { Settings } from "./settings.ts";
+import { sounds } from "./sounds.ts";
 import { Spectrum } from "./spectrum.ts";
 import { fingers, touch } from "./touch.ts";
 import { FastTravel } from "./travel.ts";
@@ -37,7 +38,9 @@ type Mode = "paused" | "walking" | "talking" | "show" | "people" | "map" | "menu
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("world");
 const bar = $("bar");
+const everyone = $("everyone");
 const fade = $("fade");
+const black = $("black");
 const trouble = $("trouble");
 const status = $("status");
 const tag = $("radio");
@@ -68,7 +71,7 @@ let arrived = false;
 
 const world = new World(canvas, { ridden: (z) => player.carry(z), partied: (on) => muzak.party(on) });
 const labels = new Labels($("labels"));
-const chatter = new Chatter($("chatter"), (paneId) => world.faceOf(town.workers.find((w) => w.paneId === paneId)!.look));
+const chatter = new Chatter($("chatter"), (paneId) => world.faceOf(town.workers.find((w) => w.paneId === paneId)!.look), () => settings.reply);
 const spectrum = new Spectrum();
 const attention = new Attention();
 const samples = new Float32Array(2048);
@@ -97,6 +100,7 @@ const menu = new Menu($("menu"), {
   close: resume,
 });
 const settings = new Settings($("settings"), resume);
+const staff = $("staff");
 const slot = $("react");
 const clip = $("clip");
 const clipboard = new Clipboard(world.renderer, { changed: showLoad, say });
@@ -107,6 +111,7 @@ const player = new Player(canvas, {
   step: () => mode !== "walking" && !fastTravel.open && resume(),
   looking: () => !wheel.open,
   laden: () => grab.busy,
+  fallen,
 });
 const hands = new Hands(world.renderer);
 const grab = new Grab(player, world, {
@@ -130,6 +135,29 @@ let chair: Seat | null = null;
 let gadget: Gadget | null = null;
 /** Whose monitor you're pointing at, if they have something on it for you. */
 let monitor: string | null = null;
+/** The area whose sign or board you're pointing at, if there's anything to put back in it. */
+let sign: number | null = null;
+/** How areas were before you reset them, in case you didn't mean to. */
+const undo = new Map<number, Record<string, Place>>();
+const tidied = (area: number) => !Object.keys(world.movedIn(area)).length;
+/** All its furniture to where it was at first, or right after that, back again. */
+async function reset(area: number) {
+  const was = world.movedIn(area);
+  const places = tidied(area) ? undo.get(area)! : {};
+  if (tidied(area)) undo.delete(area);
+  else undo.set(area, was);
+  sounds.pop();
+  world.rearrange(area, places);
+  if (player.seat && !world.stands(player.seat)) player.getUp();
+  player.makeRoom();
+  try {
+    await post("/arrange", { area, places });
+  } catch (error) {
+    undo.delete(area);
+    world.rearrange(area, was);
+    say(`The furniture is back where it was: ${(error as Error).message}`);
+  }
+}
 /** Whether you're pointing at the podium's microphone, from up there. */
 let mic = false;
 const muzak = new Muzak({ changed: showChannel, trouble: say });
@@ -205,15 +233,16 @@ const free = () => ({ x: 0, y: 0, w: canvas.clientWidth, h: mode === "talking" ?
 
 /** The wheel opens over someone's face. When what they say leaves less than this, it covers a bit of that too, or you couldn't read it. */
 const WHEEL_ROOM = 390;
-/** In your line of a conversation. On foot it's in a slot in the bottom right corner next to the clipboard's, or both are above the bar or the clipboard you hold where one is in the way. */
+/** In your line of a conversation. On foot it's in a slot in the bottom right corner, between hiring and the clipboard, or they're all above the bar or the clipboard you hold where one is in the way. */
 function placeWheel() {
   const space = free();
   if (mode === "talking") return wheel.place(panel.dock, { ...space, h: Math.min(canvas.clientHeight, Math.max(space.h, WHEEL_ROOM)) });
   const x = space.w - 139;
-  const floor = bar.offsetLeft + bar.offsetWidth > x - 47 ? bar.offsetTop + 6 : space.h;
+  const floor = bar.offsetLeft + bar.offsetWidth > x - 183 ? bar.offsetTop + 6 : space.h;
   const y = Math.min(floor, space.h, onFoot() ? clipboard.top : space.h) - 51;
   wheel.place({ x: x + 13, y: y - 10, size: 42 }, space);
   slot.style.transform = `translate(${x}px, ${y}px)`;
+  staff.style.transform = `translate(${x - 111}px, ${y}px)`;
   clip.style.transform = `translate(${space.w - 53}px, ${y}px)`;
 }
 
@@ -289,6 +318,9 @@ function toggleMap() {
 }
 
 $("gear").onclick = toggleSettings;
+everyone.onclick = () => (people.open ? closePeople() : openPeople());
+$("hire").onclick = () => openMenu("hire");
+$("fire").onclick = () => openMenu("fire");
 slot.onclick = () => wheel.show();
 $("unfold").onclick = toggleMap;
 clip.onclick = toggleClipboard;
@@ -360,6 +392,8 @@ function use() {
   else if (aimed) visit(aimed);
   else if (monitor) look(monitor);
   else if (chair) sit(chair);
+  else if (sign !== null) reset(sign);
+  else if (world.water.full) world.water.drink();
 }
 /** Only for the fun of it: they don't get a message. */
 function treat(paneId: string) {
@@ -537,21 +571,28 @@ async function travel(to: View) {
   fade.animate({ opacity: [1, 0] }, { duration: 260, fill: "forwards" });
 }
 
+/** Off the roof and all the way down: nothing to see or hear for a moment, and you're back where you started. */
+async function fallen() {
+  black.style.opacity = "1";
+  muzak.mute(true);
+  await new Promise((done) => setTimeout(done, 1000));
+  if (player.down) player.jump(START); // or you went to someone in the meantime
+  black.style.opacity = "0";
+  black.animate({ opacity: [1, 0] }, 900);
+  muzak.mute(false);
+  sounds.ding();
+}
+
 function drawBar() {
   const focused = [...bar.querySelectorAll("button")].indexOf(document.activeElement as HTMLButtonElement);
   const waiting = lineUp(town).needing.filter((w) => w.paneId !== picked);
   const [first] = waiting;
-  const everyone = el("button", { className: "people", onclick: () => (people.open ? closePeople() : openPeople()) },
+  everyone.replaceChildren(
     el("kbd", {}, "Tab"),
     ...(first ? [el("img", { src: world.faceOf(first.look), alt: "" })] : []),
     el("span", {}, el("b", {}, first ? needing(waiting.length, mode === "talking" ? "more " : "") : "Everyone"), el("small", {}, first ? `${first.since ? `${span(first.since)}, ` : ""}${town.sections.find((s) => s.id === first.sectionId)!.name}` : "Nobody needs you")));
-  if (first) everyone.dataset.mood = first.mood;
-  // With someone, the only other thing to do is go on to someone else.
-  const buttons = mode === "talking" ? [everyone] : [
-    everyone,
-    el("div", { className: "pair" },
-      el("kbd", { onclick: () => openMenu("hire") }, "H"), el("kbd", { onclick: () => openMenu("fire") }, "F"),
-      el("button", { onclick: () => openMenu("hire") }, "Hire"), "/", el("button", { onclick: () => openMenu("fire") }, "Fire")),
+  everyone.dataset.mood = first?.mood ?? "";
+  const buttons = mode === "talking" ? [] : [
     ...(fingers && onStage && onFoot() ? [el("button", { className: "mic", onclick: toggleMic, ariaPressed: String(world.live) }, "Microphone")] : []), // a finger can't point at it to see that it works
     ...(speech || near ? [el("button", { className: `voice${speech ? " on" : ""}`, onpointerdown: (event: PointerEvent) => speak(event.shiftKey) }, el("kbd", {}, "V"), ...(speech ? voice() : ["Hold to talk"]))] : []),
   ];
@@ -602,7 +643,7 @@ document.addEventListener("keydown", (event) => {
   if (event.code === "KeyV") speak(event.shiftKey);
   if (event.code === "KeyE") {
     event.preventDefault(); // or it's the first letter you write to them
-    if (player.seat && !aimed && onFoot()) player.getUp();
+    if (player.seat && !aimed && !world.water.full && onFoot()) player.getUp();
     else use();
   }
   if (event.code === "Comma") toggleSettings();
@@ -699,10 +740,10 @@ function followLock() {
   if (locked && mode !== "walking") player.stop(); // you opened something before the browser was done
   if (!locked && mode === "walking") enter("paused");
 }
-/** What you can press, for whatever you're looking at or holding. */
+/** What you can press, for whatever you're looking at or holding. Nothing gets between you and whoever you're talking with out loud. */
 let pressable = "";
 function showKeys() {
-  const hints = grab.busy ? [["Q E", "Turn"], ["G", "Put down"]] : [...(mic ? [["E", "Microphone"]] : gadget ? [["E", gadget.word()!]] : aimed ? [["E", world.gifts.carrying ? "Give" : "Talk"], ["R", "React"]] : monitor ? [["E", "Look"]] : chair ? [["E", "Sit"]] : []), ...(within ? [["G", "Grab"]] : [])];
+  const hints = grab.busy ? [["Q E", "Turn"], ["G", "Put down"]] : [...(mic ? [["E", "Microphone"]] : gadget ? [["E", gadget.word()!]] : aimed ? speech || chatter.mannerOf(aimed) ? [] : [["E", world.gifts.carrying ? "Give" : "Talk"], ["R", "React"]] : monitor ? [["E", "Look"]] : chair ? [["E", "Sit"]] : sign !== null ? [["E", tidied(sign) ? "Undo reset" : "Reset furniture"]] : world.water.full ? [["E", "Drink"]] : []), ...(within ? [["G", "Grab"]] : [])];
   keys.hidden = !hints.length;
   keys.classList.toggle("beside", mic);
   keys.classList.toggle("live", mic && world.live);
@@ -720,6 +761,7 @@ function frame(ms: number) {
   followLock();
   world.step(dt, player);
   moving = player.update(dt);
+  sounds.wind(player.plunge);
   grab.frame(dt);
   followStage();
   if (!player.seat && status.textContent === GET_UP) say("");
@@ -749,14 +791,17 @@ function frame(ms: number) {
   const shown = seen.filter((s) => (s === target || labelled(s)) && !chatter.mannerOf(s.paneId));
   // What you're on yourself stays where it is.
   // Nobody gets grabbed: at someone there's only them, and next to them there's their desk.
-  within = mode === "walking" && !aimed && !mic && !gadget && !monitor && !fingers && !dial && !grab.busy && !wheel.open && !player.seat && !player.perched ? world.thingAt(player.camera) : null;
+  within = mode === "walking" && !aimed && !mic && (!gadget || gadget.movable) && !monitor && !fingers && !dial && !grab.busy && !wheel.open && !player.seat && !player.perched ? world.thingAt(player.camera) : null;
   chair = mode === "walking" && player.perched ? world.seatUnder(player) : world.seatOf(within);
+  sign = mode === "walking" && !fingers && !aimed && !mic && !gadget && !monitor && !dial && !grab.busy && !wheel.open ? (within?.thing === "board" ? within.area : world.signAt(player.camera)) : null;
+  if (sign !== null && tidied(sign) && !undo.has(sign)) sign = null;
   showKeys();
   labels.frame(dt, shown, town, target && shown.includes(target) ? { paneId: target.paneId, full: target.area === here || player.camera.zoom > 1, passing: !labelled(target) } : null, hears, canvas.clientWidth, clipboard);
-  // Under where you look, or under their bubble if you're looking at that.
+  // Under someone's bubble, over their head and never over their face. Under where you look for anything else.
   const theirs = labels.bubbles(shown).find(({ paneId }) => paneId === aimed);
   const bubble = theirs?.open ?? theirs?.small;
-  keys.style.top = mic ? "50%" : `${Math.round(Math.max(canvas.clientHeight / 2 + 26, bubble ? bubble.y + bubble.h + 8 : 0))}px`;
+  keys.style.left = bubble ? `${Math.round(bubble.x + bubble.w / 2)}px` : "";
+  keys.style.top = mic ? "50%" : `${Math.round(bubble ? Math.max(8, bubble.y + bubble.h + 6) : canvas.clientHeight / 2 + 26)}px`;
   chatter.frame(dt, viewer.open ? [] : seen, free());
   spectrum.draw(ms / 1000, dt, still.matches);
   if (spectrum.voice) attention.hear(loudness(spectrum.voice, samples), dt);

@@ -32,13 +32,14 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | `R` | Open the reaction wheel. Hold it, flick the mouse and let go, or tap it and click. |
 | `Tab` | See everyone, whoever needs you on top, and go to any of them: `Tab` or the arrows to choose and `Enter` to go, a number, or a click. Works in a conversation too, and `Esc` takes you back to it. |
 | `G` | Grab the furniture you're looking at, and put it down again. It goes where you go, and `Q` and `E` turn it. A mug or a keepsake goes where you look. |
+| `E` or click, pointing at a workspace's sign or its goal board | Put all its furniture back where it was at first. `E` again undoes that. It only shows up once you've moved something. |
 | Hold `V` | Talk out loud to the agent you're with or looking at, or else the nearest one within 5 metres. You see your voice while you talk, and it's sent when you let go. They think about it, say one sentence back in a speech bubble, and get to work. |
 | Hold `Shift` + `V` | Talk to every agent within 5 metres, and the one you're looking at. You can add or let go of `Shift` while you talk. Whoever will get it lights up, and they each say something back. |
 | `E` or click, pointing at a monitor with something to show you | Look at it up close. A page works like any other, and `Esc` or the X takes you back. |
 | `E` or click, pointing at the podium's microphone | Turn it on or off. Every agent in the office is within earshot until you step down, so hold `V` to talk to all of them. |
 | `1`, or the clipboard in the corner | Hold up your clipboard, or put it away. Its two bars are this Mac's CPU and memory, with each workspace's part in its own colour. While you hold it, CPU and memory hang under every workspace's sign and over every agent in the area you're in. Look at an agent to see its processes. |
 | `E` at the radio | Next channel: Elevator, Bossa, On hold, Quiet, off. The radio is on your left as you come out of the elevator, and it plays all over the office. You can click it too. |
-| `,`, or the gear in the corner | Settings, where you can change the hearing range |
+| `,`, or the gear in the top left | Settings, where you can change the hearing range and how long replies stay up |
 | Look at the map in the corner | See who sits where, how they're doing, where you are and which way you're facing. With your mouse free, click anyone or any area on it to go there. |
 | `M` | Open the Fast-travel Map: the entire office, with a key on every workspace. Press it, or click, and you're there. The first nine have `1` to `9`, and after that come letters. A workspace keeps its key for as long as it's open. You can walk around with the map open: only `M`, `Esc`, its X or going somewhere on it closes it. |
 | `H` | Hire a manager or an employee for the area you're in. Anywhere else, the assistant manager, who runs the entire office and reports to you, or a new branch. |
@@ -56,8 +57,10 @@ To talk with `V`, run `brew install whisper-cpp` and `bun run voice` once. The s
 | Next to the elevator | Opens its doors. Walk in and point at a floor: the roof, the office or the meadow. The map and `Tab` still take you straight back to the office. |
 | The switches next to it | The lights of the front half of the office, and of the back half. Nobody has told us what the taped-over one is for. |
 | The brass chime | Everyone has a stretch |
+| The edge of the roof | It's a long way down. Get up on the wall with `Space`, or take a run at it. You'll be back at the elevator in no time. |
 | The cart by the podium | Take a treat, and give it to an agent with `E`. The bell on it gives everyone one. It's only a treat: agents never get a message about it. |
-| The water cooler, the red button, and whatever is on the other floors | Find out |
+| Any water cooler | Fills a paper cup. Drink it with `E`, wherever you are, or give it to an agent like a treat. |
+| The red button, and whatever is on the other floors | Find out |
 
 This browser remembers the lights and the treats. Nobody else sees them.
 
