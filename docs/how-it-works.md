@@ -34,7 +34,7 @@ The office can type into every agent, so a page an agent made is never treated a
 
 ## Listening
 
-While you hold `V`, whoever hears you nods when you pause after saying something, and now and then at a word you lean on. `web/attention.ts` works that out in the page from how loud the microphone is, measured against the room. While you say nothing they keep still.
+While you hold `V`, whoever hears you nods when you pause after saying something, and now and then at a word you lean on. `web/attention.ts` works that out in the page from how loud the microphone is, measured against the room. How deep a nod is, how often it repeats and when they blink follow studies of people listening, named in that file, and everyone nods a little differently each time. Otherwise their head rests: one that sways by itself is unnerving.
 
 ## Hiring and firing
 
@@ -56,7 +56,7 @@ Asked to stop with `SIGTERM`, which is how `ship.sh` restarts it, the office wai
 
 ## The radio
 
-`web/muzak.ts` has the channels and plays them the same everywhere, through a filter that makes them sound like ceiling speakers. It starts once you walk in, because browsers allow no sound before that, and goes silent while the microphone is on. In the elevator it gets muffled and fades, and on the other floors you hear `web/ambience.ts` instead: wind and the city on the roof, birds and a breeze in the meadow. `web/radio.ts` is the radio. The channel is kept in the browser.
+`web/muzak.ts` has the channels and plays them the same everywhere, through a filter that makes them sound like ceiling speakers. It starts once you walk in, because browsers allow no sound before that, and goes silent while the microphone is on. In the elevator it gets muffled and fades, and on the other floors you hear `web/ambience.ts` instead: wind and the city on the roof, birds and a breeze in the meadow, and drips and a snore in the basement. `web/radio.ts` is the radio. The channel is kept in the browser.
 
 ## The podium
 

@@ -83,7 +83,14 @@ export const sounds = {
   pop: () => tone(520, { seconds: 0.09, level: 0.09, to: 1100 }),
   quack: (at = 0) => tone(620 + Math.random() * 260, { at, seconds: 0.13, level: 0.025, type: "sawtooth", to: 380 }),
   bleat: () => tone(430 + Math.random() * 130, { seconds: 0.55, level: 0.04, type: "sawtooth", to: 360, wobble: 32 }),
+  crystal: (note: number) => [1, 2, 3.01, 5.4].forEach((over, i) => tone(note * over, { seconds: 3.2 / (i + 1), level: 0.07 / (i + 1) ** 1.4 })),
+  grunt: () => { tone(120, { seconds: 0.5, level: 0.13, type: "sawtooth", to: 82, wobble: 16 }); tone(210, { at: 0.55, seconds: 0.3, level: 0.05, type: "triangle", to: 330 }); },
+  /** A long way in an elevator. */
+  descend: (seconds: number) => { rush(150, seconds, 0.5); tone(74, { seconds, level: 0.05, type: "triangle", to: 52, wobble: 3 }); },
   // Far off, on the other floors.
+  drip: (out: AudioNode) => { const high = 1100 + Math.random() * 900; [0, 0.19, 0.38].forEach((at, i) => tone(high, { at, seconds: 0.09, level: 0.03 / (i * 2 + 1), to: high * 1.7, out })); },
+  snore: (out: AudioNode) => { tone(68, { seconds: 1.5, level: 0.05, type: "sawtooth", to: 92, wobble: 14, out }); tone(300, { at: 1.8, seconds: 1.1, level: 0.008, to: 210, out }); },
+  creak: (out: AudioNode) => tone(95 + Math.random() * 40, { seconds: 2.4, level: 0.035, type: "triangle", to: 58, wobble: 9, out }),
   horn: (out: AudioNode) => { const low = 330 + Math.random() * 90; for (const at of Math.random() < 0.5 ? [0] : [0, 0.32]) for (const note of [low, low * 1.26]) tone(note, { at, seconds: at ? 0.7 : 0.26, level: 0.012, type: "triangle", out }); },
   coo: (out: AudioNode) => [0, 0.34, 0.85].forEach((at, i) => tone(i === 1 ? 470 : 400, { at, seconds: i === 1 ? 0.45 : 0.28, level: 0.02, to: 370, wobble: 14, out })),
   chirp: (out: AudioNode) => { const high = 3000 + Math.random() * 1400; for (let i = 0, n = 2 + Math.floor(Math.random() * 4); i < n; i++) tone(high, { at: i * 0.13, seconds: 0.08, level: 0.024, to: high * 1.3, out }); },
