@@ -70,6 +70,8 @@ To talk with `V`, run `brew install whisper-cpp` and `bun run voice` once. The s
 | The brass chime | Everyone has a stretch |
 | The edge of the roof | It's a long way down. Get up on the wall with `Space`, or take a run at it. You'll be back at the elevator in no time. |
 | The cart by the podium | Take a treat, and give it to an agent with `E`. The bell on it gives everyone one. It's only a treat: agents never get a message about it. |
+| A treat on someone's desk | Take it off again with `E`. It's in your paw then, so give it to someone else, or press `E` once more to toss it. |
+| The bin next to the cart | Clears every desk of treats. `E` again puts them all back. |
 | Any water cooler | Fills a paper cup. Drink it with `E`, wherever you are, or give it to an agent like a treat. |
 | The red button, and whatever is on the other floors | Find out |
 

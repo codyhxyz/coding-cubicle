@@ -31,11 +31,12 @@ export const MIC = { x: PODIUM.x, z: PODIUM.z + 0.05, angle: Math.PI };
 export const LECTERN = { x: PODIUM.x, z: PODIUM.z - 0.85 };
 
 /**
- * What there is to play with in the open floor: along the elevator's wall a water cooler and the cart with treats, next to the podium,
+ * What there is to play with in the open floor: along the elevator's wall a water cooler the bin and the cart with treats, next to the podium,
  * and on its own in the east a column with a red button on it.
  */
 export const COOLER = { x: -3.7, z: 11.25, w: 0.42, d: 0.42 };
 export const CART = { x: -5.6, z: 11.1, w: 2, d: 0.6 };
+export const BIN = { x: -4.28, z: 11.2, w: 0.34, d: 0.34 };
 export const COLUMN = { x: 9.6, z: 8.6, w: 0.5, d: 0.5 };
 
 /**

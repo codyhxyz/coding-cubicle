@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { clear, GIRTH, keepClear, standingOn } from "../web/walk.ts";
-import { CAVE, LAKE, AREAS, areaAt, areaNear, CART, COLUMN, COOLER, DESKS, doorsOf, ELEVATOR, FRONT_DESK, groundAt, hallFor, inside, MANAGER, MIC, onPodium, PODIUM, PARAPET, ROOF, STREET, wallsOf, around, carOf, ceilingAt, LEVELS, levelAt, shaftOf, STEPS, type Level, type Rect } from "./floor.ts";
+import { CAVE, LAKE, AREAS, areaAt, areaNear, BIN, CART, COLUMN, COOLER, DESKS, doorsOf, ELEVATOR, FRONT_DESK, groundAt, hallFor, inside, MANAGER, MIC, onPodium, PODIUM, PARAPET, ROOF, STREET, wallsOf, around, carOf, ceilingAt, LEVELS, levelAt, shaftOf, STEPS, type Level, type Rect } from "./floor.ts";
 import { besides, furniture, roomAround } from "./layout.ts";
 import { COATS, coatOf, LOOKS, SPECIES, speciesOf } from "./looks.ts";
 import { Seating } from "./seating.ts";
@@ -134,7 +134,7 @@ test("the podium is two steps up, belongs to no area, and has the whole floor in
 test("what stands in the open floor is on nobody's carpet, and leaves the podium free", () => {
   const all = [FRONT_DESK, ...AREAS.map((_, area) => area)].map((area) => areaAt(area).floor);
   const meet = (a: Rect, b: Rect) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1;
-  for (const { x, z, w, d } of [COOLER, CART, COLUMN]) expect([...all, ...STEPS].some((other) => meet(around(x, z, w, d), other))).toBe(false);
+  for (const { x, z, w, d } of [COOLER, CART, BIN, COLUMN]) expect([...all, ...STEPS].some((other) => meet(around(x, z, w, d), other))).toBe(false);
 });
 
 test("every floor has its elevator in the same place, and the meadow and the basement aren't flat", () => {
