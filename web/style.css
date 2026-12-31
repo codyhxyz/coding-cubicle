@@ -117,6 +117,8 @@ i { flex: none; display: block; width: 14px; height: 14px; border-radius: 50%; b
 .speech { position: absolute; left: 0; top: 0; width: max-content; will-change: transform; }
 .speech > div { position: relative; display: flex; align-items: center; gap: 10px; max-width: min(330px, 100vw - 40px); padding: 13px 22px 14px; border-radius: 26px; background: #fff; box-shadow: 0 10px 30px rgb(23 48 47 / 0.26); transform-origin: var(--tail, 50%) calc(100% + 12px); animation: speak 0.34s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
 .speech > div::after { content: ""; position: absolute; left: var(--tail); bottom: -7px; width: 18px; height: 18px; margin-left: -9px; border-radius: 0 0 5px 0; background: #fff; rotate: 45deg; }
+.speech[data-side="under"] > div { transform-origin: var(--tail) -12px; }
+.speech[data-side="under"] > div::after { bottom: auto; top: -7px; rotate: 225deg; }
 .speech:is([data-side="left"], [data-side="right"]) > div::after { bottom: 50%; margin-bottom: -9px; }
 .speech[data-side="right"] > div { transform-origin: -12px 50%; }
 .speech[data-side="right"] > div::after { left: 2px; rotate: 135deg; }
