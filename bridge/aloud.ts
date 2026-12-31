@@ -14,11 +14,15 @@ export type Manner = { aloud?: boolean; show?: boolean };
 export const worded = (text: string, manner: Manner, show: string) =>
   [text, ...(manner.aloud ? [NOTE] : []), ...(manner.show ? [SHOW.join(show)] : [])].join("\n\n");
 
+/** Claude Code puts these around anything long that wasn't typed letter by letter. */
+const WRAPPING = /<\/?pasted_content\b[^>]*>/g;
+
 /** What you said, without the request, and whether they owe you a sentence. */
-export function unasked(message: string) {
+export function unasked(sent: string) {
+  const message = sent.replace(WRAPPING, "").trim();
   const [from, to] = [message.indexOf(SHOW[0]), message.lastIndexOf(SHOW[1])];
   const text = (from < 0 || to < from ? message : message.slice(0, from) + message.slice(to + SHOW[1].length)).replace(NOTE, "").trim();
-  return { text, owed: text !== message.trim() };
+  return { text, owed: text !== message };
 }
 
 /** The one sentence, also when they wrote more than that. */
