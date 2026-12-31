@@ -49,6 +49,7 @@ export function serveDemo(port: number) {
       "/shown/:id": () => serve(exhibit),
       "/shown/:id/still": async (): Promise<Response> => new Response(await (still ??= photograph(`${server.url}shown/eggs`))),
       "/hear": { POST: async (request) => Response.json(await transcribe(await request.arrayBuffer()).then((text) => ({ text }), (error: Error) => ({ error: error.message }))) },
+      "/picture": { POST: () => Response.json({ id: "invented" }) },
       "/:ask": { POST: async (request) => Response.json(answers[`/${request.params.ask}`]!(await request.json())) },
     },
   });

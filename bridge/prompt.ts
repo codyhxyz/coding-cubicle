@@ -55,6 +55,15 @@ function tidy(lines: string[]) {
 export const promptOf = (paneId: string) =>
   herdr<{ read: { text: string } }>("agent.read", { target: paneId, source: "visible" }).then(({ read }) => readPrompt(read.text));
 
+/** Long enough for the slowest terminal. */
+const FILLED_MS = 5000;
+/** Types your own words, and waits until they're there: Enter right after a long text counts as part of it, and then nothing is sent. */
+async function fillIn(paneId: string, words: string) {
+  await herdr("pane.send_text", { pane_id: paneId, text: words });
+  for (const since = Date.now(); (await promptOf(paneId)).options.some((option) => option.typed); await Bun.sleep(20))
+    if (Date.now() - since > FILLED_MS) throw new Error("your words didn't show up in their terminal");
+}
+
 export type Answer = { paneId: string; text: string; label: string; typed?: string };
 
 /** Moves the terminal's own cursor to an option and presses Enter, if that is still what they're asking. */
@@ -64,6 +73,6 @@ export async function answer({ paneId, text, label, typed }: Answer) {
   if (prompt.text !== text || to < 0) throw new Error("they aren't asking that any more");
   const steps = to - prompt.cursor;
   if (steps) await herdr("agent.send_keys", { target: paneId, keys: Array(Math.abs(steps)).fill(steps > 0 ? "down" : "up") });
-  if (typed) await herdr("pane.send_text", { pane_id: paneId, text: typed.replace(/\s*\n\s*/g, " ") });
+  if (typed) await fillIn(paneId, typed.replace(/\s*\n\s*/g, " "));
   await herdr("agent.send_keys", { target: paneId, keys: ["enter"] });
 }

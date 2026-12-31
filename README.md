@@ -59,6 +59,8 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 
 With an agent, letters go into what you're writing. While you haven't written anything, hold `V` or `R` for a moment to talk or react.
 
+Paste a picture into your line, or drop it anywhere on the page, and it goes along with whatever you type or say next. It can also go by itself. The office keeps it in `data/pasted` for a week, and Claude attaches it as if you'd pasted it in the terminal.
+
 To talk with `V`, run `brew install whisper-cpp` and `bun run voice` once. The second one downloads a 574 MB speech model.
 
 ## Things to press

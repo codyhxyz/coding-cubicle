@@ -513,7 +513,7 @@ async function deliver({ to, crowd, everyone, hears }: NonNullable<typeof speech
     if (!worker) throw new Error("they left");
     pickable(worker);
     const [path, body] = letter(to, worker.prompt, text);
-    await post(path, { ...body, aloud: true });
+    await panel.give(to, path, { ...body, aloud: true });
     if (path === "/answer") chatter.nod([to]); // it goes into a menu, and nobody replies to that
     return;
   }
