@@ -7,17 +7,15 @@ const everyone = [worker("cat"), worker("dog"), worker("frog", { text: "Run it?"
 const names = (list: Worker[]) => list.map((w) => w.paneId);
 
 test("one agent hears you, however far you've walked", () => {
-  const { hears, busy } = audience(everyone, { to: "bear", crowd: false }, ["cat"]);
-  expect([names(hears), busy]).toEqual([["bear"], []]);
+  expect(names(audience(everyone, { to: "bear", crowd: false }, ["cat"]))).toEqual(["bear"]);
 });
 
 test("everyone in range hears you, except whoever is at a prompt", () => {
-  const { hears, busy } = audience(everyone, { to: "bear", crowd: true }, ["cat", "dog", "frog"]);
-  expect([names(hears), names(busy)]).toEqual([["cat", "dog"], ["frog"]]);
+  expect(names(audience(everyone, { to: "bear", crowd: true }, ["cat", "dog", "frog"]))).toEqual(["cat", "dog"]);
 });
 
 test("one agent at a prompt still hears you, because that may be the answer", () => {
-  expect(names(audience(everyone, { to: "frog", crowd: false }, []).hears)).toEqual(["frog"]);
+  expect(names(audience(everyone, { to: "frog", crowd: false }, []))).toEqual(["frog"]);
 });
 
 const digest = { goal: "Ship it", needs: "answer", ask: "An old question", heldUp: "A page", facts: ["An old fact"], tasks: [] };

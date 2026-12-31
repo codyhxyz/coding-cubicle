@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { clear, GIRTH, keepClear } from "../web/walk.ts";
 import { AREAS, areaAt, areaNear, CART, COLUMN, COOLER, DESKS, doorsOf, ELEVATOR, FRONT_DESK, groundAt, hallFor, inside, MANAGER, MIC, onPodium, PODIUM, wallsOf, around, carOf, ceilingAt, LEVELS, levelAt, shaftOf, STEPS, type Level, type Rect } from "./floor.ts";
 import { besides, furniture, roomAround } from "./layout.ts";
+import { COATS, coatOf, LOOKS, SPECIES, speciesOf } from "./looks.ts";
 import { Seating } from "./seating.ts";
 import { OFFICE } from "./types.ts";
 
@@ -137,4 +138,20 @@ test("walking into things slides you along them and never through", () => {
   expect(keepClear(2, 0.15, wall).z).toBeCloseTo(0.2 + GIRTH);
   expect(clear(2, -1, 2, 1, wall)).toBe(false);
   expect(clear(5, -1, 5, 1, wall)).toBe(true);
+});
+
+test("a species comes back only once every other has a desk", () => {
+  const seating = new Seating();
+  const ids = Array.from({ length: SPECIES }, (_, n) => `w${n % 6}:p${n}`);
+  const seat = (count: number) => seating.update(["w0", "w1", "w2", "w3", "w4", "w5"], new Map(ids.slice(0, count).map((id) => [id, id.split(":")[0]!])));
+  seat(9);
+  const before = structuredClone(seating.seats);
+  seat(SPECIES);
+  expect(new Set(Object.values(seating.seats).map(({ look }) => speciesOf(look))).size).toBe(SPECIES);
+  for (const id of Object.keys(before)) expect(seating.seats[id]!.look).toBe(before[id]!.look);
+});
+
+test("whoever was here before there were more species is still who they were", () => {
+  for (let look = 0; look < 36; look++) expect([speciesOf(look), coatOf(look)]).toEqual([look % 12, Math.floor(look / 12)]);
+  expect(new Set(Array.from({ length: LOOKS }, (_, look) => speciesOf(look) * COATS + coatOf(look))).size).toBe(LOOKS);
 });

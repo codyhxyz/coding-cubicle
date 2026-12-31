@@ -1,9 +1,9 @@
 import { AREAS, DESKS, FRONT_DESK, MANAGER, type Spot } from "./floor.ts";
 import { fits, keyOf, kindOf, numberOf, placeOf, roomFor, standing, onDesk, type Layout, type Place, type Plan } from "./layout.ts";
+import { LOOKS, speciesOf } from "./looks.ts";
 import { OFFICE, type Section } from "./types.ts";
 
-/** How many the page can draw: twelve species in three coats, and the shapes in emblems.ts. */
-const LOOKS = 36;
+/** How many shapes there are in emblems.ts. */
 const EMBLEMS = 20;
 
 type Home = { area: number; emblem: number };
@@ -34,7 +34,7 @@ export class Seating {
       // The one reason to change desks: becoming the manager, or stopping.
       if (seat && managers.has(id) && vacant) Object.assign(seat, { area, desk: MANAGER });
       if (seat && !managers.has(id) && seat.desk === MANAGER) Object.assign(seat, this.freeDesk(sectionId));
-      this.seats[id] ??= { ...(managers.has(id) && vacant ? { area, desk: MANAGER } : this.freeDesk(sectionId)), sectionId, look: leastUsed(LOOKS, Object.values(this.seats).map((seat) => seat.look)) };
+      this.seats[id] ??= { ...(managers.has(id) && vacant ? { area, desk: MANAGER } : this.freeDesk(sectionId)), sectionId, look: this.newLook(id) };
     }
     this.clearUp();
     return JSON.stringify(this) !== before;
@@ -78,6 +78,15 @@ export class Seating {
     return { ...section, ...this.homes[section.id]! };
   }
 
+  /** A species there are fewest of here. Which one goes by who they are, so every office gets a mix of its own. */
+  private newLook(id: string): number {
+    const taken = Object.values(this.seats).map((seat) => seat.look);
+    const alike = (look: number) => taken.filter((other) => speciesOf(other) === speciesOf(look)).length;
+    const same = (look: number) => taken.filter((other) => other === look).length;
+    return Array.from({ length: LOOKS }, (_, look) => ({ look, alike: alike(look), same: same(look), draw: scramble(`${id} ${look}`) }))
+      .sort((a, b) => a.alike - b.alike || a.same - b.same || a.draw - b.draw)[0]!.look;
+  }
+
   /** The first area from the elevator that nobody has. */
   private emptyArea(): number {
     const { used } = this;
@@ -104,4 +113,12 @@ export class Seating {
 function leastUsed(count: number, used: number[]): number {
   const uses = (n: number) => used.filter((other) => other === n).length;
   return Array.from({ length: count }, (_, n) => n).sort((a, b) => uses(a) - uses(b) || a - b)[0]!;
+}
+
+/** The same text always gives the same number, and a slightly different one gives another altogether. */
+function scramble(text: string): number {
+  let n = 2166136261;
+  for (const letter of text) n = Math.imul(n ^ letter.codePointAt(0)!, 16777619);
+  n = Math.imul(n ^ (n >>> 15), 2246822507);
+  return (n ^ (n >>> 13)) >>> 0;
 }

@@ -191,10 +191,10 @@ export class Panel {
     return worker.role === "manager" ? "Say what they should take care of" : "Say what they should work on";
   }
 
-  /** What's going on while you talk out loud, or null when you don't. */
-  hear(doing: string | null) {
-    this.mic.classList.toggle("on", doing !== null);
-    this.voice.textContent = doing;
+  /** Your voice, while you talk out loud. */
+  hear(voice: (Node | string)[]) {
+    this.mic.classList.toggle("on", voice.length > 0);
+    this.voice.replaceChildren(...voice);
   }
 
   /** Takes back the letter you held down. */

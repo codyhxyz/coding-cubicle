@@ -1,0 +1,47 @@
+import { expect, test } from "bun:test";
+import { appendFile, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { aloud, sentenceOf, unasked } from "./aloud.ts";
+import { Transcript } from "./transcript.ts";
+
+test("what you said comes back without the request", () => {
+  expect(unasked(aloud("make it blue"))).toEqual({ text: "make it blue", aloud: true });
+  expect(unasked("make it blue")).toEqual({ text: "make it blue", aloud: false });
+});
+
+test("one sentence, whatever they write", () => {
+  expect(sentenceOf("Sure, **blue** it is. I'll start with `app.css`.\n\nMore.")).toBe("Sure, blue it is.");
+  expect(sentenceOf("On it")).toBe("On it");
+  expect(sentenceOf("word ".repeat(60)).length).toBeLessThanOrEqual(141);
+});
+
+const human = (uuid: string, content: string) => ({ type: "user", uuid, origin: { kind: "human" }, message: { role: "user", content } });
+const agent = (uuid: string, ...content: object[]) => ({ type: "assistant", uuid, message: { role: "assistant", content } });
+const text = (text: string) => ({ type: "text", text });
+
+test("only the first thing they say after you spoke is said back to you", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "aloud-"));
+  const path = join(dir, "session.jsonl");
+  const write = (...entries: object[]) => appendFile(path, entries.map((entry) => `${JSON.stringify(entry)}\n`).join(""));
+  await write(human("a", "typed"), agent("b", text("An answer to typing.")));
+  const transcript = (await Transcript.find({ kind: "path", value: path }))!;
+  await transcript.poll();
+  expect(transcript.spoken).toBeNull();
+
+  await write(human("c", aloud("make it blue")), agent("d", { type: "thinking", thinking: "hm" }), agent("e", { type: "tool_use", name: "Read" }));
+  await transcript.poll();
+  expect(transcript.spoken).toBeNull();
+  expect(transcript.last("user")).toBe("make it blue");
+
+  await write(agent("f", text("Blue it is. Starting now.")), agent("g", text("All done.")));
+  await transcript.poll();
+  expect(transcript.spoken).toEqual({ id: "f", text: "Blue it is." });
+
+  // Said while they were busy, it reaches them as something else.
+  await write({ type: "attachment", uuid: "h", attachment: { type: "queued_command", prompt: aloud("no, green") } }, agent("i", text("Green, got it.")));
+  await transcript.poll();
+  expect(transcript.spoken).toEqual({ id: "i", text: "Green, got it." });
+  expect(transcript.last("user")).toBe("no, green");
+  await rm(dir, { recursive: true });
+});

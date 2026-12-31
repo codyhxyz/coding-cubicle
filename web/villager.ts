@@ -104,6 +104,9 @@ const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** Joint angles in radians. Right and left are the villager's own. */
 type Pose = { turn: number; lean: number; head: Vec; right: Vec; left: Vec; tail: number; face: Face };
 
+/** What someone does when they're turned to you: just look at you, listen, think of what to say, say it, or nod because they got it. */
+export type Manner = "attending" | "listening" | "thinking" | "saying" | "nodding";
+
 export class Villager {
   readonly root = new THREE.Group();
   private readonly body = new THREE.Group();
@@ -242,7 +245,7 @@ export class Villager {
     this.dancing = on;
     if (on && !this.hat) {
       this.hat = this.cast.add("hat", HAT, this.head);
-      this.hat.node.position.set(0.05, 0.47, 0);
+      this.hat.node.position.set(0.05, 0.435, 0);
       this.hat.node.rotation.z = -0.16;
       this.parts.push(this.hat);
     }
@@ -303,8 +306,9 @@ export class Villager {
     return this.at ? wrapAngle(this.at.angle - this.root.rotation.y) : 0;
   }
 
-  /** `you` is where your eyes are. `engaged` means you're talking to this one, or standing there looking right at them. */
-  animate(seconds: number, dt: number, you: THREE.Vector3, engaged: boolean) {
+  /** `you` is where your eyes are. `manner` is for when they're turned to you, and null when they aren't. */
+  animate(seconds: number, dt: number, you: THREE.Vector3, manner: Manner | null) {
+    const engaged = manner !== null;
     if (engaged !== this.engaged) {
       this.engaged = engaged;
       this.dress();
@@ -321,8 +325,8 @@ export class Villager {
     // Measured from the desk round to the desk again, so walking behind them never spins them the long way.
     const behind = this.at ? this.ahead : Math.PI;
     const facing = behind + wrapAngle(Math.atan2(this.toYou.x, this.toYou.z) - behind);
-    const pose = this.doomed ? this.dreading(t, facing) : this.carried && !this.at ? this.riding(t) : engaged ? this.talking(t, facing) : this.at ? this.speaking(t) : this.treat || this.dancing ? this.having(t) : this.pose(t);
-    if (this.dancing && !engaged && !this.at) this.body.position.y += Math.abs(Math.sin(t * 5.2)) * 0.09;
+    const pose = this.doomed ? this.dreading(t, facing) : this.carried && !this.at ? this.riding(t) : manner ? this.talking(t, facing, manner) : this.at ? this.speaking(t) : this.treat || this.dancing ? this.having(t) : this.pose(t);
+    if (this.dancing && !manner && !this.at) this.body.position.y += Math.abs(Math.sin(t * 5.2)) * 0.09;
 
     const k = 1 - Math.exp(-dt * 9);
     const ease = (euler: THREE.Euler, [x, y, z]: Vec) => euler.set(euler.x + (x - euler.x) * k, euler.y + (y - euler.y) * k, euler.z + (z - euler.z) * k);
@@ -368,8 +372,19 @@ export class Villager {
   }
 
   /** Turned round in the chair, with their full attention. */
-  private talking(t: number, facing: number): Pose {
+  private talking(t: number, facing: number, manner: Manner): Pose {
     const p: Pose = { ...this.rest(t), turn: facing, head: [Math.sin(t * 1.4) * 0.03 - 0.05, 0, 0.05], tail: Math.sin(t * 4) * 0.25 };
+    const nod = Math.max(0, Math.sin(t * 3.4)) ** 4 * 0.2;
+    if (manner === "listening") return { ...p, lean: 0.1, head: [nod - 0.05, 0, 0.17] };
+    if (manner === "thinking") {
+      const pondering = { ...p, turn: facing + 0.12, head: [-0.17, 0.22, 0.12 + Math.sin(t * 1.3) * 0.05] satisfies Vec };
+      return this.mood === "asking" || this.mood === "blocked" ? pondering : { ...pondering, right: [-2, 0, 0.42] }; // a paw to their chin, unless there's something in it
+    }
+    if (manner === "nodding") return { ...p, head: [Math.max(0, Math.sin(t * 11)) * 0.3 - 0.04, 0, 0], face: "happy" };
+    if (manner === "saying") {
+      const beat = Math.sin(t * 5.2) * 0.5 + Math.sin(t * 3.1) * 0.5;
+      return { ...p, lean: 0.05, head: [beat * 0.08 - 0.05, 0, Math.sin(t * 1.9) * 0.06], right: [-1.15 - beat * 0.3, 0, -0.4], face: Math.sin(t * 11) > 0 ? "happy" : "open" };
+    }
     if (this.mood === "asking") return { ...p, face: p.face === "blink" ? "blink" : "asking", right: [-1.25, 0, -0.5] };
     if (this.mood === "blocked") return { ...p, face: p.face === "blink" ? "blink" : "asking", right: [0, 0, -2.8] };
     if (this.mood === "finished") return { ...p, face: "happy" };

@@ -34,7 +34,9 @@ export class FastTravel {
     return !this.sheet.hidden;
   }
 
-  show() {
+  /** With the areas already, because a quick key comes before the first picture. */
+  show(areas: Area[]) {
+    this.areas = areas;
     this.sheet.hidden = false;
     this.sheet.focus();
   }
