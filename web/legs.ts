@@ -10,9 +10,9 @@
 const LEAP = 1.3, UP = 36, DOWN = 58, TOP = 2;
 const LAUNCH = Math.sqrt(2 * UP * LEAP - TOP * TOP);
 /** How hard you land from a jump on level ground. From higher up it's harder, but your legs only give so much. */
-const THUD = Math.sqrt(2 * DOWN * LEAP - TOP * TOP), HARDEST = 1.5;
+const THUD = Math.sqrt(2 * DOWN * LEAP - TOP * TOP), HARDEST = 1.25;
 /** After landing that hard: seconds until you can jump again, how far your knees give in metres, and how quickly they're straight again. */
-const REST = 0.2, GIVE = 0.11, SPRING = 18;
+const REST = 0.1, GIVE = 0.075, SPRING = 30;
 /** Seconds: a jump you ask for this much too early still happens, as soon as it can, and so does one just after you've walked off an edge. */
 const EARLY = 0.12, LATE = 0.09;
 /** So short that a slow frame doesn't change the shape of it. */

@@ -17,7 +17,7 @@ export const fovOf = ({ clientWidth: w, clientHeight: h }: HTMLElement) => Math.
 export const focalOf = (screen: HTMLElement) => screen.clientHeight / 2 / Math.tan(THREE.MathUtils.degToRad(fovOf(screen) / 2));
 const WALK = 4.4, RUN = 8, HAUL = 2.6;
 /** How quickly you get up to speed and stop: on your feet, and in the air, where you mostly keep going the way you went but can still aim for something narrow. Then how much of your speed a landing takes. */
-const AFOOT = [18, 24] as const, ALOFT = [8, 10] as const, STUMBLE = 0.3;
+const AFOOT = [18, 24] as const, ALOFT = [8, 10] as const, STUMBLE = 0.1;
 /** What's left over your eyes when you jump off something high, how much lower they are in a chair, and what you still take in your stride. */
 const HEADROOM = 0.12, SEATED = 0.5, STAIR = 0.2;
 /**

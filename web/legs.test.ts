@@ -36,10 +36,10 @@ test("you land, your knees give, and only then can you jump again", () => {
     deepest = Math.max(deepest, legs.dip);
     waited += 1 / 60;
   }
-  expect(waited).toBeGreaterThan(0.15);
-  expect(waited).toBeLessThan(0.25);
-  expect(deepest).toBeGreaterThan(0.09);
-  expect(deepest).toBeLessThan(0.12);
+  expect(waited).toBeGreaterThan(0.08);
+  expect(waited).toBeLessThan(0.14);
+  expect(deepest).toBeGreaterThan(0.06);
+  expect(deepest).toBeLessThan(0.08);
 });
 
 test("one jump for every time you ask, and none in mid-air", () => {
