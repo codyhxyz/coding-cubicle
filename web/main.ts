@@ -405,7 +405,10 @@ function use() {
   else if (chair) sit(chair);
   else if (sign !== null) reset(sign);
   else if (world.water.full) world.water.drink();
+  else if (inPaw()) world.gifts.toss(player.camera);
 }
+/** A treat, and nothing in front of you to do with it. From a chair, E gets you up. */
+const inPaw = () => world.gifts.carrying !== null && !player.seat;
 /** Only for the fun of it: they don't get a message. */
 function treat(paneId: string) {
   const { name } = world.gifts;
@@ -768,7 +771,7 @@ function followLock() {
 /** What you can press, for whatever you're looking at or holding. Nothing gets between you and whoever you're talking with out loud. */
 let pressable = "";
 function showKeys() {
-  const hints = grab.busy ? [["Q E", "Turn"], ["G", "Put down"]] : [...(mic ? [["E", speaking()?.open ? "Done" : "Speak"]] : gadget ? [["E", gadget.word()!]] : aimed ? speech || chatter.mannerOf(aimed) ? [] : [["E", world.gifts.carrying ? "Give" : "Talk"], ["R", "React"]] : monitor ? [["E", "Look"]] : chair ? [["E", "Sit"]] : sign !== null ? [["E", tidied(sign) ? "Undo reset" : "Reset furniture"]] : world.water.full ? [["E", "Drink"]] : []), ...(within ? [["G", "Grab"]] : [])];
+  const hints = grab.busy ? [["Q E", "Turn"], ["G", "Put down"]] : [...(mic ? [["E", speaking()?.open ? "Done" : "Speak"]] : gadget ? [["E", gadget.word()!]] : aimed ? speech || chatter.mannerOf(aimed) ? [] : [["E", world.gifts.carrying ? "Give" : "Talk"], ["R", "React"]] : monitor ? [["E", "Look"]] : chair ? [["E", "Sit"]] : sign !== null ? [["E", tidied(sign) ? "Undo reset" : "Reset furniture"]] : world.water.full ? [["E", "Drink"]] : inPaw() ? [["E", world.gifts.carrying === "balloon" ? "Let go" : "Toss"]] : []), ...(within ? [["G", "Grab"]] : [])];
   keys.hidden = !hints.length;
   keys.classList.toggle("beside", mic);
   keys.classList.toggle("live", mic && world.live);
