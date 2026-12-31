@@ -61,10 +61,8 @@ export const letter = (paneId: string, prompt: Prompt | null, text: string): [pa
 
 type Speech = { to: string; crowd: boolean };
 /** Who gets what you say out loud. In a crowd, whoever is at a prompt is left out: what you tell everyone isn't an answer to it. */
-export function audience(workers: Worker[], { to, crowd }: Speech, inRange: string[]) {
-  const near = workers.filter(({ paneId }) => (crowd ? inRange.includes(paneId) : paneId === to));
-  return { hears: near.filter((w) => !crowd || !w.prompt), busy: near.filter((w) => crowd && w.prompt) };
-}
+export const audience = (workers: Worker[], { to, crowd }: Speech, inRange: string[]) =>
+  workers.filter(({ paneId, prompt }) => (crowd ? inRange.includes(paneId) && !prompt : paneId === to));
 export const agents = (count: number) => `${count} agent${count === 1 ? "" : "s"}`;
 
 export function span(since: number) {

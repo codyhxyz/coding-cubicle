@@ -4,11 +4,14 @@ const TAP_MS = 300;
 /** People let go of the key on their last syllable. */
 const TAIL_MS = 200;
 
-/** Records until `released`, as the WAV that whisper takes. The microphone is off the rest of the time. Null for a tap, or if you let go before it was on. */
-export async function record(released: AbortSignal, onAir: () => void): Promise<Blob | null> {
+/** Records until `released`, as the WAV that whisper takes. `onAir` gets something to measure your voice with, for as long as it lasts. The microphone is off the rest of the time. Null for a tap, or if you let go before it was on. */
+export async function record(released: AbortSignal, onAir: (voice: AnalyserNode) => void): Promise<Blob | null> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const context = new AudioContext();
   try {
     if (released.aborted) return null;
+    const voice = new AnalyserNode(context, { fftSize: 2048, smoothingTimeConstant: 0.35 });
+    new MediaStreamAudioSourceNode(context, { mediaStream: stream }).connect(voice);
     const recorder = new MediaRecorder(stream);
     const chunks: Blob[] = [];
     let started = 0;
@@ -16,7 +19,7 @@ export async function record(released: AbortSignal, onAir: () => void): Promise<
     recorder.ondataavailable = ({ data }) => chunks.push(data);
     recorder.onstart = () => {
       started = performance.now();
-      if (!released.aborted) onAir();
+      if (!released.aborted) onAir(voice);
     };
     let held = 0;
     released.addEventListener("abort", () => {
@@ -28,6 +31,7 @@ export async function record(released: AbortSignal, onAir: () => void): Promise<
     return held < TAP_MS ? null : wav(await new Blob(chunks).arrayBuffer());
   } finally {
     for (const track of stream.getTracks()) track.stop();
+    void context.close();
   }
 }
 

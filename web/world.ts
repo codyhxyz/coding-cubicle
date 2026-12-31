@@ -17,7 +17,7 @@ import { EYE, focalOf, type View } from "./player.ts";
 import { Poofs } from "./poof.ts";
 import { Dial } from "./radio.ts";
 import { Signage } from "./signage.ts";
-import { bust, SEAT, TALL, Villager, type Stand } from "./villager.ts";
+import { bust, SEAT, TALL, Villager, type Manner, type Stand } from "./villager.ts";
 import { clear, GIRTH, keepClear } from "./walk.ts";
 import { goalOf, stateOf } from "./words.ts";
 
@@ -288,13 +288,13 @@ export class World {
       return snap(this.renderer, new THREE.Mesh(merge([desk(manager), ...(manager ? [] : booth("#46607e")), placed(merge(keepsake(manager ? 5 : 0)), [0.68, DESK_TOP, 1.12], Math.PI), placed(merge(mug("#46607e")), [0.8, DESK_TOP, 0.72]), seat]), solid), { at: [0, 0.6, 0.55], from: manager ? [4, 3.4, 7] : [5, 4, -6], reach: 1.22, px: 256 });
     }).url;
 
-  draw(seconds: number, dt: number, camera: THREE.PerspectiveCamera, engaged: string | null) {
+  draw(seconds: number, dt: number, camera: THREE.PerspectiveCamera, mannerOf: (paneId: string) => Manner | null) {
     this.building.furniture.settle(dt);
     for (const [paneId, desk] of this.desks) this.seat(paneId, desk);
     if (this.held) this.arms.take(dt, this.building.furniture.meshOf(this.held)!, this.building.furniture.gripOf(this.held), camera);
-    for (const [paneId, { villager }] of this.desks) villager.animate(seconds, dt, camera.position, paneId === engaged);
+    for (const [paneId, { villager }] of this.desks) villager.animate(seconds, dt, camera.position, mannerOf(paneId));
     for (const villager of this.leaving) {
-      villager.animate(seconds, dt, camera.position, false);
+      villager.animate(seconds, dt, camera.position, null);
       if (!villager.gone) continue;
       villager.leave();
       this.leaving.delete(villager);

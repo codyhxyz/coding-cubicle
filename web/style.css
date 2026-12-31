@@ -108,6 +108,35 @@ i { flex: none; display: block; width: 14px; height: 14px; border-radius: 50%; b
 .label.hears { background: var(--ink); color: #fff; box-shadow: 0 0 0 3px #ffd84d; }
 .label.hears :is(small, .load, .load em, .need strong, .need ~ b) { color: inherit; }
 
+/* What someone says back to you. Rounder and bigger than a goal, with a tail to their mouth. */
+#chatter { position: fixed; z-index: 1; inset: 0; overflow: hidden; pointer-events: none; user-select: none; }
+.speech { position: absolute; left: 0; top: 0; width: max-content; will-change: transform; }
+.speech > div { position: relative; display: flex; align-items: center; gap: 10px; max-width: min(330px, 100vw - 40px); padding: 13px 22px 14px; border-radius: 26px; background: #fff; box-shadow: 0 10px 30px rgb(23 48 47 / 0.26); transform-origin: var(--tail, 50%) calc(100% + 12px); animation: speak 0.34s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
+.speech > div::after { content: ""; position: absolute; left: var(--tail); bottom: -7px; width: 18px; height: 18px; margin-left: -9px; border-radius: 0 0 5px 0; background: #fff; rotate: 45deg; }
+.speech:is([data-side="left"], [data-side="right"]) > div::after { bottom: 50%; margin-bottom: -9px; }
+.speech[data-side="right"] > div { transform-origin: -12px 50%; }
+.speech[data-side="right"] > div::after { left: 2px; rotate: 135deg; }
+.speech[data-side="left"] > div { transform-origin: calc(100% + 12px) 50%; }
+.speech[data-side="left"] > div::after { left: calc(100% - 2px); rotate: -45deg; }
+.speech[data-side="aside"] > div { padding-left: 12px; transform-origin: 50% -40px; }
+.speech[data-side="aside"] > div::after, .speech:not([data-side="aside"]) img { display: none; }
+.speech img { flex: none; width: 44px; height: 44px; }
+.speech p { font-size: 19px; font-weight: 650; line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
+.speech span { animation: word 0.2s ease-out backwards; }
+.speech.thinking > div { gap: 7px; padding: 15px 20px; }
+.speech i { width: 10px; height: 10px; background: var(--quiet); animation: ponder 1.1s ease-in-out infinite; }
+.speech i:nth-child(2) { animation-delay: 0.14s; }
+.speech i:nth-child(3) { animation-delay: 0.28s; }
+.speech.leaving > div { opacity: 0; scale: 0.6; transition: opacity 0.16s, scale 0.16s ease-in; }
+@keyframes speak { from { transform: scale(0.2); opacity: 0; } }
+@keyframes word { from { opacity: 0; } }
+@keyframes ponder { 0%, 60%, 100% { opacity: 0.35; } 30% { opacity: 1; transform: translateY(-5px); } }
+@media (prefers-reduced-motion: reduce) { .speech, .speech * { animation: none !important; transition: none !important; } }
+
+/* Your voice, in the button you hold. */
+.spectrum { display: block; width: 190px; height: 30px; }
+#panel .spectrum { width: 210px; height: 34px; }
+
 /* What someone on the podium is saying. */
 .label.speaking { max-width: 270px; }
 
@@ -217,6 +246,7 @@ body:not([data-mode="paused"]) #how { display: none; }
 #panel .mic:hover { background: #d9e6e0; }
 #panel .mic.on { background: var(--ink); color: #fff; }
 #panel .mic.on kbd, #panel .mic span:empty { display: none; }
+#panel .mic span { display: flex; align-items: center; gap: 8px; }
 #panel form [type="submit"] { display: grid; place-items: center; background: var(--ink); color: #fff; }
 #panel form:has(textarea:placeholder-shown) [type="submit"] { opacity: 0.3; }
 #panel form:has(textarea:disabled) :is(.mic, [type="submit"]) { display: none; }
@@ -367,6 +397,7 @@ body:not([data-mode="talking"]) #wheel .hub kbd { display: none; } /* it's on th
   #panel textarea, #menu input { font-size: 16px; } /* any smaller and iOS zooms in */
 }
 @media (max-width: 700px) {
+  .spectrum, #panel .spectrum { width: 120px; }
   #how { width: max-content; padding: 14px 20px 16px; }
   #bar { left: 8px; right: 8px; bottom: 8px; flex-wrap: wrap-reverse; }
   #panel { --wide: calc(100vw - 16px); bottom: 64px; }
