@@ -7,6 +7,8 @@ import { el } from "./words.ts";
 const PATIENCE = 25, NOD = 1.1;
 /** Seconds a sentence stays, and more for every letter. If you never look their way, it's gone after a while. */
 const STAYS = 2.6, PER_LETTER = 0.055, UNSEEN = 60;
+/** Seconds that comes to for the sentence you usually get, of 80 letters. */
+export const USUAL = STAYS + 80 * PER_LETTER;
 /** Pixels: between a head and its bubble, and between bubbles and the edge of the screen. */
 const GAP = 14, EDGE = 10;
 /** Metres from the middle of a head to beside it, and from its top down to its mouth. */
@@ -34,7 +36,7 @@ export class Chatter {
   /** Whoever you spoke to alone. They reach you wherever you look. */
   private confidant: string | null = null;
 
-  constructor(private readonly layer: HTMLElement, private readonly faceOf: (paneId: string) => string) {}
+  constructor(private readonly layer: HTMLElement, private readonly faceOf: (paneId: string) => string, /** Seconds you want the usual sentence to stay. */ private readonly wanted: () => number) {}
 
   get busy() {
     return this.talks.size > 0;
@@ -62,7 +64,7 @@ export class Chatter {
       const id = spoken?.id ?? null;
       const news = this.said.has(paneId) && this.said.get(paneId) !== id;
       this.said.set(paneId, id);
-      if (news && spoken) this.start(paneId, "saying", STAYS + spoken.text.length * PER_LETTER, spoken.text);
+      if (news && spoken) this.start(paneId, "saying", (STAYS + spoken.text.length * PER_LETTER) * (this.wanted() / USUAL), spoken.text);
     }
     for (const paneId of this.said.keys()) {
       if (workers.some((worker) => worker.paneId === paneId)) continue;
@@ -107,7 +109,7 @@ export class Chatter {
       const aside = !sighting && talk.phase === "saying" && paneId === this.confidant;
       talk.age += dt;
       if (sighting || aside || talk.phase !== "saying") talk.seen += dt;
-      if (talk.seen > talk.stays || talk.age > UNSEEN) {
+      if (talk.seen > talk.stays || talk.age > UNSEEN + talk.stays) {
         this.end(paneId);
         continue;
       }

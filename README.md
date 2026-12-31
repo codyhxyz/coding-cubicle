@@ -38,7 +38,7 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | `E` or click, pointing at the podium's microphone | Turn it on or off. Every agent in the office is within earshot until you step down, so hold `V` to talk to all of them. |
 | `1`, or the clipboard in the corner | Hold up your clipboard, or put it away. Its two bars are this Mac's CPU and memory, with each workspace's part in its own colour. While you hold it, CPU and memory hang under every workspace's sign and over every agent in the area you're in. Look at an agent to see its processes. |
 | `E` at the radio | Next channel: Elevator, Bossa, On hold, Quiet, off. The radio is on your left as you come out of the elevator, and it plays all over the office. You can click it too. |
-| `,`, or the gear in the corner | Settings, where you can change the hearing range |
+| `,`, or the gear in the top left | Settings, where you can change the hearing range and how long replies stay up |
 | Look at the map in the corner | See who sits where, how they're doing, where you are and which way you're facing. With your mouse free, click anyone or any area on it to go there. |
 | `M` | Open the Fast-travel Map: the entire office, with a key on every workspace. Press it, or click, and you're there. The first nine have `1` to `9`, and after that come letters. A workspace keeps its key for as long as it's open. You can walk around with the map open: only `M`, `Esc`, its X or going somewhere on it closes it. |
 | `H` | Hire a manager or an employee for the area you're in. Anywhere else, the assistant manager, who runs the entire office and reports to you, or a new branch. |

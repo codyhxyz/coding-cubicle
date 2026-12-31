@@ -36,6 +36,7 @@ type Mode = "paused" | "walking" | "talking" | "people" | "map" | "menu" | "sett
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("world");
 const bar = $("bar");
+const everyone = $("everyone");
 const fade = $("fade");
 const trouble = $("trouble");
 const status = $("status");
@@ -67,7 +68,7 @@ let arrived = false;
 
 const world = new World(canvas, { ridden: (z) => player.carry(z), partied: (on) => muzak.party(on) });
 const labels = new Labels($("labels"));
-const chatter = new Chatter($("chatter"), (paneId) => world.faceOf(town.workers.find((w) => w.paneId === paneId)!.look));
+const chatter = new Chatter($("chatter"), (paneId) => world.faceOf(town.workers.find((w) => w.paneId === paneId)!.look), () => settings.reply);
 const spectrum = new Spectrum();
 const panel = new Panel($("panel"), { close: resume, say, talk: (event) => speak(event.shiftKey) });
 const people = new People($("people"), { faceOf: world.faceOf, visit, close: closePeople });
@@ -93,6 +94,7 @@ const menu = new Menu($("menu"), {
   close: resume,
 });
 const settings = new Settings($("settings"), resume);
+const staff = $("staff");
 const slot = $("react");
 const clip = $("clip");
 const clipboard = new Clipboard(world.renderer, { changed: showLoad, say });
@@ -219,15 +221,16 @@ const free = () => ({ x: 0, y: 0, w: canvas.clientWidth, h: mode === "talking" ?
 
 /** The wheel opens over someone's face. When what they say leaves less than this, it covers a bit of that too, or you couldn't read it. */
 const WHEEL_ROOM = 390;
-/** In your line of a conversation. On foot it's in a slot in the bottom right corner next to the clipboard's, or both are above the bar or the clipboard you hold where one is in the way. */
+/** In your line of a conversation. On foot it's in a slot in the bottom right corner, between hiring and the clipboard, or they're all above the bar or the clipboard you hold where one is in the way. */
 function placeWheel() {
   const space = free();
   if (mode === "talking") return wheel.place(panel.dock, { ...space, h: Math.min(canvas.clientHeight, Math.max(space.h, WHEEL_ROOM)) });
   const x = space.w - 139;
-  const floor = bar.offsetLeft + bar.offsetWidth > x - 47 ? bar.offsetTop + 6 : space.h;
+  const floor = bar.offsetLeft + bar.offsetWidth > x - 183 ? bar.offsetTop + 6 : space.h;
   const y = Math.min(floor, space.h, onFoot() ? clipboard.top : space.h) - 51;
   wheel.place({ x: x + 13, y: y - 10, size: 42 }, space);
   slot.style.transform = `translate(${x}px, ${y}px)`;
+  staff.style.transform = `translate(${x - 111}px, ${y}px)`;
   clip.style.transform = `translate(${space.w - 53}px, ${y}px)`;
 }
 
@@ -284,6 +287,9 @@ function toggleMap() {
 }
 
 $("gear").onclick = toggleSettings;
+everyone.onclick = () => (people.open ? closePeople() : openPeople());
+$("hire").onclick = () => openMenu("hire");
+$("fire").onclick = () => openMenu("fire");
 slot.onclick = () => wheel.show();
 $("unfold").onclick = toggleMap;
 clip.onclick = toggleClipboard;
@@ -535,17 +541,12 @@ function drawBar() {
   const focused = [...bar.querySelectorAll("button")].indexOf(document.activeElement as HTMLButtonElement);
   const waiting = lineUp(town).needing.filter((w) => w.paneId !== picked);
   const [first] = waiting;
-  const everyone = el("button", { className: "people", onclick: () => (people.open ? closePeople() : openPeople()) },
+  everyone.replaceChildren(
     el("kbd", {}, "Tab"),
     ...(first ? [el("img", { src: world.faceOf(first.look), alt: "" })] : []),
     el("span", {}, el("b", {}, first ? needing(waiting.length, mode === "talking" ? "more " : "") : "Everyone"), el("small", {}, first ? `${first.since ? `${span(first.since)}, ` : ""}${town.sections.find((s) => s.id === first.sectionId)!.name}` : "Nobody needs you")));
-  if (first) everyone.dataset.mood = first.mood;
-  // With someone, the only other thing to do is go on to someone else.
-  const buttons = mode === "talking" ? [everyone] : [
-    everyone,
-    el("div", { className: "pair" },
-      el("kbd", { onclick: () => openMenu("hire") }, "H"), el("kbd", { onclick: () => openMenu("fire") }, "F"),
-      el("button", { onclick: () => openMenu("hire") }, "Hire"), "/", el("button", { onclick: () => openMenu("fire") }, "Fire")),
+  everyone.dataset.mood = first?.mood ?? "";
+  const buttons = mode === "talking" ? [] : [
     ...(fingers && onStage && onFoot() ? [el("button", { className: "mic", onclick: toggleMic, ariaPressed: String(world.live) }, "Microphone")] : []), // a finger can't point at it to see that it works
     ...(speech || near ? [el("button", { className: `voice${speech ? " on" : ""}`, onpointerdown: (event: PointerEvent) => speak(event.shiftKey) }, el("kbd", {}, "V"), ...(speech ? voice() : ["Hold to talk"]))] : []),
   ];
