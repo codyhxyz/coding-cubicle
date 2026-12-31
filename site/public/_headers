@@ -1,4 +1,4 @@
 /*
-  Content-Security-Policy: default-src 'self'; font-src data:; frame-src http://localhost:4747; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+  Content-Security-Policy: default-src 'self'; font-src data:; connect-src http://localhost:4747; frame-src http://localhost:4747; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
