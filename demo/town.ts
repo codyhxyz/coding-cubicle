@@ -109,6 +109,15 @@ export function invent(changed: () => void) {
       changed();
       return {};
     },
+    "/arrange": ({ area, places }) => {
+      try {
+        seating.arrange(area, places);
+      } catch (error) {
+        return { error: (error as Error).message };
+      }
+      changed();
+      return {};
+    },
     "/invite": () => ({ error: "this one is invented, and only here" }),
     "/fire": ({ paneId }) => {
       change(town.workers.filter((w) => w.paneId !== paneId));

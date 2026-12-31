@@ -36,8 +36,9 @@ export function arrange(people: { x: number; y: number; small: Size | null; open
   if (!opened) return people.map((person) => ({ small: smallOf(person), now: smallOf(person)! }));
   const from = smallOf(opened);
   const others = closed.filter((person) => person !== opened);
+  const wanted = from ? over(from.x + from.w / 2, from.y + from.h, opened.open!) : over(opened.x, opened.y, opened.open!);
   const [big, ...moved] = stack([
-    from ? over(from.x + from.w / 2, from.y + from.h, opened.open!) : over(opened.x, opened.y, opened.open!),
+    { ...wanted, y: Math.max(GAP, wanted.y) }, // up close, their head is near the top of the screen
     ...others.map(({ x, y, small }) => over(x, y, small!)),
   ], width);
   return people.map((person) => (person === opened ? { small: from, now: big! } : { small: moved[others.indexOf(person)]!, now: moved[others.indexOf(person)]! }));
