@@ -29,6 +29,7 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 5px; border: 1px soli
 
 #world { position: fixed; inset: 0; width: 100%; height: 100%; cursor: pointer; }
 #fade { position: fixed; inset: 0; background: #f4f8f6; opacity: 0; pointer-events: none; }
+#black { position: fixed; z-index: 9; inset: 0; background: #000; opacity: 0; pointer-events: none; }
 #aim { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px rgb(23 48 47 / 0.6); pointer-events: none; }
 body:not([data-mode="walking"]) #aim { display: none; }
 

@@ -37,6 +37,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const canvas = $<HTMLCanvasElement>("world");
 const bar = $("bar");
 const fade = $("fade");
+const black = $("black");
 const trouble = $("trouble");
 const status = $("status");
 const tag = $("radio");
@@ -103,6 +104,7 @@ const player = new Player(canvas, {
   step: () => mode !== "walking" && !fastTravel.open && resume(),
   looking: () => !wheel.open,
   laden: () => grab.busy,
+  fallen,
 });
 const hands = new Hands(world.renderer);
 const grab = new Grab(player, world, {
@@ -531,6 +533,18 @@ async function travel(to: View) {
   fade.animate({ opacity: [1, 0] }, { duration: 260, fill: "forwards" });
 }
 
+/** Off the roof and all the way down: nothing to see or hear for a moment, and you're back where you started. */
+async function fallen() {
+  black.style.opacity = "1";
+  muzak.mute(true);
+  await new Promise((done) => setTimeout(done, 1000));
+  if (player.down) player.jump(START); // or you went to someone in the meantime
+  black.style.opacity = "0";
+  black.animate({ opacity: [1, 0] }, 900);
+  muzak.mute(false);
+  sounds.ding();
+}
+
 function drawBar() {
   const focused = [...bar.querySelectorAll("button")].indexOf(document.activeElement as HTMLButtonElement);
   const waiting = lineUp(town).needing.filter((w) => w.paneId !== picked);
@@ -707,6 +721,7 @@ function frame(ms: number) {
   followLock();
   world.step(dt, player);
   moving = player.update(dt);
+  sounds.wind(player.plunge);
   grab.frame(dt);
   followStage();
   if (!player.seat && status.textContent === GET_UP) say("");
