@@ -73,10 +73,14 @@ export function span(since: number) {
 }
 export const ago = (since: number) => (Date.now() - since < 60_000 ? "just now" : `${span(since)} ago`);
 
+/** Whether what they've put on their monitor is what's on it now. It has to be seen once. After that it makes way for anything they're doing or need. */
+export const onScreen = ({ shown, mood }: Worker) => shown !== null && (!shown.seen || mood === "resting" || mood === "finished");
+
 /** What someone who has stopped wants from you: the one thing to do, what waits for it, and what you have to know. All empty while they're busy. */
 export function briefOf(worker: Worker): { ask: string; heldUp: string; facts: string[] } {
-  const { mood, prompt, digest, digestError, reading } = worker;
+  const { mood, prompt, digest, digestError, reading, shown } = worker;
   if (!needsYou(worker) && mood !== "finished") return { ask: "", heldUp: "", facts: [] };
+  if (mood === "finished" && shown?.seen === false) return { ask: `Look at “${shown.title}” on their monitor`, heldUp: "", facts: digest?.facts ?? [] };
   // Terminals end with the question itself. It's all there is until their session has been read, and for good if it can't be.
   const question = prompt?.text.split("\n").at(-1) ?? "";
   if (!digest || digestError || reading) return { ask: question, heldUp: "", facts: [] };

@@ -6,7 +6,7 @@ const react = (id: Gesture, prompt: Prompt | null) => carry(REACTIONS.find((r) =
 const menu = (...labels: string[]): Prompt => ({ text: "Proceed?", options: labels.map((label) => ({ label, detail: "", checked: null, typed: label.startsWith("Type") })) });
 
 test("with nothing in the way, a reaction is a message", () => {
-  for (const { id, says } of REACTIONS) expect(react(id, null)!.send).toEqual(["/tell", { paneId: "p", text: says }]);
+  for (const { id, says } of REACTIONS) expect(react(id, null)!.send).toEqual(["/tell", { paneId: "p", text: says, ...(id === "show" && { show: true }) }]);
 });
 
 test("a thumb picks the plain yes or no of an approval", () => {

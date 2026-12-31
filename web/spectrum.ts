@@ -34,6 +34,11 @@ export class Spectrum {
     this.sent = true;
   }
 
+  /** What hears you, for as long as you talk. */
+  get voice() {
+    return this.analyser;
+  }
+
   /** How loud each band is, from 0 to 1. */
   private measure(analyser: AnalyserNode) {
     analyser.getFloatFrequencyData(this.bins);

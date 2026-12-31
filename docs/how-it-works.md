@@ -20,6 +20,22 @@ An agent with a menu open counts as blocked, even when herdr calls it idle, as i
 
 `web/reactions.ts` says what each one tells an agent, `web/wheel.ts` is the wheel, and `web/hands.ts` is your paws, drawn over the room from their own camera. The pictures on the wheel are the same paws. A reaction is sent like a typed message, except at a menu, where a thumb can only pick an option that is exactly "Yes" or starts with "No".
 
+## Showing you something
+
+"Show me" goes out with a request added by `bridge/aloud.ts`: say one sentence back, make a page or a picture, and put it on the monitor with a command, from inside the agent's herdr pane:
+
+```sh
+bun bridge/show.ts http://localhost:4747 page.html "What it is"
+```
+
+Hires learn the command when they start, so they can also use it unasked. `bridge/exhibits.ts` keeps a copy in `data/shown`, one per agent, until they show something else or leave, and photographs a page with the Mac's own WebKit for the monitor. It has to be one file: a self-contained `.html` page, or a picture.
+
+The office can type into every agent, so a page an agent made is never treated as part of it. It's served and framed in a sandbox without an origin, and the office refuses anything that asks for something from there.
+
+## Listening
+
+While you hold `V`, whoever hears you nods when you pause after saying something, and now and then at a word you lean on. `web/attention.ts` works that out in the page from how loud the microphone is, measured against the room. While you say nothing they keep still.
+
 ## Hiring and firing
 
 `bridge/staff.ts` does both through herdr. A hire is a `claude` session in a new tab of the area's workspace. A new branch is a new workspace, in the folder of that name beside this project or one level up, or a new folder if there is none.

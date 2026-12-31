@@ -17,16 +17,17 @@ import { Cast, type Part, HAZE, illuminate, merge, picture, placed, snap, solid,
 import type { Box, Bubble, Sighting } from "./labels.ts";
 import { Lift } from "./lift.ts";
 import type { Trend } from "./load.ts";
-import { booth, chair, desk, DESK_TOP, drawScreen, keepsake, mug, SCREEN } from "./office.ts";
+import { booth, chair, desk, DESK_TOP, drawExhibit, drawScreen, keepsake, mug, SCREEN } from "./office.ts";
 import { EYE, focalOf, type View } from "./player.ts";
 import { Party } from "./party.ts";
 import { Poofs } from "./poof.ts";
 import { Dial } from "./radio.ts";
 import { Signage } from "./signage.ts";
 import { sounds } from "./sounds.ts";
+import type { Attention } from "./attention.ts";
 import { bust, SEAT, TALL, Villager, type Manner, type Stand } from "./villager.ts";
 import { clear, GIRTH, keepClear } from "./walk.ts";
-import { goalOf, stateOf } from "./words.ts";
+import { goalOf, onScreen, stateOf } from "./words.ts";
 
 /** Sharp enough to read a goal board, soft enough to look like a console. */
 const MOST_PIXELS = 1.5;
@@ -36,6 +37,8 @@ const EYESIGHT = 18;
 const ARM = 3;
 /** As far as you can be from furniture and still take hold of it. You step up to it first. */
 const GRASP = 4.2;
+/** As far as you can be from a monitor and still go and look at what's on it. */
+const MONITOR = 6;
 /** Nothing lower than this is in the way of anyone, and neither is anything less than this far in front of them. */
 const KNEE = 0.35, CLOSE = 0.3;
 const AT_MIC: Stand = { ...MIC, y: groundAt(MIC.x, MIC.z) };
@@ -132,13 +135,27 @@ export class World {
       desk.villager.set(worker.mood, worker.activity, worker.helpers.length);
       const speaking = worker.paneId === speaker;
       desk.villager.go(speaking ? AT_MIC : null);
-      const key = JSON.stringify([stateOf(worker), worker.mood, goalOf(worker), worker.digest, worker.reading, worker.prompt]);
+      const key = JSON.stringify([stateOf(worker), worker.mood, goalOf(worker), worker.digest, worker.reading, worker.prompt, onScreen(worker) && worker.shown]);
       if (key === desk.screenKey) continue;
       desk.screenKey = key;
-      drawScreen(desk.screen, worker);
-      desk.glass.material.uniforms.map!.value.needsUpdate = true;
+      void this.turnOn(desk, key);
     }
     return changed;
+  }
+
+  /** Puts on their monitor what belongs on it. A picture takes a moment, and by then it may be something else. */
+  private async turnOn(desk: Desk, key: string) {
+    const { worker, screen, glass } = desk;
+    const map = glass.material.uniforms.map!.value as THREE.Texture;
+    if (onScreen(worker)) {
+      const still = new Image();
+      still.src = `/shown/${worker.shown!.id}/still`;
+      await still.decode();
+      if (desk.screenKey !== key) return;
+      drawExhibit(screen, worker, still);
+    } else drawScreen(screen, worker);
+    map.dispose(); // it may have another size now
+    map.needsUpdate = true;
   }
 
   /** Before you take a step: the elevator, and which floor that makes it. */
@@ -366,11 +383,11 @@ export class World {
       return snap(this.renderer, new THREE.Mesh(merge([desk(manager), ...(manager ? [] : booth("#46607e")), placed(merge(keepsake(manager ? 5 : 0)), [0.68, DESK_TOP, 1.12], Math.PI), placed(merge(mug("#46607e")), [0.8, DESK_TOP, 0.72]), seat]), solid), { at: [0, 0.6, 0.55], from: manager ? [4, 3.4, 7] : [5, 4, -6], reach: 1.22, px: 256 });
     }).url;
 
-  draw(seconds: number, dt: number, camera: THREE.PerspectiveCamera, mannerOf: (paneId: string) => Manner | null, still: boolean, holding: boolean) {
+  draw(seconds: number, dt: number, camera: THREE.PerspectiveCamera, mannerOf: (paneId: string) => Manner | null, attention: Attention, still: boolean, holding: boolean) {
     this.building.furniture.settle(dt);
     for (const [paneId, desk] of this.desks) this.seat(paneId, desk);
     if (this.held) this.arms.take(dt, this.building.furniture.meshOf(this.held)!, this.building.furniture.gripOf(this.held), camera);
-    for (const [paneId, { villager }] of this.desks) villager.animate(seconds, dt, camera.position, mannerOf(paneId));
+    for (const [paneId, { villager }] of this.desks) villager.animate(seconds, dt, camera.position, mannerOf(paneId), attention);
     for (const villager of this.leaving) {
       villager.animate(seconds, dt, camera.position, null);
       if (!villager.gone) continue;
@@ -463,6 +480,30 @@ export class World {
   }
   tappedAt = (camera: THREE.PerspectiveCamera, seen: Sighting[], bubbles: Bubble[], point: { x: number; y: number }) =>
     whoIsMeant(this.inFront(camera, seen, point), bubbles, point, this.canvas.clientHeight, null, FINGERTIP);
+
+  /** Whose monitor has something on it for you, at a point on the screen, if it's near enough to walk up to and nothing is in the way. */
+  monitorAt(camera: THREE.PerspectiveCamera, point = { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight / 2 }): string | null {
+    const ray = this.rayTo(camera, point);
+    let best: string | null = null, nearest = MONITOR;
+    for (const [paneId, { worker, glass }] of this.desks) {
+      const away = onScreen(worker) ? (ray.intersectObject(glass)[0]?.distance ?? Infinity) : Infinity;
+      if (away < nearest) [best, nearest] = [paneId, away];
+    }
+    if (!best) return null;
+    const hit = ray.intersectObject(this.building.root)[0];
+    return hit && hit.distance < nearest - 0.05 ? null : best;
+  }
+
+  /** Where someone's monitor is on your screen, if you can see it. */
+  monitorOf(paneId: string, camera: THREE.PerspectiveCamera) {
+    const { glass } = this.desks.get(paneId)!;
+    const [w, h] = SCREEN.size;
+    const corners = [[-w, -h], [w, h], [-w, h], [w, -h]].map(([x, y]) => glass.localToWorld(new THREE.Vector3(x! / 2, y! / 2, 0)).project(camera));
+    if (corners.some(({ z }) => z > 1)) return null;
+    const xs = corners.map(({ x }) => ((x + 1) / 2) * this.canvas.clientWidth), ys = corners.map(({ y }) => ((1 - y) / 2) * this.canvas.clientHeight);
+    const [x, y] = [Math.min(...xs), Math.min(...ys)];
+    return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+  }
 
   /** Where the top of the radio is on screen, if it's in reach and at a point on the screen: the middle, unless you say otherwise. */
   radioAt(camera: THREE.PerspectiveCamera, point = { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight / 2 }): { x: number; y: number } | null {

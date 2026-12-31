@@ -2,7 +2,7 @@ import { REACTIONS, type Gesture, type Reaction } from "./reactions.ts";
 import { el } from "./words.ts";
 
 /**
- * The reaction wheel, which is the dial of an old office phone: ten things to say, ten finger holes, and a card in the middle with who it's for.
+ * The reaction wheel, which is the dial of an old office phone: eleven things to say, eleven finger holes, and a card in the middle with who it's for.
  * Closed, it lies in your line of a conversation or else in the slot next to your clipboard. Open, it's where you're looking and you
  * pick by direction, like a buy wheel: with the mouse given to your head it's a flick, otherwise you point.
  */
@@ -17,7 +17,7 @@ type Handlers = {
 
 const SIZE = 500, OUTER = 250;
 /** The finger holes: how far out, and how big. The card in the middle, up to where the pointer runs round it. */
-const HOLES = 189, HOLE = 51, CARD = 114;
+const HOLES = 189, HOLE = 47, CARD = 114;
 /** Where each one is, clockwise from the top. Yes is straight up and no straight down, however many are on either side. */
 const NO = REACTIONS.findIndex(({ id }) => id === "down");
 const ANGLES = REACTIONS.map((_, i) => (i <= NO ? (i / NO) * 180 : 180 + ((i - NO) / (REACTIONS.length - NO)) * 180));
@@ -57,7 +57,7 @@ export class Wheel {
     this.spokes = REACTIONS.map((reaction, i) => {
       const face = svg("g", { class: "face", transform: `translate(0 ${-HOLES}) rotate(${-ANGLES[i]!})` },
         svg("image", { href: on.pictureOf(reaction.id), x: -30, y: -42, width: 60, height: 60 }),
-        svg("text", { "text-anchor": "middle", y: 31 }, reaction.label.split(";")[0]!)); // the card has room for all of it
+        svg("text", { "text-anchor": "middle", y: 29 }, reaction.label.split(";")[0]!)); // the card has room for all of it
       const wedge = svg("g", { class: "wedge", style: `--color: ${reaction.color}; --i: ${i}` }, svg("circle", { cy: -HOLES, r: HOLE }), face);
       return svg("g", { transform: `rotate(${ANGLES[i]!})` }, wedge);
     });

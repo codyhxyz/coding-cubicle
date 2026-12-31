@@ -1,3 +1,5 @@
+import { join } from "node:path";
+import { photograph, serve } from "../bridge/exhibits.ts";
 import { transcribe } from "../bridge/voice.ts";
 import page from "../web/index.html";
 import { invent } from "./town.ts";
@@ -8,7 +10,11 @@ export function serveDemo(port: number) {
   const send = (to: ReadableStreamDefaultController<string>) => to.enqueue(`data: ${JSON.stringify(town)}\n\n`);
   const { town, answers, vitals } = invent(() => listeners.forEach(send));
 
-  return Bun.serve({
+  /** The one thing anybody here has to show. */
+  const exhibit = join(import.meta.dir, "exhibit.html");
+  let still: Promise<Blob> | null = null;
+
+  const server: Bun.Server<undefined> = Bun.serve({
     hostname: "127.0.0.1",
     port,
     idleTimeout: 0,
@@ -40,10 +46,13 @@ export function serveDemo(port: number) {
         });
         return new Response(stream, { headers: { "content-type": "text/event-stream", "cache-control": "no-store" } });
       },
+      "/shown/:id": () => serve(exhibit),
+      "/shown/:id/still": async (): Promise<Response> => new Response(await (still ??= photograph(`${server.url}shown/eggs`))),
       "/hear": { POST: async (request) => Response.json(await transcribe(await request.arrayBuffer()).then((text) => ({ text }), (error: Error) => ({ error: error.message }))) },
       "/:ask": { POST: async (request) => Response.json(answers[`/${request.params.ask}`]!(await request.json())) },
     },
   });
+  return server;
 }
 
 if (import.meta.main) console.log(`${serveDemo(Number(process.env.PORT ?? 4748)).url}`);

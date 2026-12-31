@@ -101,6 +101,15 @@ const MOVES: Record<Gesture, Move> = {
       hand.rotateY(-jerk * 0.6);
     },
   },
+  /** Palm up, and the fingers say come on. */
+  show: {
+    seconds: 1.4,
+    hold: (t) => {
+      const curl = 0.16 + (0.5 - Math.cos(t * Math.PI * 6) / 2) * 0.62;
+      return { fingers: [curl, curl * 1.05, curl * 0.95], spread: 0.1, thumb: [1, 0], at: [0.08, 0.1, 0.02], fingersTo: [-0.86, 0.2, -0.42], palmTo: [0.14, 0.86, 0.48], elbowTo: [0.8, -0.5, 0.35] };
+    },
+    act: (t, hand) => { hand.position.y += pulse(t, 3) * 0.012; },
+  },
   wave: {
     seconds: 1.4,
     hold: { fingers: OPEN, spread: 0.2, thumb: [0.8, 0], at: [0.06, 0.16, 0], fingersTo: [0, 1, -0.1], palmTo: [0, -0.1, -1] },
