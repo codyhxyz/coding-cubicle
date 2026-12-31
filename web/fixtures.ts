@@ -5,7 +5,7 @@ import { merge, piece, placed, shapes, switches, type Cast, type Paint, type Par
 import { corner, keepsake } from "./office.ts";
 import { sounds } from "./sounds.ts";
 
-/** What there is to press in the office: the light switches, the chime, the water cooler and the red button. */
+/** What there is to press in the office: the light switches, the chime and the red button. The water cooler is in water.ts. */
 
 const { bead, block, box, rod } = shapes;
 const WALL = ELEVATOR.z;
@@ -31,7 +31,7 @@ export const fixtures = (): Piece[] => [
   piece(rod, { color: "#6d452b", on: "wood" }, { at: [CHIME, 1.35, WALL - 0.015], size: [0.15, 0.03, 0.15], turn: [Math.PI / 2, 0, 0] }),
   piece(shapes.ball, BRASS, { at: [CHIME, 1.35, WALL - 0.03], size: [0.12, 0.12, 0.05] }),
   piece(bead, { color: "#6d452b" }, { at: [CHIME, 1.35, WALL - 0.085], size: 0.022 }),
-  placed(corner(1, "#46607e"), [COOLER.x, 0, COOLER.z], Math.PI),
+  placed(corner(1, "#46607e"), [COOLER.x, 0, COOLER.z]),
   ...pedestal(COLUMN.x, COLUMN.z, "#d3202f"),
 ];
 
@@ -42,9 +42,7 @@ type Duck = { part: Part; x: number; z: number; y: number; up: number; dx: numbe
 export class Fixtures {
   readonly gadgets: Gadget[];
   private readonly rockers: Part[];
-  private readonly bubbles: Part[];
   private lit: { front: boolean; back: boolean } = JSON.parse(localStorage.getItem(KEY) ?? '{"front":true,"back":true}');
-  private drunk = Infinity;
   private ducks: Duck[] = [];
   private rained = 0;
 
@@ -57,7 +55,6 @@ export class Fixtures {
       part.node.position.set(x, 1.2, WALL - 0.03);
       return part;
     });
-    this.bubbles = [0, 1, 2, 3].map(() => cast.add("bubble", () => piece(bead, { color: "#ffffff", glow: 0.7, gloss: 1 }), scene));
     const flip = (half: "front" | "back") => () => {
       this.lit[half] = !this.lit[half];
       localStorage.setItem(KEY, JSON.stringify(this.lit));
@@ -70,7 +67,6 @@ export class Fixtures {
       { ...rocker(ROCKERS.back), word: () => "Back lights", use: flip("back") },
       { ...rocker(ROCKERS.tape), word: () => (party.on ? "Stop" : "?"), use: () => { sounds.click(); on.party(); this.tilt(); } },
       { at: new THREE.Vector3(CHIME, 1.35, WALL - 0.05), size: 0.2, reach: 2.6, wall: true, word: () => "Stretch", use: () => { sounds.chime(); on.stretch(); } },
-      { at: new THREE.Vector3(COOLER.x, 0.9, COOLER.z), size: 0.4, reach: 2.4, word: () => "Drink", use: () => { sounds.glug(); this.drunk = 0; } },
       { at: new THREE.Vector3(COLUMN.x, BUTTON, COLUMN.z), size: 0.22, reach: 2.4, word: () => (this.ducks.length ? null : "Press"), use: () => this.rain() },
     ];
     this.tilt();
@@ -97,19 +93,6 @@ export class Fixtures {
     const k = 1 - Math.exp(-dt * 16);
     const [front, back] = [Number(this.lit.front), Number(this.lit.back)];
     lamps.set(lamps.x + (front - lamps.x) * k, lamps.y + (back - lamps.y) * k);
-
-    if (this.drunk < 1.4) {
-      this.drunk += dt;
-      this.bubbles.forEach(({ node, show }, n) => {
-        const t = this.drunk * 1.5 - n * 0.22;
-        show(t > 0 && t < 1);
-        node.position.set(COOLER.x + Math.sin(n * 2.2) * 0.06, 0.92 + t * 0.3, COOLER.z - 0.17);
-        node.scale.setScalar(0.022 + (n % 2) * 0.01);
-      });
-    } else if (this.drunk === Infinity) {
-      for (const { show } of this.bubbles) show(false);
-      this.drunk = 2;
-    }
 
     if (!this.ducks.length) return;
     this.rained += dt;

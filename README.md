@@ -56,8 +56,10 @@ To talk with `V`, run `brew install whisper-cpp` and `bun run voice` once. The s
 | Next to the elevator | Opens its doors. Walk in and point at a floor: the roof, the office or the meadow. The map and `Tab` still take you straight back to the office. |
 | The switches next to it | The lights of the front half of the office, and of the back half. Nobody has told us what the taped-over one is for. |
 | The brass chime | Everyone has a stretch |
+| The edge of the roof | It's a long way down. Get up on the wall with `Space`, or take a run at it. You'll be back at the elevator in no time. |
 | The cart by the podium | Take a treat, and give it to an agent with `E`. The bell on it gives everyone one. It's only a treat: agents never get a message about it. |
-| The water cooler, the red button, and whatever is on the other floors | Find out |
+| Any water cooler | Fills a paper cup. Drink it with `E`, wherever you are, or give it to an agent like a treat. |
+| The red button, and whatever is on the other floors | Find out |
 
 This browser remembers the lights and the treats. Nobody else sees them.
 

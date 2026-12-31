@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { clear, GIRTH, keepClear, standingOn } from "./walk.ts";
-import { ceilingAt, groundAt, type Solid } from "../bridge/floor.ts";
+import { ceilingAt, groundAt, STREET, TOWER, type Solid } from "../bridge/floor.ts";
 import { roomAround, type Seat } from "../bridge/layout.ts";
 
 /**
@@ -22,6 +22,11 @@ const WALK = 4.4, RUN = 8, HAUL = 2.6;
 const LEAP = 1.3, UP = 38, DOWN = 62;
 /** What's left over your eyes when you jump off something high, how much lower they are in a chair, and what you still take in your stride. */
 const HEADROOM = 0.12, SEATED = 0.5, STAIR = 0.2;
+/**
+ * Off the roof it's another matter: what pulls on you there leaves you some three seconds. How fast you can still move about, how far down you end up looking,
+ * and how much more you see out of the corners of your eyes by the time you're there.
+ */
+const PULL = 11, STEER = 1.5, LOOK_DOWN = -1.05, WIDER = 0.3;
 const PER_PIXEL = 0.0021;
 /** How much closer things look while you hold a zoom key, and the seconds it takes to get there. */
 const CLOSER = 2.8, ZOOM_SECONDS = 0.26;
@@ -31,7 +36,7 @@ const STROLL = 12;
 
 export type View = { x: number; z: number; yaw: number; pitch: number };
 type Trip = { from: View; to: View; seconds: number; t: number };
-type Surroundings = { solids: () => Solid[]; typing: () => boolean; speaking: () => boolean; step: () => void; /** Whether the mouse is your head right now. */ looking: () => boolean; /** Whether you have your paws full. */ laden: () => boolean };
+type Surroundings = { solids: () => Solid[]; typing: () => boolean; speaking: () => boolean; step: () => void; /** Whether the mouse is your head right now. */ looking: () => boolean; /** Whether you have your paws full. */ laden: () => boolean; /** You've come all the way down from the roof. */ fallen: () => void };
 
 const STEPS: Record<string, [side: number, ahead: number, turn: number]> = {
   KeyW: [0, 1, 0], KeyS: [0, -1, 0], KeyA: [-1, 0, 0], KeyD: [1, 0, 0],
@@ -67,6 +72,8 @@ export class Player {
   seat: Seat | null = null;
   /** How much lower your eyes are than when you stand. */
   private sunk = 0;
+  /** You've hit the street. Nothing moves until you're somewhere else. */
+  down = false;
   /** On your way out of a chair. */
   private rising = false;
   private readonly still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -104,7 +111,7 @@ export class Player {
 
   /** Turn your head, by angles. */
   look(right: number, up: number) {
-    if (this.trip) return;
+    if (this.trip || this.down) return;
     this.yaw += right;
     this.pitch = THREE.MathUtils.clamp(this.pitch + up, -1.3, 1.3);
   }
@@ -116,7 +123,14 @@ export class Player {
     this.ground = groundAt(this.x, this.z);
     this.air = this.rise = this.sunk = 0;
     this.seat = null;
-    this.rising = false;
+    this.rising = this.down = false;
+    this.camera.zoom = CLOSER ** this.zoom.at;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** Over the edge of the roof: from 0, when you've only just gone, to 1, when you're all but there. Null with something under your feet. */
+  get plunge(): number | null {
+    return this.ground === STREET && !this.down ? Math.min(1, Math.max(0, -this.rise) / Math.sqrt(2 * PULL * -STREET)) : null;
   }
 
   /** The floor you're on goes somewhere, and you with it. */
@@ -194,6 +208,7 @@ export class Player {
   /** Returns true while the view is changing. */
   update(dt: number): boolean {
     const before = [this.x, this.z, this.yaw, this.pitch, this.stride, this.zoom.at, this.ground, this.air, this.sunk].join();
+    if (this.down) return false;
     this.focus(dt);
     const afoot = !this.seat && !this.rising;
     if (afoot) this.fall(dt);
@@ -211,8 +226,26 @@ export class Player {
     const bob = this.still.matches ? 0 : Math.sin(this.stride * 3.1) * 0.014 * Math.min(1, this.pace.length() / WALK);
     this.camera.position.set(this.x, EYE + this.ground + this.air - this.sunk + bob, this.z);
     this.camera.rotation.set(this.pitch, -this.yaw, 0);
+    if (this.plunge !== null) this.rush(dt, this.plunge);
     this.camera.updateMatrixWorld();
     return before !== [this.x, this.z, this.yaw, this.pitch, this.stride, this.zoom.at, this.ground, this.air, this.sunk].join();
+  }
+
+  /** Your eyes go down to where you're headed, wide open, and the wind shakes you. */
+  private rush(dt: number, speed: number) {
+    if (this.pitch > LOOK_DOWN) this.pitch += (LOOK_DOWN - this.pitch) * (1 - Math.exp(-dt * 1.4));
+    const shake = () => (Math.random() - 0.5) * 0.05 * speed ** 2;
+    this.camera.position.x += shake();
+    this.camera.position.z += shake();
+    this.camera.rotation.z = shake() * 0.6;
+    this.camera.zoom = CLOSER ** this.zoom.at * (1 - WIDER * speed);
+    this.camera.updateProjectionMatrix();
+  }
+
+  private crash() {
+    this.down = true;
+    this.pace.set(0, 0);
+    this.world.fallen();
   }
 
   /** Follows what's under your feet: steps in about a fifth of a second, and anything further down is a fall. */
@@ -223,22 +256,25 @@ export class Player {
     if (Math.abs(drop) > STAIR && feet >= under - 0.02) {
       this.ground = under;
       this.air = Math.max(0, feet - under);
+      if (under === STREET && this.still.matches) this.crash(); // that's enough of that
     } else this.ground += Math.abs(drop) < 0.002 ? drop : drop * (1 - Math.exp(-dt * 14));
   }
 
   /** Up, down, and up again for as long as you keep the key down. */
   private fall(dt: number) {
     if (!this.air && !this.rise) return;
+    const pull = this.ground === STREET ? PULL : DOWN;
     // Up to the top first, then down, so a slow frame doesn't change how high you get.
     const up = Math.min(dt, Math.max(0, this.rise / UP)), down = dt - up;
     this.air += this.rise * up - (UP * up * up) / 2;
     this.rise -= UP * up;
-    this.air += this.rise * down - (DOWN * down * down) / 2;
-    this.rise -= DOWN * down;
+    this.air += this.rise * down - (pull * down * down) / 2;
+    this.rise -= pull * down;
     const room = ceilingAt(this.x, this.z) - HEADROOM - EYE - this.ground;
     if (this.air > room) [this.air, this.rise] = [room, Math.min(0, this.rise)];
     if (this.air > 0) return;
     this.air = this.rise = 0;
+    if (this.ground === STREET) return this.crash();
     if (this.held.has("Space") && this.locked) this.leap();
   }
 
@@ -270,7 +306,9 @@ export class Player {
     const running = !laden && !this.world.speaking() && (this.keys.has("ShiftLeft") || this.keys.has("ShiftRight")); // while you speak, Shift is for who hears it
     const speed = (running ? RUN : laden ? HAUL : WALK) / Math.max(1, Math.hypot(side, ahead));
     // Up to speed in about a tenth of a second, and stopped even sooner.
-    this.pace.lerp(new THREE.Vector2(side * speed, ahead * speed), 1 - Math.exp(-dt * (side || ahead ? 18 : 24)));
+    const falling = this.plunge !== null;
+    if (falling) this.pace.lerp(new THREE.Vector2(side, ahead).setLength(side || ahead ? STEER : 0), 1 - Math.exp(-dt * 2));
+    else this.pace.lerp(new THREE.Vector2(side * speed, ahead * speed), 1 - Math.exp(-dt * (side || ahead ? 18 : 24)));
     if (this.pace.lengthSq() < 0.001) this.pace.set(0, 0);
     this.turning += (turn * 2.3 - this.turning) * (1 - Math.exp(-dt * 20));
     if (Math.abs(this.turning) < 0.01) this.turning = 0;
@@ -283,9 +321,9 @@ export class Player {
     const [across, forward] = [(this.pace.x * dt) / steps, (this.pace.y * dt) / steps];
     for (let i = 0; i < steps; i++) {
       const next = { x: this.x + sin * forward + cos * across, z: this.z - cos * forward + sin * across };
-      Object.assign(this, keepClear(next.x, next.z, this.world.solids(), this.ground + this.air));
+      Object.assign(this, keepClear(next.x, next.z, falling ? [TOWER] : this.world.solids(), this.ground + this.air));
     }
-    this.stride += Math.hypot(across, forward) * steps;
+    if (!falling) this.stride += Math.hypot(across, forward) * steps;
   }
 
   private listen() {

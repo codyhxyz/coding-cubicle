@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import { around, CEILING, doorsOf, DOORWAY, ELEVATOR, hillAt, LEVELS, MEADOW, shaftOf, WALL, type Level, type Rect, type Solid } from "../bridge/floor.ts";
+import { around, CEILING, doorsOf, DOORWAY, ELEVATOR, grow, hillAt, LEVELS, MEADOW, PARAPET, ROOF, shaftOf, STREET, WALL, type Level, type Rect, type Solid } from "../bridge/floor.ts";
 import { BUTTON, pedestal } from "./fixtures.ts";
 import type { Gadget } from "./gadget.ts";
-import { both, DAYLIGHT, merge, piece, shapes, solid, type Cast, type Light, type Paint, type Part, type Piece } from "./kit.ts";
+import { both, DAYLIGHT, merge, piece, placed, shapes, solid, type Cast, type Light, type Paint, type Part, type Piece } from "./kit.ts";
 import { elevator } from "./lift.ts";
 import { corner } from "./office.ts";
 import type { Poofs } from "./poof.ts";
@@ -38,17 +38,14 @@ type Plan = { pieces: () => Piece[]; solids: Solid[]; extras?: () => THREE.Objec
 const Z = ELEVATOR.z;
 
 /* The roof. */
-const ROOF: Rect = { x0: -12, x1: 12, z0: -8, z1: 16 };
 const HOUSE = 2.7;
 const DECK: Rect = { x0: -4.5, x1: 4.5, z0: -3.5, z1: 5.5 };
 const FUSE = { x: 6.6, z: 1 };
 const POSTS = [[DECK.x0, DECK.z0], [DECK.x1, DECK.z0], [DECK.x1, DECK.z1], [DECK.x0, DECK.z1]] as const;
 const PLANTS = [[-5.4, 6.4], [5.4, 6.4], [-5.4, -4.4], [5.4, -4.4]] as const;
 const BENCHES = [[-2.2, -2.4], [2.2, -2.4]] as const;
-const parapet: Rect[] = [
-  { x0: ROOF.x0 - 0.3, x1: ROOF.x1 + 0.3, z0: ROOF.z0 - 0.3, z1: ROOF.z0 }, { x0: ROOF.x0 - 0.3, x1: ROOF.x1 + 0.3, z0: ROOF.z1, z1: ROOF.z1 + 0.3 },
-  { x0: ROOF.x0 - 0.3, x1: ROOF.x0, z0: ROOF.z0, z1: ROOF.z1 }, { x0: ROOF.x1, x1: ROOF.x1 + 0.3, z0: ROOF.z0, z1: ROOF.z1 },
-];
+const OUTER = grow(ROOF, PARAPET.d);
+const parapet: Rect[] = [{ ...OUTER, z1: ROOF.z0 }, { ...OUTER, z0: ROOF.z1 }, { ...ROOF, x0: OUTER.x0, x1: ROOF.x0 }, { ...ROOF, x0: ROOF.x1, x1: OUTER.x1 }];
 /** The little house the elevator comes up in, on both sides of its doors. */
 const jambs = (out: number): Rect[] => [{ x0: -out, x1: -DOORWAY.w / 2, z0: Z, z1: Z + WALL }, { x0: DOORWAY.w / 2, x1: out, z0: Z, z1: Z + WALL }];
 const tank = { x: -8.6, z: 11.5 }, vent = { x: 8, z: 11 };
@@ -67,8 +64,77 @@ function city(): Piece[] {
       const at: [number, number, number] = north ? [x + along * w, up, z - Math.sign(z) * (d / 2 + 0.05)] : [x - Math.sign(x) * (w / 2 + 0.05), up, z + along * d];
       return piece(plane, { color: roll() < 0.7 ? "#ffd98a" : "#ffb36b", glow: 1 }, { at, size: [0.8, 1.1, 1], turn: [0, north ? (z > 0 ? Math.PI : 0) : x > 0 ? -Math.PI / 2 : Math.PI / 2, 0] });
     });
-    return [piece(box, { color: ["#463d5c", shade], on: "check", tile: [w / 3, 8] }, { at: [x, top - 25, z], size: [w, 50, d] }), ...windows];
+    const tall = top - STREET;
+    return [piece(box, { color: ["#463d5c", shade], on: "check", tile: [w / 3, tall / 6] }, { at: [x, top - tall / 2, z], size: [w, tall, d] }), ...windows];
   }).flat();
+}
+
+const FLOOR = 4, KERB = 5, ROAD = 9;
+/** What you only see on your way down: the front of every floor under this one, and the street. */
+function below(): Piece[] {
+  const roll = dice(41);
+  const [w, d, cx, cz] = [OUTER.x1 - OUTER.x0, OUTER.z1 - OUTER.z0, (OUTER.x0 + OUTER.x1) / 2, (OUTER.z0 + OUTER.z1) / 2];
+  const stories = Array.from({ length: -STREET / FLOOR }, (_, n) => STREET + n * FLOOR);
+  const pavement = grow(OUTER, KERB), far = grow(pavement, ROAD);
+  const lane = grow(pavement, ROAD / 2);
+  /** All four sides of something square: each gives a place along it, from -0.5 to 0.5, and which way is out. */
+  const sides = [0, 1, 2, 3].map((n) => (n * Math.PI) / 2);
+  const on = (r: Rect, turn: number, along: number, out = 0): [number, number] => {
+    const [half, deep] = [(n: number) => (n * (r.x1 - r.x0)) / 2, (r.z1 - r.z0) / 2 + out];
+    return [cx + Math.sin(turn) * deep + Math.cos(turn) * half(along * 2), cz + Math.cos(turn) * deep - Math.sin(turn) * half(along * 2)];
+  };
+  const car = (x: number, z: number, turn: number, color: string) => placed(merge([
+    piece(block, { color, gloss: 0.7 }, { at: [0, 0.62, 0], size: [4, 0.7, 1.75] }),
+    piece(block, { color: ["#2b3140", "#56607a"], gloss: 0.9 }, { at: [-0.2, 1.2, 0], size: [2.1, 0.6, 1.5] }),
+    ...both((s) => [
+      piece(bead, { color: "#fff1c4", glow: 1 }, { at: [2, 0.65, s * 0.6], size: 0.16 }),
+      piece(bead, { color: "#ff4a3a", glow: 1 }, { at: [-2, 0.65, s * 0.6], size: 0.13 }),
+      ...both((t) => piece(rod, { color: "#1d1b24" }, { at: [t * 1.25, 0.34, s * 0.8], size: [0.34, 0.2, 0.34], turn: [Math.PI / 2, 0, 0] })),
+    ]),
+  ]), [x, STREET, z], turn);
+  const paint = ["#d3202f", "#ffd84d", "#e9edec", "#1aa595", "#46607e", "#ffd84d"];
+  return [
+    slab(OUTER, STREET, 0, { color: ["#6d5f70", "#b9a9a8"], on: "tiles", tile: [12, 30] }),
+    ...stories.flatMap((y, story) => [
+      slab(grow(OUTER, 0.12), y + FLOOR - 0.3, y + FLOOR - 0.05, { color: "#d8c9c6" }),
+      ...sides.flatMap((turn) => Array.from({ length: 8 }, (_, n) => {
+        const [x, z] = on(OUTER, turn, (n - 3.5) / 8.4, 0.02);
+        const lit = roll() < 0.45;
+        return piece(plane, lit ? { color: ["#ffb36b", "#ffe0a0"], glow: 1 } : { color: ["#4b4a68", "#8a7f9c"], gloss: 0.8 }, { at: [x, y + (story ? 1.9 : 1.75), z], size: [1.9, story ? 2.3 : 3, 1], turn: [0, turn, 0] });
+      })),
+    ]),
+    flat(around(cx, cz, 230, 230), STREET - 0.02, { color: "#6a6076", on: "tiles" }, 6),
+    flat(far, STREET, { color: "#3f3b4a", on: "carpet" }, 3),
+    slab(pavement, STREET, STREET + 0.16, { color: "#a99fa6" }),
+    flat(pavement, STREET + 0.17, { color: "#b8adb2", on: "tiles" }, 1.5),
+    ...sides.flatMap((turn, side) => [
+      ...Array.from({ length: 12 }, (_, n) => {
+        const [x, z] = on(lane, turn, (n - 5.5) / 12.5);
+        return piece(box, { color: "#ffe9a3", glow: 0.5 }, { at: [x, STREET + 0.01, z], size: [1.7, 0.02, 0.2], turn: [0, turn, 0] });
+      }),
+      // A crossing, right outside the front door on every side.
+      ...Array.from({ length: 8 }, (_, n) => {
+        const [x, z] = on(pavement, turn, (n - 3.5) * 0.024, ROAD / 2);
+        return piece(box, { color: "#f3eeee" }, { at: [x, STREET + 0.02, z], size: [0.45, 0.02, ROAD - 1], turn: [0, turn, 0] });
+      }),
+      ...[-0.33, -0.17, 0.2, 0.34].map((along, n) => {
+        const near = (n + side) % 2 === 0;
+        const [x, z] = on(lane, turn, along + roll(-0.03, 0.03), near ? -2.2 : 2.2);
+        return car(x, z, turn + (near ? 0 : Math.PI), paint[(n + side * 3) % paint.length]!);
+      }),
+      ...[-0.4, -0.24, 0.24, 0.4].flatMap((along) => {
+        const [x, z] = on(pavement, turn, along, -1.3), tall = roll(2.4, 3.2);
+        return [
+          piece(rod, { color: "#5b4038" }, { at: [x, STREET + tall / 2, z], size: [0.14, tall, 0.14] }),
+          piece(shapes.clump, { color: ["#4a6b45", "#8fae5c"], on: "leaves", tile: 3 }, { at: [x, STREET + tall + 0.9, z], size: [1.5, 1.4, 1.5], turn: [0, roll(0, 3), 0] }),
+        ];
+      }),
+      ...[-0.32, -0.1, 0.1, 0.32].flatMap((along) => {
+        const [x, z] = on(pavement, turn, along, -0.5);
+        return [piece(rod, { color: "#3a3540" }, { at: [x, STREET + 2.2, z], size: [0.07, 4.4, 0.07] }), piece(bead, { color: "#ffe2a0", glow: 1 }, { at: [x, STREET + 4.5, z], size: 0.32 })];
+      }),
+    ]),
+  ];
 }
 
 /** Lamps on a wire that hangs through a little. */
@@ -97,13 +163,13 @@ function sky(): THREE.Object3D[] {
 
 const roof: Plan = {
   solids: [
-    ...parapet, ...jambs(1.45), ...PLANTS.map(([x, z]) => around(x, z, 0.7, 0.7)), ...POSTS.map(([x, z]) => around(x, z, 0.12, 0.12)),
+    ...parapet.map((wall) => ({ ...wall, top: PARAPET.top })), ...jambs(1.45), ...PLANTS.map(([x, z]) => around(x, z, 0.7, 0.7)), ...POSTS.map(([x, z]) => around(x, z, 0.12, 0.12)),
     ...BENCHES.map(([x, z]) => ({ ...around(x, z, 2, 0.5), top: 0.45 })), around(FUSE.x, FUSE.z, 0.5, 0.5), around(tank.x, tank.z, 2.6, 2.6), around(vent.x, vent.z, 1.8, 1.4),
   ],
   pieces: () => [
     flat(ROOF, 0, { color: "#a39a9c", on: "tiles" }, 1.2),
     flat(DECK, 0.012, { color: "#a8703f", on: "wood" }, 1.6),
-    ...parapet.flatMap((wall) => [slab(wall, 0, 1, { color: ["#8d7f86", "#b3a3a6"] }), slab({ x0: wall.x0 - 0.05, x1: wall.x1 + 0.05, z0: wall.z0 - 0.05, z1: wall.z1 + 0.05 }, 1, 1.08, { color: "#d8c9c6" })]),
+    ...parapet.flatMap((wall) => [slab(wall, 0, 1, { color: ["#8d7f86", "#b3a3a6"] }), slab({ x0: wall.x0 - 0.05, x1: wall.x1 + 0.05, z0: wall.z0 - 0.05, z1: wall.z1 + 0.05 }, 1, PARAPET.top, { color: "#d8c9c6" })]),
     // The elevator's house.
     ...jambs(1.6).map((r) => slab(r, 0, HOUSE, { color: ["#b9a9a8", "#dccdc8"] })),
     ...shaftOf("office").map((r) => slab(r, 0, HOUSE, { color: ["#b9a9a8", "#dccdc8"] })),
@@ -124,6 +190,7 @@ const roof: Plan = {
     piece(rod, { color: "#3a3540" }, { at: [vent.x, 1.22, vent.z], size: [0.5, 0.04, 0.5] }),
     ...pedestal(FUSE.x, FUSE.z, "#ff8a2b"),
     ...city(),
+    ...below(),
   ],
   extras: sky,
 };

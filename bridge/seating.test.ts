@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { clear, GIRTH, keepClear } from "../web/walk.ts";
-import { AREAS, areaAt, areaNear, CART, COLUMN, COOLER, DESKS, doorsOf, ELEVATOR, FRONT_DESK, groundAt, hallFor, inside, MANAGER, MIC, onPodium, PODIUM, wallsOf, around, carOf, ceilingAt, LEVELS, levelAt, shaftOf, STEPS, type Level, type Rect } from "./floor.ts";
+import { clear, GIRTH, keepClear, standingOn } from "../web/walk.ts";
+import { AREAS, areaAt, areaNear, CART, COLUMN, COOLER, DESKS, doorsOf, ELEVATOR, FRONT_DESK, groundAt, hallFor, inside, MANAGER, MIC, onPodium, PODIUM, PARAPET, ROOF, STREET, wallsOf, around, carOf, ceilingAt, LEVELS, levelAt, shaftOf, STEPS, type Level, type Rect } from "./floor.ts";
 import { besides, furniture, roomAround } from "./layout.ts";
 import { COATS, coatOf, LOOKS, SPECIES, speciesOf } from "./looks.ts";
 import { Seating } from "./seating.ts";
@@ -147,6 +147,16 @@ test("every floor has its elevator in the same place, and only the meadow has hi
     expect(roomAround([...shaftOf(level), doorsOf(level)], GIRTH, { x, z })).toBe(true);
   }
   expect(groundAt(0, LEVELS.meadow.z)).toBeGreaterThan(0.1);
+});
+
+test("you can get up on the wall round the roof, and past it there's nothing until the street", () => {
+  const z = LEVELS.roof.z, edge = ROOF.x1 + PARAPET.d;
+  const wall = { x0: ROOF.x1, x1: edge, z0: z + ROOF.z0, z1: z + ROOF.z1, top: PARAPET.top };
+  expect(keepClear(ROOF.x1 - 0.1, z, [wall]).x).toBeCloseTo(ROOF.x1 - GIRTH);
+  expect(standingOn(ROOF.x1 + 0.1, z, [wall], 1.2)).toBe(PARAPET.top);
+  expect(standingOn(edge + 0.1, z, [wall], 1.2)).toBe(PARAPET.top);
+  expect(standingOn(edge + GIRTH, z, [wall], 1.2)).toBe(STREET);
+  expect(standingOn(edge + GIRTH, 0, [], 0)).toBe(0);
 });
 
 test("walking into things slides you along them and never through", () => {

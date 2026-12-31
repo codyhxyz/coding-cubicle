@@ -26,28 +26,60 @@ function tone(frequency: number, { at = 0, seconds, level = 0.08, type = "sine",
 }
 
 let hiss: AudioBuffer | undefined;
-function rush(frequency: number, seconds: number, level: number, at = 0) {
-  const c = speakers(), start = c.currentTime + at;
+function noise(c: AudioContext) {
   if (!hiss) {
-    hiss = new AudioBuffer({ length: c.sampleRate, sampleRate: c.sampleRate });
+    hiss = new AudioBuffer({ length: c.sampleRate * 2, sampleRate: c.sampleRate });
     hiss.getChannelData(0).forEach((_, i, samples) => (samples[i] = Math.random() * 2 - 1));
   }
+  return new AudioBufferSourceNode(c, { buffer: hiss, loop: true });
+}
+function rush(frequency: number, seconds: number, level: number, at = 0) {
+  const c = speakers(), start = c.currentTime + at;
   const volume = new GainNode(c, { gain: level });
   volume.gain.setValueAtTime(level, start);
   volume.gain.exponentialRampToValueAtTime(0.0001, start + seconds);
-  const source = new AudioBufferSourceNode(c, { buffer: hiss, loop: true });
+  const source = noise(c);
   source.connect(new BiquadFilterNode(c, { type: "lowpass", frequency })).connect(volume).connect(c.destination);
   source.start(start);
   source.stop(start + seconds);
 }
 
+let gale: { source: AudioBufferSourceNode; roar: BiquadFilterNode; whistle: BiquadFilterNode; volume: GainNode } | null = null;
+/** Past your ears, from 0 to 1. Say it every frame: it dies down by itself once you don't. Null and it's gone at once. */
+function wind(speed: number | null) {
+  if (speed === null) {
+    gale?.source.stop();
+    gale = null;
+    return;
+  }
+  const c = speakers(), now = c.currentTime;
+  if (!gale) {
+    const source = noise(c), volume = new GainNode(c, { gain: 0 });
+    const roar = new BiquadFilterNode(c, { type: "lowpass", frequency: 200 }), whistle = new BiquadFilterNode(c, { type: "bandpass", frequency: 600, Q: 9 });
+    source.connect(roar).connect(volume);
+    source.connect(whistle).connect(volume).connect(c.destination);
+    source.start();
+    const mine = (gale = { source, roar, whistle, volume });
+    source.onended = () => gale === mine && (gale = null);
+  }
+  const gust = 1 + Math.sin(now * 9) * 0.12 + Math.sin(now * 23) * 0.08;
+  gale.volume.gain.setTargetAtTime(0.6 * speed ** 1.5 * gust, now, 0.05);
+  gale.roar.frequency.setTargetAtTime(200 + 2600 * speed, now, 0.05);
+  gale.whistle.frequency.setTargetAtTime((500 + 900 * speed) * gust, now, 0.08);
+  gale.source.stop(now + 0.5);
+}
+
 export const sounds = {
+  wind,
   click: () => tone(1900, { seconds: 0.03, level: 0.05, type: "square", to: 700 }),
   ding: () => { tone(1318, { seconds: 0.9 }); tone(1046, { at: 0.28, seconds: 1.3 }); },
   doors: () => rush(420, 0.9, 0.09),
   chime: () => [784, 988, 1175].forEach((note, i) => tone(note, { at: i * 0.32, seconds: 1.6, level: 0.06 })),
   bell: () => [2093, 2637].forEach((note) => tone(note, { seconds: 1.4, level: 0.04 })),
   glug: () => [0, 0.16, 0.34].forEach((at) => tone(180, { at, seconds: 0.13, level: 0.14, to: 420 })),
+  pour: (seconds: number) => { rush(2600, seconds, 0.05, 0.1); tone(300, { at: 0.15, seconds: seconds - 0.2, level: 0.02, to: 900, wobble: 40 }); },
+  gulp: () => tone(300, { seconds: 0.12, level: 0.13, to: 120 }),
+  crumple: () => [0, 0.05, 0.11].forEach((at) => rush(6000, 0.06, 0.09, at)),
   pop: () => tone(520, { seconds: 0.09, level: 0.09, to: 1100 }),
   quack: (at = 0) => tone(620 + Math.random() * 260, { at, seconds: 0.13, level: 0.025, type: "sawtooth", to: 380 }),
   bleat: () => tone(430 + Math.random() * 130, { seconds: 0.55, level: 0.04, type: "sawtooth", to: 360, wobble: 32 }),
