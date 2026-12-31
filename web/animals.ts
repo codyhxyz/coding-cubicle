@@ -36,6 +36,8 @@ type Species = {
   mouth: number | null;
   /** A mouth from cheek to cheek. */
   grin?: true;
+  /** Hertz. The bigger they are in the wild, the lower. */
+  voice: number;
   extras(coat: Coat): Piece[];
   markings?(brush: Brush, coat: Coat): void;
   tail(coat: Coat): Piece[];
@@ -134,7 +136,7 @@ const PARROT = skull(0.46, 0.48, 0.44, 0.05, 0.02, 14, 12, -8);
 
 const SPECIES: Species[] = [
   {
-    skull: CAT, eyes: { across: 25, up: 3 }, mouth: -25,
+    skull: CAT, eyes: { across: 25, up: 3 }, mouth: -25, voice: 330,
     coats: [{ fur: "#eb9c4a", light: "#fff3df", accent: "#f2a7a0" }, { fur: "#6f7488", light: "#e9ebf0", accent: "#d99aa6" }, { fur: "#f2e8d5", light: "#fffaf0", accent: "#c98d62" }],
     extras: (coat) => [...both((s) => pointedEar(s, coat, [0.3, 0.44, 0], [0.17, 0.36], 0.32)), nose(CAT, "#c8606a", [0.045, 0.032, 0.03])],
     markings: (b, coat) => {
@@ -145,7 +147,7 @@ const SPECIES: Species[] = [
     tail: (coat) => strandTail(coat.fur, shade(coat.fur, 0.72)),
   },
   {
-    skull: RABBIT, eyes: { across: 25, up: 3 }, mouth: -23,
+    skull: RABBIT, eyes: { across: 25, up: 3 }, mouth: -23, voice: 390,
     coats: [{ fur: "#f7f1ea", light: "#ffffff", accent: "#f3b5b4" }, { fur: "#b98a66", light: "#f6e7d2", accent: "#eab6a4" }, { fur: "#97a5cb", light: "#eef1fa", accent: "#f0c0cd" }],
     extras: (coat) => [
       ...both((s) => [
@@ -158,14 +160,14 @@ const SPECIES: Species[] = [
     tail: (coat) => puffTail(coat.light),
   },
   {
-    skull: BEAR, eyes: { across: 24, up: 7 }, mouth: -28,
+    skull: BEAR, eyes: { across: 24, up: 7 }, mouth: -28, voice: 165,
     coats: [{ fur: "#8d5c3a", light: "#ecd0a2", accent: "#c99468" }, { fur: "#454b60", light: "#c9cbd6", accent: "#7e8499" }, { fur: "#dba95f", light: "#fbe8c0", accent: "#b97f42" }],
     extras: (coat) => [...both((s) => roundEar(s, coat, [0.37, 0.38, -0.02], 0.165)), nose(BEAR, INK, [0.085, 0.06, 0.05])],
     markings: (b, coat) => b.spot(0, -17, 25, 18, coat.light),
     tail: (coat) => puffTail(coat.fur, 0.1),
   },
   {
-    skull: FROG, eyes: { across: 30, up: 47 }, mouth: -14, grin: true,
+    skull: FROG, eyes: { across: 30, up: 47 }, mouth: -14, grin: true, voice: 205,
     coats: [{ fur: "#62b24b", light: "#eef3b6", accent: "#4a9440" }, { fur: "#3f9f92", light: "#e6f3cf", accent: "#2f7f78" }, { fur: "#c3c445", light: "#fbf6c8", accent: "#94a032" }],
     extras: () => both((s) => piece(bead, { color: "#2f4b2c" }, { at: [0.045 * s, 0.0, 0.47], size: [0.014, 0.012, 0.01] })),
     markings: (b, coat) => {
@@ -175,7 +177,7 @@ const SPECIES: Species[] = [
     tail: () => [],
   },
   {
-    skull: DUCK, eyes: { across: 28, up: 10 }, mouth: null,
+    skull: DUCK, eyes: { across: 28, up: 10 }, mouth: null, voice: 350,
     coats: [{ fur: "#f8d352", light: "#fff2b8", accent: "#ef8e2b" }, { fur: "#f6f5ef", light: "#ffffff", accent: "#f0a02e" }, { fur: "#3f8a69", light: "#e8efe4", accent: "#e8b13c" }],
     extras: (coat) => [
       piece(ball, { color: coat.accent, gloss: 0.4 }, { at: [0, -0.06, 0.5], size: [0.2, 0.055, 0.2], turn: [-0.08, 0, 0] }),
@@ -185,14 +187,14 @@ const SPECIES: Species[] = [
     tail: (coat) => [piece(cone, fur(coat.fur), { at: [0, 0.1, -0.18], size: [0.12, 0.3, 0.07], turn: [-1.0, 0, 0] })],
   },
   {
-    skull: MOUSE, eyes: { across: 25, up: 5 }, mouth: -24,
+    skull: MOUSE, eyes: { across: 25, up: 5 }, mouth: -24, voice: 440,
     coats: [{ fur: "#a4a9b8", light: "#f1eef0", accent: "#e9b6b8" }, { fur: "#e6c5ad", light: "#fff6ea", accent: "#e79f97" }, { fur: "#7d6a94", light: "#e7def0", accent: "#d79fbf" }],
     extras: (coat) => [...both((s) => roundEar(s, coat, [0.43, 0.36, -0.03], 0.25, 0.22)), nose(MOUSE, "#d3727c", [0.05, 0.042, 0.04])],
     markings: (b, coat) => b.spot(0, -18, 19, 13, coat.light),
     tail: (coat) => strandTail(coat.accent),
   },
   {
-    skull: PIG, eyes: { across: 28, up: 7 }, mouth: -28,
+    skull: PIG, eyes: { across: 28, up: 7 }, mouth: -28, voice: 215,
     coats: [{ fur: "#f2a7a3", light: "#ffd3cb", accent: "#dd8088" }, { fur: "#d9778a", light: "#f6b7bd", accent: "#b95a70" }, { fur: "#8c6550", light: "#d3a68c", accent: "#6c4b3c" }],
     extras: (coat) => {
       const front = onSkull(PIG, 0, PIG.snout.at).z;
@@ -207,7 +209,7 @@ const SPECIES: Species[] = [
     tail: (coat) => [piece(shapes.ring, { color: coat.accent }, { at: [0, 0.08, -0.12], size: 0.06, turn: [0, 0.8, 0] })],
   },
   {
-    skull: DOG, eyes: { across: 24, up: 7 }, mouth: -28,
+    skull: DOG, eyes: { across: 24, up: 7 }, mouth: -28, voice: 240,
     coats: [{ fur: "#ead4ab", light: "#fffaf0", accent: "#8a5a3a" }, { fur: "#8b5a3c", light: "#f2ddbf", accent: "#5b3826" }, { fur: "#f6f2ea", light: "#ffffff", accent: "#3e3b48" }],
     extras: (coat) => [
       ...both((s) => piece(ball, fur(coat.accent), { at: [0.47 * s, 0.08, -0.02], size: [0.09, 0.3, 0.17], turn: [0, 0, 0.22 * s] })),
@@ -221,7 +223,7 @@ const SPECIES: Species[] = [
     tail: (coat) => [piece(capsule, fur(coat.fur), { at: [0, 0.18, -0.14], size: [0.06, 0.13, 0.06], turn: [-0.6, 0, 0] })],
   },
   {
-    skull: FOX, eyes: { across: 25, up: 5 }, mouth: -25,
+    skull: FOX, eyes: { across: 25, up: 5 }, mouth: -25, voice: 300,
     coats: [{ fur: "#e2752f", light: "#fff4e2", accent: "#3a2a2c" }, { fur: "#8d95a8", light: "#f7f7fa", accent: "#363a4a" }, { fur: "#f3ede2", light: "#ffffff", accent: "#7a6a63" }],
     extras: (coat) => [...both((s) => pointedEar(s, coat, [0.29, 0.46, -0.02], [0.19, 0.44], 0.26, coat.accent)), nose(FOX, INK, [0.05, 0.038, 0.035])],
     markings: (b, coat) => {
@@ -234,7 +236,7 @@ const SPECIES: Species[] = [
     ],
   },
   {
-    skull: KOALA, eyes: { across: 27, up: 6 }, mouth: -31,
+    skull: KOALA, eyes: { across: 27, up: 6 }, mouth: -31, voice: 255,
     coats: [{ fur: "#9aa0ad", light: "#e9e9ee", accent: "#f0d3d3" }, { fur: "#8b7f93", light: "#e8dfe8", accent: "#e8bfcf" }, { fur: "#b7a48d", light: "#f3e9d8", accent: "#f0cdb4" }],
     extras: (coat) => [
       ...both((s) => [
@@ -246,7 +248,7 @@ const SPECIES: Species[] = [
     tail: (coat) => puffTail(coat.fur, 0.09),
   },
   {
-    skull: PENGUIN, eyes: { across: 24, up: 4 }, mouth: null,
+    skull: PENGUIN, eyes: { across: 24, up: 4 }, mouth: null, voice: 310,
     coats: [{ fur: "#36456b", light: "#fbfaf4", accent: "#f0a236" }, { fur: "#2d2f3d", light: "#f7f4ea", accent: "#ea7a3c" }, { fur: "#6e9cc4", light: "#ffffff", accent: "#f4b942" }],
     extras: (coat) => [
       piece(cone, { color: coat.accent, gloss: 0.4 }, { at: [0, -0.07, 0.5], size: [0.085, 0.2, 0.06], turn: [Math.PI / 2, 0, 0] }),
@@ -259,7 +261,7 @@ const SPECIES: Species[] = [
     tail: (coat) => [piece(cone, fur(coat.fur), { at: [0, 0.02, -0.14], size: [0.1, 0.2, 0.05], turn: [-1.3, 0, 0] })],
   },
   {
-    skull: SHEEP, eyes: { across: 25, up: 2 }, mouth: -28,
+    skull: SHEEP, eyes: { across: 25, up: 2 }, mouth: -28, voice: 285,
     coats: [{ fur: "#f3dcc6", light: "#fbf6ea", accent: "#e8b5a5" }, { fur: "#4c4552", light: "#f4efe6", accent: "#7a6a78" }, { fur: "#f0dccd", light: "#f2bccb", accent: "#e59fb0" }],
     extras: (coat) => {
       const wool: Paint = { color: [shade(coat.light, 0.86), coat.light], on: "fur", tile: [2, 2] };
@@ -273,7 +275,7 @@ const SPECIES: Species[] = [
     tail: (coat) => puffTail(coat.light, 0.12),
   },
   {
-    skull: ELEPHANT, eyes: { across: 28, up: 7 }, mouth: null,
+    skull: ELEPHANT, eyes: { across: 28, up: 7 }, mouth: null, voice: 140,
     coats: [{ fur: "#9dabc2", light: "#fdf8ea", accent: "#e6b3bb" }, { fur: "#d6a0ae", light: "#fff8ee", accent: "#f3cdd0" }, { fur: "#b5a48f", light: "#fdf6e4", accent: "#e2bda4" }],
     extras: (coat) => {
       const trunk = new THREE.CatmullRomCurve3([[-0.05, 0.4], [-0.18, 0.52], [-0.3, 0.55], [-0.39, 0.61], [-0.4, 0.7], [-0.33, 0.76]].map(([y, z]) => new THREE.Vector3(0, y, z))).getPoints(13);
@@ -290,7 +292,7 @@ const SPECIES: Species[] = [
     tail: (coat) => strandTail(coat.fur, shade(coat.fur, 0.6)),
   },
   {
-    skull: LION, eyes: { across: 24, up: 5 }, mouth: -26,
+    skull: LION, eyes: { across: 24, up: 5 }, mouth: -26, voice: 155,
     coats: [{ fur: "#ecb75c", light: "#fff2d6", accent: "#a4522b" }, { fur: "#f4ead8", light: "#ffffff", accent: "#d9ad6c" }, { fur: "#b9794a", light: "#f3d9b4", accent: "#3f2c30" }],
     extras: (coat) => {
       const mane = (count: number, away: number, size: [number, number], color: string) =>
@@ -314,7 +316,7 @@ const SPECIES: Species[] = [
     tail: (coat) => [...strandTail(coat.fur), piece(ball, fur(coat.accent), { at: [0.05, 0.47, -0.23], size: [0.09, 0.12, 0.09] })],
   },
   {
-    skull: RACCOON, eyes: { across: 25, up: 4, masked: true }, mouth: -25,
+    skull: RACCOON, eyes: { across: 25, up: 4, masked: true }, mouth: -25, voice: 295,
     coats: [{ fur: "#9297a6", light: "#f5f3ee", accent: "#3f3c4a", paws: "#4b4856" }, { fur: "#b08157", light: "#fbeeda", accent: "#54342b", paws: "#5f3d31" }, { fur: "#d9cfc0", light: "#fffdf6", accent: "#6c5b66", paws: "#7a6873" }],
     extras: (coat) => [
       ...both((s) => [
@@ -335,7 +337,7 @@ const SPECIES: Species[] = [
       piece(ball, fur(i % 2 ? coat.accent : coat.fur), { at: [0.05, 0.04 + i * 0.075, -0.12 - i * 0.065 + i * i * 0.004], size: [0.115 - Math.abs(i - 2.5) * 0.01, 0.075, 0.115 - Math.abs(i - 2.5) * 0.01], turn: [-0.75, 0, 0] })),
   },
   {
-    skull: PANDA, eyes: { across: 25, up: 4, masked: true }, mouth: -28,
+    skull: PANDA, eyes: { across: 25, up: 4, masked: true }, mouth: -28, voice: 185,
     coats: [{ fur: "#f8f5ee", light: "#ffffff", accent: "#34333f", paws: "#34333f" }, { fur: "#f4e6cf", light: "#fffaf0", accent: "#7a4c35", paws: "#7a4c35" }, { fur: "#eef1f8", light: "#ffffff", accent: "#4b5f91", paws: "#4b5f91" }],
     extras: (coat) => [...both((s) => roundEar(s, { ...coat, fur: coat.accent }, [0.4, 0.38, -0.02], 0.165)), nose(PANDA, INK, [0.075, 0.048, 0.045])],
     markings: (b, coat) => {
@@ -345,7 +347,7 @@ const SPECIES: Species[] = [
     tail: (coat) => puffTail(coat.fur, 0.11),
   },
   {
-    skull: OWL, eyes: { across: 25, up: 5 }, mouth: null,
+    skull: OWL, eyes: { across: 25, up: 5 }, mouth: null, voice: 230,
     coats: [{ fur: "#96673f", light: "#f6e3bf", accent: "#f0a63a" }, { fur: "#f3f1ec", light: "#ffffff", accent: "#e9b640" }, { fur: "#6c6794", light: "#e9e2f4", accent: "#f2a85a" }],
     extras: (coat) => [
       ...both((s) => [
@@ -365,7 +367,7 @@ const SPECIES: Species[] = [
     tail: (coat) => [-0.35, 0, 0.35].map((t) => piece(ball, fur(shade(coat.fur, t ? 0.82 : 0.94)), { at: [t * 0.28, 0, -0.16], size: [0.07, 0.2, 0.035], turn: [0.7, 0, t] })),
   },
   {
-    skull: AXOLOTL, eyes: { across: 37, up: 5 }, mouth: -12, grin: true,
+    skull: AXOLOTL, eyes: { across: 37, up: 5 }, mouth: -12, grin: true, voice: 380,
     coats: [{ fur: "#f8c6cf", light: "#ffe9ea", accent: "#dd5478" }, { fur: "#6f7f86", light: "#c9d3cf", accent: "#8d4f86" }, { fur: "#f6dc8c", light: "#fff6d2", accent: "#ee8a4c" }],
     extras: (coat) => both((s) => ([[0.24, 0.62], [0.06, 0.1], [-0.12, -0.35]] as const).flatMap(([y, lean]) => {
       const [out, rise] = [Math.cos(lean) * s, Math.sin(lean)];
@@ -385,7 +387,7 @@ const SPECIES: Species[] = [
     ],
   },
   {
-    skull: HEDGEHOG, eyes: { across: 25, up: 3 }, mouth: -23,
+    skull: HEDGEHOG, eyes: { across: 25, up: 3 }, mouth: -23, voice: 410,
     coats: [{ fur: "#f3dcb8", light: "#fff5e2", accent: "#7a5138" }, { fur: "#fbeee0", light: "#ffffff", accent: "#d39a62" }, { fur: "#e4d9e2", light: "#fbf6fb", accent: "#575070" }],
     extras: (coat) => {
       const GOLDEN = Math.PI * (3 - Math.sqrt(5)), COUNT = 92;
@@ -404,7 +406,7 @@ const SPECIES: Species[] = [
     tail: (coat) => puffTail(coat.accent, 0.08),
   },
   {
-    skull: DEER, eyes: { across: 27, up: 5 }, mouth: -28,
+    skull: DEER, eyes: { across: 27, up: 5 }, mouth: -28, voice: 265,
     coats: [{ fur: "#c98b55", light: "#fff1d9", accent: "#8a6243" }, { fur: "#80574a", light: "#ecd3bb", accent: "#d8c3a0" }, { fur: "#dcd6cf", light: "#ffffff", accent: "#9a7f6c" }],
     extras: (coat) => [
       ...both((s) => {
@@ -426,7 +428,7 @@ const SPECIES: Species[] = [
     tail: (coat) => [piece(ball, fur(coat.fur), { at: [0, 0.12, -0.08], size: [0.085, 0.13, 0.06], turn: [-0.5, 0, 0] }), piece(ball, { color: coat.light }, { at: [0, 0.1, -0.115], size: [0.06, 0.11, 0.045], turn: [-0.5, 0, 0] })],
   },
   {
-    skull: COW, eyes: { across: 28, up: 8 }, mouth: -30,
+    skull: COW, eyes: { across: 28, up: 8 }, mouth: -30, voice: 175,
     coats: [{ fur: "#f8f5ef", light: "#f3b9b4", accent: "#3b3843" }, { fur: "#b87446", light: "#f5dcc4", accent: "#f7ead6" }, { fur: "#f4e8d6", light: "#eeb09c", accent: "#a8623c" }],
     extras: (coat) => {
       const front = onSkull(COW, 9, -14);
@@ -449,7 +451,7 @@ const SPECIES: Species[] = [
     tail: (coat) => strandTail(coat.fur, coat.accent),
   },
   {
-    skull: MONKEY, eyes: { across: 20, up: 6 }, mouth: -25,
+    skull: MONKEY, eyes: { across: 20, up: 6 }, mouth: -25, voice: 320,
     coats: [{ fur: "#7c4f35", light: "#f3cfa5", accent: "#e8b48c" }, { fur: "#dca345", light: "#fdeccb", accent: "#f0c795" }, { fur: "#56566a", light: "#efc3b0", accent: "#dfa595" }],
     extras: (coat) => [
       ...both((s) => [
@@ -468,7 +470,7 @@ const SPECIES: Species[] = [
     ],
   },
   {
-    skull: CROCODILE, eyes: { across: 27, up: 37 }, mouth: null,
+    skull: CROCODILE, eyes: { across: 27, up: 37 }, mouth: null, voice: 150,
     coats: [{ fur: "#6f9440", light: "#f0edb8", accent: "#46652c" }, { fur: "#4b8088", light: "#dfeed8", accent: "#2f5963" }, { fur: "#ece3c6", light: "#fffaf0", accent: "#c79f78" }],
     extras: (coat) => [
       piece(ball, fur(coat.fur), { at: [0, -0.07, 0.5], size: [0.23, 0.095, 0.32] }),
@@ -492,7 +494,7 @@ const SPECIES: Species[] = [
     ],
   },
   {
-    skull: PARROT, eyes: { across: 28, up: 8 }, mouth: null,
+    skull: PARROT, eyes: { across: 28, up: 8 }, mouth: null, voice: 370,
     coats: [{ fur: "#d9453c", light: "#fff6ec", accent: "#f2bf3d", paws: "#2f6fbd" }, { fur: "#48a559", light: "#f7f3c4", accent: "#f4824a", paws: "#2b7f93" }, { fur: "#f6f3ec", light: "#fde9ea", accent: "#f3c53f" }],
     extras: (coat) => [
       piece(ball, { color: ["#2c2b36", "#4b4a58"], gloss: 0.6 }, { at: [0, -0.02, 0.45], size: [0.105, 0.115, 0.14] }),

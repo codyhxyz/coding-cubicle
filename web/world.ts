@@ -577,6 +577,12 @@ export class World {
     return Math.hypot(head.x - camera.position.x, head.z - camera.position.z);
   }
 
+  /** How far they are, and how much to one side: from -1, on your left, to 1. */
+  bearingOf(paneId: string, camera: THREE.PerspectiveCamera) {
+    const away = this.distanceTo(paneId, camera);
+    return { away, side: this.desks.get(paneId)!.head.clone().applyMatrix4(camera.matrixWorldInverse).x / away };
+  }
+
   /** Everyone this close, whichever way you're looking. Nearest first. */
   within(metres: number, camera: THREE.PerspectiveCamera): string[] {
     const near = [...this.desks.keys()].map((paneId) => ({ paneId, away: this.distanceTo(paneId, camera) })).filter(({ away }) => away <= metres);

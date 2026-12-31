@@ -6,6 +6,7 @@ import { Labels, type Sighting } from "./labels.ts";
 import { amplify, hall } from "./loudspeakers.ts";
 import { areasOf } from "./areas.ts";
 import { Ambience } from "./ambience.ts";
+import { Babble } from "./babble.ts";
 import { Chatter } from "./chatter.ts";
 import { Clipboard } from "./clipboard.ts";
 import type { Place, Seat } from "../bridge/layout.ts";
@@ -165,10 +166,12 @@ async function reset(area: number) {
 let mic = false;
 const muzak = new Muzak({ changed: showChannel, trouble: say });
 const ambience = new Ambience();
+const babble = new Babble();
 /** Nothing plays, so the microphone hears only you. */
 function silence(quiet: boolean) {
   muzak.mute(quiet);
   ambience.mute(quiet);
+  babble.mute(quiet);
 }
 showChannel();
 const wheel = new Wheel($("wheel"), {
@@ -826,6 +829,7 @@ function frame(ms: number) {
   if (sign !== null && tidied(sign) && !undo.has(sign)) sign = null;
   showKeys();
   const answers = chatter.frame(dt, viewer.open ? [] : seen, free());
+  babble.frame(dt, chatter.saying.map((one) => ({ ...one, ...world.bearingOf(one.paneId, player.camera), look: town.workers.find((w) => w.paneId === one.paneId)!.look })));
   labels.frame(dt, shown, town, target && shown.includes(target) ? { paneId: target.paneId, full: target.area === here || player.camera.zoom > 1, passing: !labelled(target) } : null, hears, canvas.clientWidth, clipboard, answers);
   // Under someone's bubble, over their head and never over their face. Under where you look for anything else.
   const theirs = labels.bubbles(shown).find(({ paneId }) => paneId === aimed);

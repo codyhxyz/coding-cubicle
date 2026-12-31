@@ -17,6 +17,8 @@ const CHEEK = 0.55, MOUTH = 0.45;
 const CHIN = 1.06;
 /** Seconds between two words. */
 const WORD = 0.055;
+/** And from when the bubble is there until its nth word is, from 0. */
+export const popsAt = (n: number) => 0.12 + n * WORD;
 const LEAVE_MS = 170;
 
 type Talk = { phase: "thinking" | "saying" | "nodding"; age: number; seen: number; stays: number; text: string; el: HTMLElement | null };
@@ -79,6 +81,11 @@ export class Chatter {
     return this.talks.get(paneId)?.phase ?? null;
   }
 
+  /** Whoever has their sentence on your screen right now, and for how long already. */
+  get saying() {
+    return [...this.talks].flatMap(([paneId, { phase, el, text, seen }]) => (phase === "saying" && el && !el.hidden ? [{ paneId, text, age: seen }] : []));
+  }
+
   private start(paneId: string, phase: Talk["phase"], stays: number, text = "") {
     this.end(paneId);
     this.talks.set(paneId, { phase, stays, text, age: 0, seen: 0, el: null });
@@ -95,7 +102,7 @@ export class Chatter {
   private bubble(paneId: string, { phase, text }: Talk) {
     const words = text.split(" ").map((word, n) => {
       const span = el("span", {}, `${word} `);
-      span.style.animationDelay = `${0.12 + n * WORD}s`;
+      span.style.animationDelay = `${popsAt(n)}s`;
       return span;
     });
     // The face is only there when you can't see who's talking.
