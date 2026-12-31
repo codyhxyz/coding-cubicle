@@ -661,10 +661,10 @@ function followLock() {
   if (locked && mode !== "walking") player.stop(); // you opened something before the browser was done
   if (!locked && mode === "walking") enter("paused");
 }
-/** What you can press, for whatever you're looking at or holding. */
+/** What you can press, for whatever you're looking at or holding. Nothing gets between you and whoever you're talking with out loud. */
 let pressable = "";
 function showKeys() {
-  const hints = grab.busy ? [["Q E", "Turn"], ["G", "Put down"]] : [...(mic ? [["E", "Microphone"]] : gadget ? [["E", gadget.word()!]] : aimed ? [["E", world.gifts.carrying ? "Give" : "Talk"], ["R", "React"]] : chair ? [["E", "Sit"]] : []), ...(within ? [["G", "Grab"]] : [])];
+  const hints = grab.busy ? [["Q E", "Turn"], ["G", "Put down"]] : [...(mic ? [["E", "Microphone"]] : gadget ? [["E", gadget.word()!]] : aimed ? speech || chatter.mannerOf(aimed) ? [] : [["E", world.gifts.carrying ? "Give" : "Talk"], ["R", "React"]] : chair ? [["E", "Sit"]] : []), ...(within ? [["G", "Grab"]] : [])];
   keys.hidden = !hints.length;
   keys.classList.toggle("beside", mic);
   keys.classList.toggle("live", mic && world.live);
@@ -714,10 +714,11 @@ function frame(ms: number) {
   chair = mode === "walking" && player.perched ? world.seatUnder(player) : world.seatOf(within);
   showKeys();
   labels.frame(dt, shown, town, target && shown.includes(target) ? { paneId: target.paneId, full: target.area === here || player.camera.zoom > 1, passing: !labelled(target) } : null, hears, canvas.clientWidth, clipboard);
-  // Under where you look, or under their bubble if you're looking at that.
+  // Under someone's bubble, over their head and never over their face. Under where you look for anything else.
   const theirs = labels.bubbles(shown).find(({ paneId }) => paneId === aimed);
   const bubble = theirs?.open ?? theirs?.small;
-  keys.style.top = mic ? "50%" : `${Math.round(Math.max(canvas.clientHeight / 2 + 26, bubble ? bubble.y + bubble.h + 8 : 0))}px`;
+  keys.style.left = bubble ? `${Math.round(bubble.x + bubble.w / 2)}px` : "";
+  keys.style.top = mic ? "50%" : `${Math.round(bubble ? Math.max(8, bubble.y + bubble.h + 6) : canvas.clientHeight / 2 + 26)}px`;
   chatter.frame(dt, seen, free());
   spectrum.draw(ms / 1000, dt, still.matches);
   const engaged = picked ?? (aimed && world.distanceTo(aimed, player.camera) < HELLO ? aimed : null);
