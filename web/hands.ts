@@ -171,34 +171,63 @@ class Pair {
 
 /** Bigger than for a gesture, because these are further away. */
 const BIG = 1.75;
-/** Your shoulders, from your eyes: to the side, down, and ahead. */
-const SHOULDER = { side: 0.3, down: 0.5, ahead: 0.06 };
+/** Your shoulders, from your eyes: to the side, down, and ahead. And how long your arms are, as far as they show a bend. */
+const SHOULDER = { side: 0.3, down: 0.5, ahead: 0.06 }, ARM = 1.5, BEND = 0.2;
 const UP = new THREE.Vector3(0, 1, 0);
+const QUARTER = Math.PI / 2;
+/**
+ * How far a paw goes along with what it turns, in radians, before it takes the next side: one pushes away, the other pulls towards you and holds on for longer.
+ * Something small you twist with both at once.
+ */
+const PUSH = 0.4, PULL = 0.85, TWIST = 0.7;
+/** No further than this, even if the other paw is off it too: when you turn something twice in a row it swings on by itself for a moment. */
+const LET_GO = 1.1;
+/** Seconds from one side to the next, how much of what's left of a turn is over by then, how far along the other paw may leave too, and how far a paw stays off the thing on its way. */
+const REGRIP = 0.24, SOON = 0.75, SHARE = 0.55, WIDE = 0.12;
+/** Metres nearer another side has to be before your paws go there, so they don't dither at a corner. */
+const SURE = 0.12;
+
+const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const ease = (t: number) => t * t * (3 - 2 * t);
+
+/** One of the four sides of a box, a quarter turn apart. 0 faces +z. */
+type Side = 0 | 1 | 2 | 3;
+const SIDES: Side[] = [0, 1, 2, 3];
+const sideAt = (n: number) => (((n % 4) + 4) % 4) as Side;
+const outOf = (side: Side) => new THREE.Vector3(Math.round(Math.sin(side * QUARTER)), 0, Math.round(Math.cos(side * QUARTER)));
+/** From the middle of the box to a side, and from the middle of that side to its ends. */
+const spanOf = ({ w, d }: Grip, side: Side) => (side % 2 ? { deep: w / 2, half: d / 2 } : { deep: d / 2, half: w / 2 });
+
+const sleeving = (thick: number) => piece(rod, { color: ["#5f7f9f", "#3f5a78"], on: "weave", tile: [2, 3] }, { at: [0, 0.5, 0], size: [thick, 1, thick] });
+/** `side` is what it has hold of. It got there from `by` sides further on, and is `t` of the way. */
+type Limb = { hand: Hand; frame: THREE.Group; fore: THREE.Mesh; upper: THREE.Mesh; elbow: THREE.Mesh; cuff: THREE.Mesh; right: 1 | -1; side: Side; by: number; t: number };
 
 /**
  * Your arms while you have hold of something. They're in the room itself, so what you hold hides the fingers behind it.
- * Their frame is the side of the thing that's nearest you: x to your right, -z away from you.
+ * Each paw keeps the side it has until that's turned too far away, and then takes the next one.
  */
 export class Arms {
   readonly root = new THREE.Group();
-  private readonly pair = new Pair();
-  private readonly arms: { hand: Hand; arm: THREE.Mesh; side: 1 | -1 }[];
+  private readonly limbs: Limb[];
   /** 0 is at your sides, 1 is all the way there. */
   private out = 0;
+  /** The side that's nearest you, or will be once it's round. */
+  private near: Side = 0;
 
   constructor() {
-    this.arms = ([[this.pair.right, 1], [this.pair.left, -1]] as const).map(([hand, side]) => {
+    this.limbs = ([1, -1] as const).map((right) => {
+      const hand = new Hand();
       hand.sleeve.removeFromParent();
       hand.root.scale.setScalar(BIG);
-      const arm = new THREE.Mesh(merge([
-        piece(rod, { color: ["#5f7f9f", "#3f5a78"], on: "weave", tile: [2, 6] }, { at: [0, 0.5, 0], size: [0.085, 1, 0.085] }),
-      ]), solid);
+      const fore = new THREE.Mesh(sleeving(0.085), solid), upper = new THREE.Mesh(sleeving(0.092), solid);
+      const elbow = new THREE.Mesh(piece(ball, { color: "#4f6d8c", on: "weave", tile: 2 }, { size: 0.092 }), solid);
       const cuff = new THREE.Mesh(piece(rod, { color: "#e9efec", on: "weave", tile: 2 }, { size: [0.098, 0.05, 0.09] }), solid);
-      arm.add(cuff);
-      hand.root.parent!.add(arm);
-      return { hand, arm, side };
+      const [frame, mirror] = [new THREE.Group(), new THREE.Group()];
+      mirror.scale.x = right;
+      mirror.add(hand.root, fore, upper, elbow, cuff);
+      this.root.add(frame.add(mirror));
+      return { hand, frame, fore, upper, elbow, cuff, right, side: 0, by: 0, t: 1 };
     });
-    this.root.add(this.pair.root);
     this.root.visible = false;
   }
 
@@ -208,40 +237,86 @@ export class Arms {
     this.root.visible = false;
   }
 
-  /** By the sides of a box in the frame of `thing`, from wherever you are. */
-  take(dt: number, thing: THREE.Object3D, { w, d, ahead, y }: Grip, camera: THREE.Camera) {
+  /** By the sides of a box in the frame of `thing`, from wherever you are. `left` is how much further it's going to turn. */
+  take(dt: number, thing: THREE.Object3D, grip: Grip, left: number, camera: THREE.Camera) {
+    thing.updateWorldMatrix(true, false);
+    // Where you'll be from the middle of it once it's round.
+    const you = thing.worldToLocal(camera.position.clone()).applyAxisAngle(UP, -left).sub(new THREE.Vector3(0, 0, grip.ahead));
+    const beyond = (side: Side) => you.dot(outOf(side)) - spanOf(grip, side).deep;
+    const best = SIDES.reduce((a, b) => (beyond(b) > beyond(a) ? b : a));
+    if (!this.root.visible) for (const limb of this.limbs) Object.assign(limb, { side: best, by: 0, t: 1 });
+    this.near = beyond(best) > beyond(this.near) + SURE || !this.root.visible ? best : this.near;
     this.root.visible = true;
     this.out = Math.min(1, this.out + dt / 0.22);
     const eased = 1 - (1 - this.out) ** 3;
-    thing.updateWorldMatrix(true, false);
-    const you = thing.worldToLocal(camera.position.clone());
-    const [x, z] = [you.x, you.z - ahead];
-    const along = Math.abs(x) - w / 2 > Math.abs(z) - d / 2;
-    const near = along ? new THREE.Vector3(Math.sign(x), 0, 0) : new THREE.Vector3(0, 0, Math.sign(z) || -1);
-    const [half, deep] = along ? [d / 2, w / 2] : [w / 2, d / 2];
-    const face = near.clone().multiplyScalar(deep).add(new THREE.Vector3(0, y, ahead));
-    const { root } = this.pair;
-    thing.localToWorld(root.position.copy(face));
-    root.quaternion.copy(thing.getWorldQuaternion(new THREE.Quaternion())).multiply(new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(near.x, near.z)));
-    root.updateWorldMatrix(true, false);
 
-    const yaw = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).setY(0).normalize();
-    const right = new THREE.Vector3().crossVectors(yaw, UP);
-    for (const { hand, arm, side } of this.arms) {
-      const shoulder = root.worldToLocal(camera.position.clone().addScaledVector(right, SHOULDER.side * side).addScaledVector(yaw, SHOULDER.ahead).addScaledVector(UP, -SHOULDER.down));
-      shoulder.x *= side; // the left one is in a mirror
-      const palm = half + 0.05;
-      hand.take({ fingers: [0.32, 0.3, 0.32], thumb: [0.35, 0.5, 0.2], at: [palm, 0, 0.03], fingersTo: [-0.12, 0.12, -1], palmTo: [-1, 0, 0] });
+    const towards = you.clone().applyAxisAngle(UP, left).setY(0).normalize();
+    const turned = thing.getWorldQuaternion(new THREE.Quaternion());
+    const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).setY(0).normalize();
+    const across = new THREE.Vector3().crossVectors(ahead, UP);
+    for (const limb of this.limbs) {
+      this.regrip(limb, dt, left, grip);
+      const { hand, frame, right } = limb;
+      const t = ease(limb.t), off = Math.sin(t * Math.PI);
+      const at = this.placeOn(sideAt(limb.side + limb.by), right, grip).lerp(this.placeOn(limb.side, right, grip), t);
+      // Round the front of the thing, never through it.
+      const [w, d] = [grip.w / 2 + off * WIDE, grip.d / 2 + off * WIDE];
+      if (off > 0.001 && Math.abs(at.x) < w && Math.abs(at.z) < d) at.addScaledVector(towards, Math.min((Math.sign(towards.x) * w - at.x) / towards.x || Infinity, (Math.sign(towards.z) * d - at.z) / towards.z || Infinity));
+      at.add(new THREE.Vector3(0, grip.y + off * WIDE * 0.5, grip.ahead));
+      frame.position.copy(thing.localToWorld(at));
+      frame.quaternion.copy(turned).multiply(new THREE.Quaternion().setFromAxisAngle(UP, (limb.side + limb.by * (1 - t)) * QUARTER));
+      frame.updateWorldMatrix(true, true);
+
+      const mirror = hand.root.parent!;
+      const local = (point: THREE.Vector3) => mirror.worldToLocal(point);
+      const shoulder = local(camera.position.clone().addScaledVector(across, SHOULDER.side * right).addScaledVector(ahead, SHOULDER.ahead).addScaledVector(UP, -SHOULDER.down));
+      const curl = 0.32 - off * 0.24;
+      hand.take({ fingers: [curl, curl - 0.02, curl], spread: off * 0.14, thumb: [0.35 + off * 0.4, 0.5 - off * 0.4, 0.2], at: [0, 0, 0.03], fingersTo: [-0.12, 0.12 + off * 0.3, -1], palmTo: [-1, 0, 0] });
       hand.root.position.lerpVectors(shoulder, hand.root.position.clone(), eased);
       const wrist = hand.root.position.clone().add(new THREE.Vector3(0, -0.01, 0.03));
-      const reach = shoulder.clone().sub(wrist);
-      arm.position.copy(wrist);
-      arm.quaternion.setFromUnitVectors(UP, reach.clone().normalize());
-      const length = Math.max(0.01, reach.length());
-      arm.scale.set(1, length, 1);
-      arm.children[0]!.scale.set(1, 1 / length, 1);
-      arm.children[0]!.position.set(0, 0.025 / length, 0);
+      this.bend(limb, wrist, shoulder);
     }
+  }
+
+  /** Lets go of a side that has turned too far, and takes the next one round, or the one that's nearest you. */
+  private regrip(limb: Limb, dt: number, left: number, grip: Grip) {
+    const small = Math.max(grip.w, grip.d) < 0.4;
+    if (limb.t === 1 && limb.side !== this.near) {
+      // From facing the way the nearest will in the end, to how it's turned now.
+      const swept = wrapAngle((limb.side - this.near) * QUARTER - left);
+      const way = Math.sign(Math.abs(left) > 0.05 ? left : swept);
+      const far = small ? TWIST : way === limb.right ? PUSH : PULL;
+      const other = this.limbs.find((one) => one !== limb)!;
+      if (swept * way >= far && (small || other.t > SHARE || swept * way > LET_GO)) {
+        // The next side round that won't have gone too far as well by the time it gets there.
+        const then = swept * way + Math.abs(left) * SOON;
+        const by = way * Math.min(Math.round((swept * way + Math.abs(left)) / QUARTER), Math.max(1, Math.ceil((then - far) / QUARTER)));
+        Object.assign(limb, { by, side: sideAt(limb.side - by), t: 0 });
+      }
+    }
+    limb.t = Math.min(1, limb.t + dt / REGRIP);
+  }
+
+  /** Where a paw goes on a side, from the middle of the box. */
+  private placeOn(side: Side, right: 1 | -1, grip: Grip) {
+    const { deep, half } = spanOf(grip, side);
+    return new THREE.Vector3(right * (half + 0.05), 0, deep).applyAxisAngle(UP, side * QUARTER);
+  }
+
+  /** Two halves of a sleeve, with the elbow down and out as far as there's arm to spare. */
+  private bend({ fore, upper, elbow, cuff }: Limb, wrist: THREE.Vector3, shoulder: THREE.Vector3) {
+    const away = wrist.distanceTo(shoulder);
+    const spare = Math.min(BEND, Math.sqrt(Math.max(0, ARM ** 2 - away ** 2)) / 2);
+    const joint = wrist.clone().lerp(shoulder, 0.5).add(new THREE.Vector3(0.5, -1, 0).normalize().multiplyScalar(spare));
+    for (const [part, from, to] of [[fore, wrist, joint], [upper, joint, shoulder]] as const) {
+      const reach = to.clone().sub(from);
+      part.position.copy(from);
+      part.scale.y = Math.max(0.01, reach.length());
+      part.quaternion.setFromUnitVectors(UP, reach.normalize());
+    }
+    elbow.position.copy(joint);
+    cuff.quaternion.copy(fore.quaternion);
+    cuff.position.copy(wrist).addScaledVector(UP.clone().applyQuaternion(fore.quaternion), 0.025);
   }
 }
 

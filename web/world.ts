@@ -360,6 +360,7 @@ export class World {
       if (this.desks.has(worker.paneId)) continue;
       const desk = this.sit(worker, trimOf(sections.find((s) => s.id === worker.sectionId)!.emblem));
       this.desks.set(worker.paneId, desk);
+      this.seat(worker.paneId, desk); // you may walk up to them before they've been drawn once
       if (!opening) desk.villager.appear();
       if (this.party.on) desk.villager.dance(true);
     }
@@ -406,7 +407,7 @@ export class World {
   draw(seconds: number, dt: number, camera: THREE.PerspectiveCamera, mannerOf: (paneId: string) => Manner | null, still: boolean, holding: boolean) {
     this.building.furniture.settle(dt);
     for (const [paneId, desk] of this.desks) this.seat(paneId, desk);
-    if (this.held) this.arms.take(dt, this.building.furniture.meshOf(this.held)!, this.building.furniture.gripOf(this.held), camera);
+    if (this.held) this.arms.take(dt, this.building.furniture.meshOf(this.held)!, this.building.furniture.gripOf(this.held), this.building.furniture.leftToTurn(this.held), camera);
     for (const [paneId, { villager }] of this.desks) villager.animate(seconds, dt, camera.position, mannerOf(paneId));
     for (const villager of this.leaving) {
       villager.animate(seconds, dt, camera.position, null);

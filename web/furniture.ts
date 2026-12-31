@@ -11,6 +11,8 @@ import { booth, corner, desk, DESK_TOP, goalBoard, keepsake, mug } from "./offic
 
 /** How far off the floor something is while you have hold of it, and how quickly things get where they're going. */
 const LIFT = 0.06, HASTE = 22;
+/** And how quickly they turn: they have to get going first, and furniture is heavier than a mug. */
+const SWING = 9, TWIRL = 13;
 
 /** Where your paws go: the sides of this box, this high up. */
 export type Grip = { w: number; d: number; ahead: number; y: number };
@@ -25,7 +27,7 @@ const GRIPS: Record<Kind, Grip> = {
 const MANAGERS: Grip = { w: 1.84, d: 0.84, ahead: 0.46, y: 0.5 };
 
 export type Target = { area: number; thing: string };
-type Thing = Target & { mesh: THREE.Mesh; made: string; place: Place; held: boolean };
+type Thing = Target & { mesh: THREE.Mesh; made: string; place: Place; held: boolean; /** Which way it should end up, however many times round that is, and how fast it's turning. */ angle: number; spin: number };
 
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -52,7 +54,7 @@ export class Furniture {
       if (shadow) mesh.add(new THREE.Mesh(new THREE.PlaneGeometry(shadow, shadow).rotateX(-Math.PI / 2).translate(0, 0.02, 0), this.shade));
       parent.add(mesh);
       const place = this.framed(target, placeOf(layout, target.area, target.thing));
-      this.things.set(key, { ...target, mesh, made, place, held: false });
+      this.things.set(key, { ...target, mesh, made, place, held: false, angle: angleOf(place), spin: 0 });
       mesh.position.set(place.x, this.height(target), place.z);
       mesh.rotation.y = angleOf(place);
       return mesh;
@@ -94,7 +96,11 @@ export class Furniture {
 
   /** Sends everything to where it belongs. It gets there in `settle`. */
   arrange(layout: Layout) {
-    for (const thing of this.things.values()) thing.place = this.framed(thing, placeOf(layout, thing.area, thing.thing));
+    for (const thing of this.things.values()) {
+      const place = this.framed(thing, placeOf(layout, thing.area, thing.thing));
+      thing.angle += wrapAngle(angleOf(place) - angleOf(thing.place)); // the way you turned it, also when you turn it again before it's round
+      thing.place = place;
+    }
   }
 
   hold(target: Target | null) {
@@ -107,11 +113,21 @@ export class Furniture {
       const { position, rotation } = thing.mesh;
       const y = this.height(thing) + (thing.held ? LIFT : 0);
       position.set(position.x + (thing.place.x - position.x) * k, position.y + (y - position.y) * k, position.z + (thing.place.z - position.z) * k);
-      rotation.y += wrapAngle(angleOf(thing.place) - rotation.y) * k;
+      // A spring that never overshoots, worked out exactly, so a slow frame changes nothing.
+      const haste = onDesk(thing.thing) ? TWIRL : SWING;
+      const off = rotation.y - thing.angle, push = thing.spin + haste * off, fade = Math.exp(-haste * dt);
+      rotation.y = thing.angle + (off + push * dt) * fade;
+      thing.spin = (thing.spin - haste * push * dt) * fade;
     }
   }
 
   meshOf = ({ area, thing }: Target) => this.things.get(keyOf(area, thing))?.mesh;
+
+  /** How much further it's going to turn, in radians. */
+  leftToTurn(target: Target) {
+    const { angle, mesh } = this.things.get(keyOf(target.area, target.thing))!;
+    return angle - mesh.rotation.y;
+  }
 
   gripOf({ area, thing }: Target): Grip {
     return area === FRONT_DESK || thing === `desk${MANAGER}` ? (kindOf(thing) === "desk" ? MANAGERS : GRIPS[kindOf(thing)]) : GRIPS[kindOf(thing)];
