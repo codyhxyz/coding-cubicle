@@ -107,8 +107,8 @@ export function invent(changed: () => void) {
       changed();
       return {};
     },
-    "/address": ({ to, text, aloud }: Address): Reception => {
-      to!.forEach((paneId) => hear(paneId, text, { aloud }));
+    "/address": ({ to, text, aloud, podium }: Address): Reception => {
+      to!.forEach((paneId) => hear(paneId, text, { aloud, podium }));
       return { heard: to!.length, missed: 0, why: "" };
     },
     "/talking": () => ({}),

@@ -12,6 +12,9 @@ const KEEP_TURNS = 12;
 /** A helper that hasn't written for this long is treated as gone. */
 const HELPER_QUIET_MS = 2 * 60_000;
 
+/** What was said longer ago than this isn't said to you again, when an office that has just opened reads it for the first time. */
+const STALE_MS = 60_000;
+
 const ACTIVITY: [RegExp, Activity][] = [
   [/^(Agent|Task|Workflow|SendMessage)$/, "delegate"],
   [/^(WebSearch|WebFetch|web_search)$|chrome|exa__|browser/i, "browse"],
@@ -113,7 +116,7 @@ export class Transcript {
       for (const block of message.content as Block[]) {
         if (block.type === "text" && block.text?.trim()) {
           this.say("agent", block.text);
-          if (this.asked) this.spoken = { id: entry.uuid ?? entry.id, text: sentenceOf(block.text) };
+          if (this.asked && Date.now() - Date.parse(entry.timestamp) < STALE_MS) this.spoken = { id: entry.uuid ?? entry.id, text: sentenceOf(block.text) };
           this.asked = false;
         }
         if (block.type === "tool_use" || block.type === "toolCall") this.activity = activityOf(block.name!);

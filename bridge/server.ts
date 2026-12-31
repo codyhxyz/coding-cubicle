@@ -229,10 +229,10 @@ async function show({ from, path, title }: { from: string; path: string; title: 
 }
 
 /** Tells many agents the same thing. Whoever is at a prompt is left out, because this isn't an answer to it. */
-async function address({ from, to, text, aloud: spoken }: Address): Promise<Reception> {
+async function address({ from, to, text, aloud, podium }: Address): Promise<Reception> {
   const { agents, workspaces } = await snapshot();
   const prompts = await findPrompts(agents);
-  let words = say(text, { aloud: spoken });
+  let words = say(text, { aloud, podium });
   if (from) {
     const agent = agents.find((a) => a.pane_id === from);
     if (!agent) throw new Error(`Nobody in the office has pane ${from}`);
@@ -345,6 +345,7 @@ const act = <Body>(run: (body: Body) => Promise<object | void>, read = (request:
   try {
     return Response.json((await run(await read(request))) ?? {});
   } catch (error) {
+    console.error(`${new URL(request.url).pathname}: ${(error as Error).message}`);
     return Response.json({ error: (error as Error).message }, { status: 500 }); // not 502: Cloudflare puts a page of its own in place of those
   } finally {
     underway--;

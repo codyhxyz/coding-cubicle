@@ -13,6 +13,8 @@ export const USUAL = STAYS + 80 * PER_LETTER;
 const GAP = 14, EDGE = 10;
 /** Metres from the middle of a head to beside it, and from its top down to its mouth. */
 const CHEEK = 0.55, MOUTH = 0.45;
+/** And from its top down to under the chin. */
+const CHIN = 1.06;
 /** Seconds between two words. */
 const WORD = 0.055;
 const LEAVE_MS = 170;
@@ -134,6 +136,10 @@ export class Chatter {
           // Whoever spoke first keeps their place.
           const { x: left, y: top } = stack([{ x: across(x - w / 2), y: over, w, h }], space.w, taken)[0]!;
           place = { side: "over", x: left, y: top, tail: Math.min(w - 26, Math.max(26, x - left)) };
+        } else if (!this.confidant) {
+          // No room over their head, and next to it is somebody else who's answering.
+          const { x: left, y: top } = stack([{ x: across(x - w / 2), y: y + CHIN * metre + GAP, w, h }], space.w, taken)[0]!;
+          place = { side: "under", x: left, y: top, tail: Math.min(w - 26, Math.max(26, x - left)) };
         } else {
           // No room over their head, so next to it.
           const right = x + CHEEK * metre + GAP + w <= space.w - EDGE;

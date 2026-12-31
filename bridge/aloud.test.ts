@@ -10,6 +10,7 @@ const aloud = (text: string) => worded(text, { aloud: true }, "");
 test("what you said comes back without the request", () => {
   expect(unasked(aloud("make it blue"))).toEqual({ text: "make it blue", owed: true });
   expect(unasked(worded("Show me", { show: true }, "bun /a (b)/show.ts http://localhost:1"))).toEqual({ text: "Show me", owed: true });
+  expect(unasked(worded("Hello all", { aloud: true, podium: true }, ""))).toEqual({ text: "Hello all", owed: true });
   expect(unasked('<pasted_content id="1">\nmake it blue\n</pasted_content id="1">')).toEqual({ text: "make it blue", owed: false });
   expect(unasked("make it blue")).toEqual({ text: "make it blue", owed: false });
 });
@@ -21,7 +22,7 @@ test("one sentence, whatever they write", () => {
 });
 
 const human = (uuid: string, content: string) => ({ type: "user", uuid, origin: { kind: "human" }, message: { role: "user", content } });
-const agent = (uuid: string, ...content: object[]) => ({ type: "assistant", uuid, message: { role: "assistant", content } });
+const agent = (uuid: string, ...content: object[]) => ({ type: "assistant", uuid, timestamp: new Date().toISOString(), message: { role: "assistant", content } });
 const text = (text: string) => ({ type: "text", text });
 
 test("only the first thing they say after you spoke is said back to you", async () => {
@@ -53,5 +54,11 @@ test("only the first thing they say after you spoke is said back to you", async 
   await transcript.poll();
   expect(transcript.spoken).toEqual({ id: "i", text: "Green, got it." });
   expect(transcript.last("user")).toBe("no, green");
+
+  // An office that opens later reads all of it, and has nothing new to tell you.
+  await write(human("k", aloud("and red?")), { ...agent("l", text("Red it is.")), timestamp: new Date(Date.now() - 3_600_000).toISOString() });
+  await transcript.poll();
+  expect(transcript.spoken?.id).toBe("i");
+  expect(transcript.last("agent")).toBe("Red it is.");
   await rm(dir, { recursive: true });
 });
