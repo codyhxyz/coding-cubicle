@@ -45,12 +45,27 @@ export class Seating {
   }
 
   /** You move something. It has to be there, and to fit. */
-  move(area: number, thing: string, { x, z, turn }: Place) {
-    const plan = this.plan(area);
+  move(area: number, thing: string, place: Place) {
+    this.layout[keyOf(area, thing)] = this.checked(this.plan(area), thing, place);
+  }
+
+  /** You put a whole area some way at once: these things here, and the rest where it was at first. */
+  arrange(area: number, places: Record<string, Place>) {
+    if (!this.used.has(area)) throw new Error("it isn't there any more");
+    const plan = { ...this.plan(area), layout: Object.fromEntries(Object.entries(places).map(([thing, place]) => [keyOf(area, thing), place])) };
+    const next = Object.entries(places).map(([thing, place]) => [keyOf(area, thing), this.checked(plan, thing, place)] as const);
+    // Somebody new may sit where one of these would go.
+    for (const desk of plan.desks) if (!fits(plan, `desk${desk}`, placeOf(plan.layout, area, `desk${desk}`))) throw new Error("it doesn't fit there");
+    for (const key of Object.keys(this.layout)) if (key.startsWith(`${area}/`)) delete this.layout[key];
+    Object.assign(this.layout, Object.fromEntries(next));
+  }
+
+  private checked(plan: Plan, thing: string, { x, z, turn }: Place): Place {
+    const { area } = plan;
     const there = this.used.has(area) && (onDesk(thing) ? plan.desks.includes(numberOf(thing)) && [`keepsake${numberOf(thing)}`, `mug${numberOf(thing)}`].includes(thing) : standing(area, plan.desks).includes(thing));
     if (!there) throw new Error("it isn't there any more");
     if (![x, z].every(Number.isFinite) || ![0, 1, 2, 3].includes(turn) || !fits(plan, thing, { x, z, turn })) throw new Error("it doesn't fit there");
-    this.layout[keyOf(area, thing)] = { x, z, turn };
+    return { x, z, turn };
   }
 
   /** What you moved is forgotten along with the area or the desk it was at. A new desk goes where there's room. */

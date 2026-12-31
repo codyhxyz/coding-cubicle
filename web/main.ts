@@ -5,7 +5,7 @@ import { Labels, type Sighting } from "./labels.ts";
 import { areasOf } from "./areas.ts";
 import { Chatter } from "./chatter.ts";
 import { Clipboard } from "./clipboard.ts";
-import type { Seat } from "../bridge/layout.ts";
+import type { Place, Seat } from "../bridge/layout.ts";
 import type { Target } from "./furniture.ts";
 import type { Gadget } from "./gadget.ts";
 import { Grab } from "./grab.ts";
@@ -19,6 +19,7 @@ import { focalOf, fovOf, Player, type View } from "./player.ts";
 import { lineUp, needing, People } from "./people.ts";
 import { carry, type Reaction } from "./reactions.ts";
 import { Settings } from "./settings.ts";
+import { sounds } from "./sounds.ts";
 import { Spectrum } from "./spectrum.ts";
 import { fingers, touch } from "./touch.ts";
 import { FastTravel } from "./travel.ts";
@@ -123,6 +124,29 @@ let within: Target | null = null;
 let chair: Seat | null = null;
 /** A button, a switch, a treat or a goat: whatever small thing you're pointing at that does something. */
 let gadget: Gadget | null = null;
+/** The area whose sign or board you're pointing at, if there's anything to put back in it. */
+let sign: number | null = null;
+/** How areas were before you reset them, in case you didn't mean to. */
+const undo = new Map<number, Record<string, Place>>();
+const tidied = (area: number) => !Object.keys(world.movedIn(area)).length;
+/** All its furniture to where it was at first, or right after that, back again. */
+async function reset(area: number) {
+  const was = world.movedIn(area);
+  const places = tidied(area) ? undo.get(area)! : {};
+  if (tidied(area)) undo.delete(area);
+  else undo.set(area, was);
+  sounds.pop();
+  world.rearrange(area, places);
+  if (player.seat && !world.stands(player.seat)) player.getUp();
+  player.makeRoom();
+  try {
+    await post("/arrange", { area, places });
+  } catch (error) {
+    undo.delete(area);
+    world.rearrange(area, was);
+    say(`The furniture is back where it was: ${(error as Error).message}`);
+  }
+}
 /** Whether you're pointing at the podium's microphone, from up there. */
 let mic = false;
 const muzak = new Muzak({ changed: showChannel, trouble: say });
@@ -330,6 +354,7 @@ function use() {
   else if (aimed && world.gifts.carrying) treat(aimed);
   else if (aimed) visit(aimed);
   else if (chair) sit(chair);
+  else if (sign !== null) reset(sign);
 }
 /** Only for the fun of it: they don't get a message. */
 function treat(paneId: string) {
@@ -664,7 +689,7 @@ function followLock() {
 /** What you can press, for whatever you're looking at or holding. */
 let pressable = "";
 function showKeys() {
-  const hints = grab.busy ? [["Q E", "Turn"], ["G", "Put down"]] : [...(mic ? [["E", "Microphone"]] : gadget ? [["E", gadget.word()!]] : aimed ? [["E", world.gifts.carrying ? "Give" : "Talk"], ["R", "React"]] : chair ? [["E", "Sit"]] : []), ...(within ? [["G", "Grab"]] : [])];
+  const hints = grab.busy ? [["Q E", "Turn"], ["G", "Put down"]] : [...(mic ? [["E", "Microphone"]] : gadget ? [["E", gadget.word()!]] : aimed ? [["E", world.gifts.carrying ? "Give" : "Talk"], ["R", "React"]] : chair ? [["E", "Sit"]] : sign !== null ? [["E", tidied(sign) ? "Undo reset" : "Reset furniture"]] : []), ...(within ? [["G", "Grab"]] : [])];
   keys.hidden = !hints.length;
   keys.classList.toggle("beside", mic);
   keys.classList.toggle("live", mic && world.live);
@@ -712,6 +737,8 @@ function frame(ms: number) {
   // Nobody gets grabbed: at someone there's only them, and next to them there's their desk.
   within = mode === "walking" && !aimed && !mic && !gadget && !fingers && !dial && !grab.busy && !wheel.open && !player.seat && !player.perched ? world.thingAt(player.camera) : null;
   chair = mode === "walking" && player.perched ? world.seatUnder(player) : world.seatOf(within);
+  sign = mode === "walking" && !fingers && !aimed && !mic && !gadget && !dial && !grab.busy && !wheel.open ? (within?.thing === "board" ? within.area : world.signAt(player.camera)) : null;
+  if (sign !== null && tidied(sign) && !undo.has(sign)) sign = null;
   showKeys();
   labels.frame(dt, shown, town, target && shown.includes(target) ? { paneId: target.paneId, full: target.area === here || player.camera.zoom > 1, passing: !labelled(target) } : null, hears, canvas.clientWidth, clipboard);
   // Under where you look, or under their bubble if you're looking at that.

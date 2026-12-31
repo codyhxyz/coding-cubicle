@@ -53,6 +53,24 @@ test("a manager sits at the head of their area, and the assistant manager by the
   expect([seating.seats.a1!.desk, seating.seats.a2!.desk].sort()).toEqual([1, MANAGER]);
 });
 
+test("an area's furniture goes back to how it was at first, and that can be undone, without touching the others", () => {
+  const seating = new Seating();
+  seating.update(...herd({ a: team("a", 4), b: team("b", 2) }));
+  seating.move(1, "corner0", { x: -4.3, z: -1.25, turn: 2 });
+  seating.move(0, "corner0", { x: -4.3, z: -1.25, turn: 2 });
+  seating.move(0, "mug0", { x: 0.7, z: 0.4, turn: 0 });
+  const [before, other] = [structuredClone(seating.layout), structuredClone(seating.layout["1/corner0"])];
+  seating.arrange(0, {});
+  expect(seating.layout).toEqual({ "1/corner0": other! });
+  seating.arrange(0, { corner0: before["0/corner0"]!, mug0: before["0/mug0"]! });
+  expect(seating.layout).toEqual(before);
+  // All or nothing.
+  expect(() => seating.arrange(0, { corner0: { x: 0, z: 0, turn: 0 }, corner1: { x: 0, z: 0, turn: 0 } })).toThrow();
+  expect(() => seating.arrange(0, { corner0: { x: 90, z: 0, turn: 0 } })).toThrow();
+  expect(() => seating.arrange(7, {})).toThrow();
+  expect(seating.layout).toEqual(before);
+});
+
 test("you can walk from the elevator to everyone, and the walls hold", () => {
   let seed = 7;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

@@ -32,6 +32,7 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | `R` | Open the reaction wheel. Hold it, flick the mouse and let go, or tap it and click. |
 | `Tab` | See everyone, whoever needs you on top, and go to any of them: `Tab` or the arrows to choose and `Enter` to go, a number, or a click. Works in a conversation too, and `Esc` takes you back to it. |
 | `G` | Grab the furniture you're looking at, and put it down again. It goes where you go, and `Q` and `E` turn it. A mug or a keepsake goes where you look. |
+| `E` or click, pointing at a workspace's sign or its goal board | Put all its furniture back where it was at first. `E` again undoes that. It only shows up once you've moved something. |
 | Hold `V` | Talk out loud to the agent you're with or looking at, or else the nearest one within 5 metres. You see your voice while you talk, and it's sent when you let go. They think about it, say one sentence back in a speech bubble, and get to work. |
 | Hold `Shift` + `V` | Talk to every agent within 5 metres, and the one you're looking at. You can add or let go of `Shift` while you talk. Whoever will get it lights up, and they each say something back. |
 | `E` or click, pointing at the podium's microphone | Turn it on or off. Every agent in the office is within earshot until you step down, so hold `V` to talk to all of them. |
