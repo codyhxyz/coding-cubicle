@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { BIN, CART } from "../bridge/floor.ts";
 import { CHAIR } from "../bridge/layout.ts";
+import type { Balloons } from "./balloons.ts";
 import type { Gadget } from "./gadget.ts";
 import { both, merge, piece, placed, shapes, type Cast, type Paint, type Part, type Piece, type Vec } from "./kit.ts";
 import type { Litter } from "./litter.ts";
@@ -31,13 +32,13 @@ export const cup = (): Piece[] => [
   piece(new THREE.CylinderGeometry(0.0352, 0.0322, 0.026, 16, 1, true), { color: "#3f8fd0" }, { at: [0, 0.058, 0] }),
 ];
 
+const ONE = () => [...balloon("#e4572e"), piece(rod, { color: "#f8fbf9" }, { at: [0, 0.24, 0], size: [0.004, 0.46, 0.004] })];
+/** Without this it wouldn't stay on a desk. */
+const WEIGHT = () => piece(block, { color: "#3f7fb8" }, { at: [0, 0.02, 0], size: [0.06, 0.04, 0.06] });
+
 /** Each stands on its own bottom. */
 const TREATS = {
-  balloon: { name: "Balloon", make: () => [
-    ...balloon("#e4572e"),
-    piece(rod, { color: "#f8fbf9" }, { at: [0, 0.24, 0], size: [0.004, 0.46, 0.004] }),
-    piece(block, { color: "#3f7fb8" }, { at: [0, 0.02, 0], size: [0.06, 0.04, 0.06] }),
-  ] },
+  balloon: { name: "Balloon", make: () => [...ONE(), WEIGHT()] },
   waffle: { name: "Waffle", make: () => [
     PLATE,
     ...[0, 1].map((n) => piece(rod, { color: ["#b9742c", "#eab25c"], on: "check", tile: [6, 1.5] }, { at: [n * 0.012, 0.03 + n * 0.026, 0], size: [0.085, 0.026, 0.085] })),
@@ -149,7 +150,7 @@ export class Gifts {
   private readonly boxes: Partial<Record<Treat, THREE.Box3>> = {};
   private readonly held: Partial<Record<Treat, Part>> = {};
 
-  constructor(private readonly cast: Cast, private readonly scene: THREE.Object3D, private readonly litter: Litter, treatAll: () => void, changed: () => void) {
+  constructor(private readonly cast: Cast, private readonly scene: THREE.Object3D, private readonly litter: Litter, private readonly balloons: Balloons, treatAll: () => void, changed: () => void) {
     const at = (x: number, up: number) => new THREE.Vector3(CART.x + x, TOP + up, CART.z - 0.08);
     this.gadgets = [
       ...ON_CART.map((treat, n): Gadget => ({
@@ -218,13 +219,16 @@ export class Gifts {
     sounds.pop();
   }
 
-  /** Over your shoulder, where there's no desk in the way. A balloon only has to be let go of. */
+  /** Over your shoulder, where there's no desk in the way. A balloon you let go of: it goes up, and its weight goes down. */
   toss(camera: THREE.Camera) {
-    const treat = this.carrying!, { at, size } = palm(treat), floats = treat === "balloon";
+    const treat = this.carrying!, { at, size } = palm(treat);
     this.carrying = null;
-    const part = this.cast.add(`treat-${treat}`, () => merge(TREATS[treat].make()), this.scene);
-    this.litter.throw(part, camera, { from: at, size, floats, ...(floats ? { by: [0, 0.3, -0.25], gone: sounds.pop } : { by: [-1.7, 2.1, 0.5] }) });
-    if (!floats) sounds.crumple();
+    if (treat === "balloon") {
+      this.balloons.release(this.cast.add("balloon", () => merge(ONE()), this.scene), camera, at, size);
+      return this.litter.throw(this.cast.add("balloonWeight", WEIGHT, this.scene), camera, { from: at, size, by: [0, 0, 0] });
+    }
+    this.litter.throw(this.cast.add(`treat-${treat}`, () => merge(TREATS[treat].make()), this.scene), camera, { from: at, size, by: [-1.7, 2.1, 0.5] });
+    sounds.crumple();
   }
 
   /** Puts out what belongs on each desk, by whose it is. */

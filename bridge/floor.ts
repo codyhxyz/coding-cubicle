@@ -54,6 +54,10 @@ export const doorsOf = (level: Level): Rect => ({ x0: -DOORWAY.w / 2, x1: DOORWA
 export const carOf = (level: Level): Rect => ({ x0: -CAR.w / 2, x1: CAR.w / 2, z0: doorsOf(level).z1, z1: doorsOf(level).z1 + CAR.d });
 /** What you'd bump your head on. */
 export const ceilingAt = (x: number, z: number) => (inside({ ...carOf(levelAt(z)), z0: doorsOf(levelAt(z)).z0 }, x, z) ? DOORWAY.h : CEILING);
+/** How high it is inside each floor. The roof has only sky. */
+export const HEIGHTS: Record<Level, number> = { roof: Infinity, office: CEILING, meadow: 4.8, basement: 8.2 };
+/** Where something that floats comes to a stop. */
+export const overheadAt = (x: number, z: number) => (inside({ ...carOf(levelAt(z)), z0: doorsOf(levelAt(z)).z0 }, x, z) ? DOORWAY.h : HEIGHTS[levelAt(z)]);
 /** The three walls round the car. */
 export function shaftOf(level: Level): Rect[] {
   const { x0, z0, x1, z1 } = carOf(level);
