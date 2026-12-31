@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import page from "../web/index.html";
+import { aloud } from "./aloud.ts";
 import { digestKey, writeDigest } from "./digest.ts";
 import { openGate } from "./gate.ts";
 import { herdr, nameOf, snapshot, type HerdrAgent } from "./herdr.ts";
@@ -163,6 +164,7 @@ async function workerFor(agent: HerdrAgent, prompt: Prompt | null): Promise<Work
     reading,
     lastPrompt: transcript?.last("user") ?? "",
     lastSaid: transcript?.last("agent") ?? "",
+    spoken: transcript?.spoken ?? null,
     since: transcript?.since ?? null,
     helpers: (await transcript?.helpers()) ?? [],
   };
@@ -209,10 +211,10 @@ function announce(text: string) {
 }
 
 /** Tells many agents the same thing. Whoever is at a prompt is left out, because this isn't an answer to it. */
-async function address({ from, to, text }: Address): Promise<Reception> {
+async function address({ from, to, text, aloud: spoken }: Address): Promise<Reception> {
   const { agents, workspaces } = await snapshot();
   const prompts = await findPrompts(agents);
-  let words = text;
+  let words = spoken ? aloud(text) : text;
   if (from) {
     const agent = agents.find((a) => a.pane_id === from);
     if (!agent) throw new Error(`Nobody in the office has pane ${from}`);
@@ -353,7 +355,7 @@ Bun.serve({
     }),
     "/talking": { POST: act(async ({ page, on }: { page: string; on: boolean }) => void (on ? talkers.set(page, Date.now() + TALKING_MS) : talkers.delete(page))) },
     "/vitals": listen(readers, () => void measure()),
-    "/tell": { POST: act(({ paneId, text }: Who & { text: string }) => herdr("agent.prompt", { target: paneId, text })) },
+    "/tell": { POST: act(({ paneId, text, aloud: spoken }: Who & { text: string; aloud?: boolean }) => herdr("agent.prompt", { target: paneId, text: spoken ? aloud(text) : text })) },
     "/hear": { POST: act(async (wav: ArrayBuffer) => ({ text: await transcribe(wav) }), (request) => request.arrayBuffer()) },
     "/answer": { POST: act(answer) },
     "/address": { POST: act(address) },

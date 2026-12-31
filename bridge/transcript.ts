@@ -1,8 +1,9 @@
 import { open, readdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { sentenceOf, unasked } from "./aloud.ts";
 import type { HerdrAgent } from "./herdr.ts";
-import type { Activity } from "./types.ts";
+import type { Activity, Spoken } from "./types.ts";
 
 export type Turn = { who: "user" | "agent"; text: string };
 
@@ -32,6 +33,10 @@ export class Transcript {
   recap = "";
   activity: Activity = "think";
   since: number | null = null;
+  /** What they said back the last time you spoke to them out loud. */
+  spoken: Spoken | null = null;
+  /** You have, and they haven't yet. */
+  private asked = false;
   private offset = 0;
   private partial = Buffer.alloc(0);
 
@@ -94,21 +99,31 @@ export class Transcript {
       return;
     }
     const queued = entry.attachment?.type === "queued_command" ? textOf(entry.attachment.prompt) : "";
-    if (queued && !queued.startsWith("<")) return this.say("user", queued);
+    if (queued && !queued.startsWith("<")) return this.hear(queued);
 
     const message = entry.message;
     if (!message) return;
     const fromPi = entry.type === "message";
     if (message.role === "user" && (fromPi || entry.origin?.kind === "human")) {
-      this.say("user", textOf(message.content));
+      this.hear(textOf(message.content));
       this.recap = "";
       this.activity = "think";
     } else if (message.role === "assistant") {
       for (const block of message.content as Block[]) {
-        if (block.type === "text" && block.text?.trim()) this.say("agent", block.text);
+        if (block.type === "text" && block.text?.trim()) {
+          this.say("agent", block.text);
+          if (this.asked) this.spoken = { id: entry.uuid ?? entry.id, text: sentenceOf(block.text) };
+          this.asked = false;
+        }
         if (block.type === "tool_use" || block.type === "toolCall") this.activity = activityOf(block.name!);
       }
     }
+  }
+
+  private hear(message: string) {
+    const { text, aloud } = unasked(message);
+    this.asked = aloud;
+    this.say("user", text);
   }
 
   /** Consecutive agent messages collapse to the latest one, so turns alternate. */

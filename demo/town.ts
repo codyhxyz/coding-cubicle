@@ -28,6 +28,7 @@ export function invent(changed: () => void) {
         reading: false,
         lastPrompt: hire.asked ?? "",
         lastSaid: hire.said ?? "",
+        spoken: null,
         since: Date.now() - hire.quiet * 60_000,
         helpers: hire.helpers ?? [],
       };
@@ -47,7 +48,15 @@ export function invent(changed: () => void) {
   };
 
   /** Whoever you talk to gets back to work on what you said. */
-  const hear = (paneId: string, said: string) => {
+  const SAY = ["Got it, starting on that now.", "Oh, good idea. Give me a minute.", "Sure, I'll do that first and then show you.", "On it!"];
+  let replies = 0;
+  const hear = (paneId: string, said: string, aloud = false) => {
+    if (aloud) setTimeout(() => {
+      const speaker = town.workers.find((w) => w.paneId === paneId);
+      if (!speaker) return;
+      speaker.spoken = { id: String(++replies), text: SAY[replies % SAY.length]! };
+      changed();
+    }, 1500 + Math.random() * 1500);
     const worker = town.workers.find((w) => w.paneId === paneId)!;
     Object.assign(worker, { mood: "working", activity: "build", now: "Working on what you said", prompt: null, lastPrompt: said, since: Date.now() });
     if (worker.sectionId === GENERAL) takePodium(paneId, said);
@@ -76,19 +85,20 @@ export function invent(changed: () => void) {
     const paneId = `hire:${++hired}`;
     change([...town.workers, {
       paneId, sectionId: sectionId ?? (role === "manager" ? GENERAL : name!), area: 0, desk: 0, look: 0, role, hostsOffice: false, agent: "claude",
-      mood: "resting", activity: "think", prompt: null, digest: null, digestError: null, reading: false, lastPrompt: "", lastSaid: "", since: null, helpers: [],
+      mood: "resting", activity: "think", prompt: null, digest: null, digestError: null, reading: false, lastPrompt: "", lastSaid: "", spoken: null, since: null, helpers: [],
     }]);
     return { paneId };
   };
 
   /** What the page asks the bridge, and how this office answers. */
   const answers: Record<string, (body: any) => object> = {
-    "/tell": ({ paneId, text }) => hear(paneId, text),
+    "/tell": ({ paneId, text, aloud }) => hear(paneId, text, aloud),
     "/answer": ({ paneId, label, typed }) => hear(paneId, typed ?? label),
-    "/address": ({ to, text }: Address): Reception => {
-      to!.forEach((paneId) => hear(paneId, text));
+    "/address": ({ to, text, aloud }: Address): Reception => {
+      to!.forEach((paneId) => hear(paneId, text, aloud));
       return { heard: to!.length, missed: 0, why: "" };
     },
+    "/talking": () => ({}),
     "/hire": hire,
     "/place": ({ area, thing, place }) => {
       try {

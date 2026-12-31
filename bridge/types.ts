@@ -44,6 +44,9 @@ export type Prompt = {
   }[];
 };
 
+/** One sentence, said back to you. Every one has its own id. */
+export type Spoken = { id: string; text: string };
+
 export type Worker = {
   paneId: string;
   sectionId: string;
@@ -64,6 +67,8 @@ export type Worker = {
   reading: boolean;
   lastPrompt: string;
   lastSaid: string;
+  /** The last thing they said back when you spoke to them out loud. */
+  spoken: Spoken | null;
   /** When the transcript last moved, epoch ms. */
   since: number | null;
   helpers: string[];
@@ -97,6 +102,8 @@ export type Address = {
   /** Pane ids. Without them, it's for every agent but the one who's saying it. */
   to?: string[];
   text: string;
+  /** You said it to people near you, so they each say something back. */
+  aloud?: boolean;
 };
 export type Reception = { heard: number; missed: number; /** Why, for the first of them. */ why: string };
 
