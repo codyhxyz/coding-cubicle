@@ -32,6 +32,12 @@ const ZOOM_KEYS = ["KeyC", "KeyZ"];
 /** Being carried further than this makes you dizzy. */
 const STROLL = 12;
 
+/**
+ * You breathe, and nobody stands quite still. In metres: how far your chest lifts your eyes, and how far you shift your weight to the side. In radians: how far your head
+ * tips with it. Then the seconds for one breath. The point you're looking at never moves, only what's round it.
+ */
+const BREATH = 0.012, SHIFT = 0.011, TIP = 0.003, BREATHE_SECONDS = 4.4;
+
 export type View = { x: number; z: number; yaw: number; pitch: number };
 type Trip = { from: View; to: View; seconds: number; t: number };
 type Surroundings = { solids: () => Solid[]; typing: () => boolean; speaking: () => boolean; step: () => void; /** Whether the mouse is your head right now. */ looking: () => boolean; /** Whether you have your paws full. */ laden: () => boolean; /** You've come all the way down from the roof. */ fallen: () => void };
@@ -68,6 +74,8 @@ export class Player {
   seat: Seat | null = null;
   /** How much lower your eyes are than when you stand. */
   private sunk = 0;
+  /** How long you've been breathing, and how much of it shows: all of it once you've stood still for a moment. */
+  private breathing = { seconds: 0, shown: 0 };
   /** You've hit the street. Nothing moves until you're somewhere else. */
   down = false;
   /** On your way out of a chair. */
@@ -227,6 +235,24 @@ export class Player {
     if (this.plunge !== null) this.rush(dt, this.plunge);
     this.camera.updateMatrixWorld();
     return before !== [this.x, this.z, this.yaw, this.pitch, this.stride, this.zoom.at, this.ground, this.legs.air, this.legs.dip, this.sunk].join();
+  }
+
+  /** Moves your eyes a little, for the picture only. Call it last: whatever you aim at or read is worked out from where they'd be if you didn't breathe. */
+  breathe(dt: number) {
+    if (this.still.matches || this.down || this.plunge !== null) return;
+    const idle = !this.walking && !this.trip && !this.legs.airborne;
+    const { breathing: b, camera } = this;
+    b.seconds += dt;
+    b.shown += (Number(idle) - b.shown) * (1 - Math.exp(-dt * (idle ? 1.6 : 9)));
+    const much = b.shown / camera.zoom; // up close it would be a lurch
+    const turn = (b.seconds / BREATHE_SECONDS) * Math.PI * 2;
+    // In a bit quicker than out. The weight goes from foot to foot without ever quite repeating itself, and not at all in a chair.
+    const chest = Math.sin(turn + 0.35 * Math.sin(turn));
+    const weight = this.seat ? 0 : 0.65 * Math.sin(turn * 0.43) + 0.35 * Math.sin(turn * 0.71 + 1);
+    camera.position.y += chest * BREATH * much;
+    camera.translateX(weight * SHIFT * much);
+    camera.rotation.z = -weight * TIP * much;
+    camera.updateMatrixWorld();
   }
 
   /** Your eyes go down to where you're headed, wide open, and the wind shakes you. */
