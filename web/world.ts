@@ -155,6 +155,11 @@ export class World {
     this.lift.animate(dt, you);
   }
 
+  /** The floor you're on, and how much of it you hear. */
+  get around() {
+    return { level: this.lift.level, heard: this.lift.heard };
+  }
+
   private settleOn(level: Level) {
     if (level !== "office") this.floors.prepare(level);
     illuminate(lightOf(level));

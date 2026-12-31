@@ -3,6 +3,7 @@ import type { Address, Reception, Town, Worker } from "../bridge/types.ts";
 import { ELEVATOR, onPodium } from "../bridge/floor.ts";
 import { Labels, type Sighting } from "./labels.ts";
 import { areasOf } from "./areas.ts";
+import { Ambience } from "./ambience.ts";
 import { Chatter } from "./chatter.ts";
 import { Clipboard } from "./clipboard.ts";
 import type { Place, Seat } from "../bridge/layout.ts";
@@ -154,6 +155,12 @@ async function reset(area: number) {
 /** Whether you're pointing at the podium's microphone, from up there. */
 let mic = false;
 const muzak = new Muzak({ changed: showChannel, trouble: say });
+const ambience = new Ambience();
+/** Nothing plays, so the microphone hears only you. */
+function silence(quiet: boolean) {
+  muzak.mute(quiet);
+  ambience.mute(quiet);
+}
 showChannel();
 const wheel = new Wheel($("wheel"), {
   pictureOf: (gesture) => hands.pictureOf(gesture),
@@ -426,8 +433,8 @@ async function speak(wide: boolean) {
   talking(true);
   try {
     if (!crowd) pickable(worker);
-    muzak.mute(true);
-    const sound = await record(mine.release.signal, (voice) => spectrum.listen(voice)).finally(() => muzak.mute(false));
+    silence(true);
+    const sound = await record(mine.release.signal, (voice) => spectrum.listen(voice)).finally(() => silence(false));
     if (!sound) return say("Hold V for as long as you talk");
     spectrum.send();
     if (!mine.everyone) chatter.think(mine.hears, !crowd);
@@ -544,12 +551,12 @@ async function travel(to: View) {
 /** Off the roof and all the way down: nothing to see or hear for a moment, and you're back where you started. */
 async function fallen() {
   black.style.opacity = "1";
-  muzak.mute(true);
+  silence(true);
   await new Promise((done) => setTimeout(done, 1000));
   if (player.down) player.jump(START); // or you went to someone in the meantime
   black.style.opacity = "0";
   black.animate({ opacity: [1, 0] }, 900);
-  muzak.mute(false);
+  silence(false);
   sounds.ding();
 }
 
@@ -725,6 +732,9 @@ function frame(ms: number) {
   world.step(dt, player);
   moving = player.update(dt);
   sounds.wind(player.plunge);
+  const { level, heard } = world.around;
+  muzak.hear(level === "office" ? heard : 0);
+  ambience.frame(dt, level, heard);
   grab.frame(dt);
   followStage();
   if (!player.seat && status.textContent === GET_UP) say("");

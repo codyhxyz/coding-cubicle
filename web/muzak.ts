@@ -31,16 +31,21 @@ const KEY = "muzakChannel";
 const LEVEL = 0.35;
 /** Seconds of hiss between two channels. */
 const HISS = 0.35;
+/** Hertz, the highest you hear of it: in the office, and with next to nothing getting through. */
+const [CLEAR, MUFFLED] = [5200, 500];
+/** Seconds it takes to follow you out of the office or back in, more or less. */
+const EASE = 0.6;
 
-type Speakers = { context: AudioContext; player: HTMLAudioElement; volume: GainNode; hiss: AudioBuffer };
+type Speakers = { context: AudioContext; player: HTMLAudioElement; volume: GainNode; walls: BiquadFilterNode; distance: GainNode; hiss: AudioBuffer };
 
-/** What the ceiling plays, the same everywhere in the office. The radio picks the channel, and this browser remembers it. */
+/** What the ceiling plays, the same everywhere in the office and nowhere else. The radio picks the channel, and this browser remembers it. */
 export class Muzak {
   /** One past the last channel is off. */
   private at = Number(localStorage.getItem(KEY) ?? 0);
   private track = 0;
   private allowed = false;
   private muted = false;
+  private heard = 1;
   private speakers: Speakers | null = null;
   private partying = false;
 
@@ -86,6 +91,16 @@ export class Muzak {
     this.level(0);
   }
 
+  /** How much of the office gets through to you, from 0 to 1. The song goes on without you. */
+  hear(heard: number) {
+    if (heard === this.heard) return;
+    this.heard = heard;
+    if (!this.speakers) return;
+    const { context, walls, distance } = this.speakers;
+    distance.gain.setTargetAtTime(heard, context.currentTime, EASE);
+    walls.frequency.setTargetAtTime(MUFFLED + (CLEAR - MUFFLED) * heard, context.currentTime, EASE);
+  }
+
   private shuffle() {
     this.track = Math.floor(Math.random() * (CHANNELS[this.at]?.songs.length ?? 1));
   }
@@ -93,10 +108,10 @@ export class Muzak {
   private play(hiss = 0) {
     const { playing } = this;
     if (!playing) return this.speakers?.player.pause();
-    const { context, player, hiss: noise } = (this.speakers ??= this.wire());
+    const { context, player, distance, hiss: noise } = (this.speakers ??= this.wire());
     if (hiss && !this.muted) {
       const source = new AudioBufferSourceNode(context, { buffer: noise });
-      source.connect(new GainNode(context, { gain: LEVEL * 0.12 })).connect(context.destination);
+      source.connect(new GainNode(context, { gain: LEVEL * 0.12 })).connect(distance);
       source.start(0, 0, hiss);
     }
     this.level(hiss);
@@ -125,14 +140,16 @@ export class Muzak {
       this.play();
       this.on.changed();
     };
-    const volume = new GainNode(context, { gain: 0 });
+    const volume = new GainNode(context, { gain: 0 }), distance = new GainNode(context, { gain: this.heard });
+    const walls = new BiquadFilterNode(context, { type: "lowpass", frequency: MUFFLED + (CLEAR - MUFFLED) * this.heard });
     new MediaElementAudioSourceNode(context, { mediaElement: player })
       .connect(new BiquadFilterNode(context, { type: "highpass", frequency: 170 }))
-      .connect(new BiquadFilterNode(context, { type: "lowpass", frequency: 5200 }))
+      .connect(walls)
       .connect(volume)
+      .connect(distance)
       .connect(context.destination);
     const hiss = new AudioBuffer({ length: context.sampleRate * HISS, sampleRate: context.sampleRate });
     hiss.getChannelData(0).forEach((_, i, samples) => (samples[i] = Math.random() * 2 - 1));
-    return { context, player, volume, hiss };
+    return { context, player, volume, walls, distance, hiss };
   }
 }

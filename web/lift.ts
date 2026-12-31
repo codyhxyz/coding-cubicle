@@ -82,6 +82,12 @@ export class Lift {
     this.arrive();
   }
 
+  /** How much gets through to you of the floor you're on, from 0 to 1. Less in the car, less again behind its doors, and nothing halfway to another floor. */
+  get heard() {
+    if (!this.inCar) return 1;
+    return (0.3 + 0.4 * this.gap) * Math.abs(1 - 2 * (this.trip?.t ?? 0));
+  }
+
   /** Whether the doors are still in your way. */
   get shut() {
     return this.gap < 0.75;
