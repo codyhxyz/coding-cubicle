@@ -105,7 +105,7 @@ If an agent is stopped at an approval, a thumb picks its plain "Yes" or its "No"
 |---|---|
 | Hand up with a letter, red monitor | Asking you something |
 | Stop sign, red monitor | Stopped at a question, approval or plan. Talk to them to answer it. |
-| Parcel by the chair, teal monitor | Finished, and you haven't looked yet |
+| Present by the chair, teal monitor | Finished, and you haven't looked yet. Open it with `E`, or talk to them. |
 | A page or picture on the monitor | Something they want you to see. It makes way when they get back to work. |
 | Hands down, grey monitor | Just stopped. The office is still reading whether they need you. |
 | Hammer, book, spyglass, megaphone, thought bubbles | Editing or running, reading, browsing, delegating, thinking |

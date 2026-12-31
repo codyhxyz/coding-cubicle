@@ -1,6 +1,8 @@
 # How it works
 
-`bridge/` polls herdr's socket and follows each session's transcript, then streams one snapshot per change to `web/`. herdr owns sessions, sections and state; the only things stored here, in `data/`, are seats, the last goal per session and post-mortems.
+`bridge/` polls herdr's socket and follows each session's transcript, then streams one snapshot per change to `web/`. herdr owns sessions, sections and state; the only things stored here, in `data/`, are seats, the last goal per session, what you've already looked at and post-mortems.
+
+herdr calls an agent done until you've been to its terminal. The office can't tell it that you read the result here, so `bridge/looked.ts` remembers it, by the number herdr gives everything that gets finished. Opening the present by someone's chair counts as looking, and so does talking to them.
 
 In `web/`, `building.ts` builds the floor, `signage.ts` letters it, `office.ts` the furniture and monitors, `villager.ts` the people, `poof.ts` the sparkles they come and go in, and `player.ts` is you. `kit.ts` holds the shared material and textures. Every model is made in code.
 

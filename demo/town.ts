@@ -107,6 +107,12 @@ export function invent(changed: () => void) {
       changed();
       return {};
     },
+    "/looked": ({ paneId }) => {
+      const worker = town.workers.find((w) => w.paneId === paneId)!;
+      if (worker.mood === "finished" && worker.shown?.seen !== false) worker.mood = "resting";
+      changed();
+      return {};
+    },
     "/address": ({ to, text, aloud, podium }: Address): Reception => {
       to!.forEach((paneId) => hear(paneId, text, { aloud, podium }));
       return { heard: to!.length, missed: 0, why: "" };

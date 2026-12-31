@@ -134,6 +134,8 @@ export class Villager {
   private mood: Mood = "unknown";
   private activity: Activity = "think";
   private helpers = 0;
+  /** You've opened what they left for you, and the office hasn't said so yet. */
+  private opened = false;
   private engaged = false;
   /** There's a party on. */
   private dancing = false;
@@ -216,6 +218,16 @@ export class Villager {
 
   set(mood: Mood, activity: Activity, helpers: number) {
     Object.assign(this, { mood, activity, helpers });
+    this.opened &&= mood === "finished";
+    this.dress();
+  }
+
+  /** What stands by their chair when they've finished something, until you've opened it. */
+  get present() {
+    return this.mood === "finished" && !this.opened && !this.leaving ? this.props.parcel.node : null;
+  }
+  open(opened: boolean) {
+    this.opened = opened && this.mood === "finished";
     this.dress();
   }
 
@@ -283,7 +295,7 @@ export class Villager {
     this.props.megaphone.show(doing("delegate") && busy);
     this.props.letter.show(this.mood === "asking" && seated);
     this.props.paddle.show(this.mood === "blocked" && seated);
-    this.props.parcel.show(this.mood === "finished" && !this.leaving);
+    this.props.parcel.show(this.present !== null);
     const show = (parts: Part[], visible: boolean) => parts.forEach((part) => part.show(visible));
     show(this.puffs, doing("think") && busy);
     show(this.sparks, doing("build") && busy);

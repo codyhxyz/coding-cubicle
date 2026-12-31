@@ -5,6 +5,7 @@ import { illustrated, worded, type Manner } from "./aloud.ts";
 import { digestKey, writeDigest } from "./digest.ts";
 import { Exhibits } from "./exhibits.ts";
 import { herdr, nameOf, snapshot, type HerdrAgent } from "./herdr.ts";
+import { Looked } from "./looked.ts";
 import { Pasted } from "./pasted.ts";
 import { answer, promptOf, type Answer } from "./prompt.ts";
 import type { Place } from "./layout.ts";
@@ -49,6 +50,7 @@ const savedDigests: Record<string, { key: string; digest: Digest }> = Object.fro
   Object.entries<{ key: string; digest: Digest }>(await load(DIGEST_FILE)).filter(([, { digest }]) => digest.facts));
 
 const exhibits = await Exhibits.open(join(DATA, "shown"));
+const looked = await Looked.open(join(DATA, "looked.json"));
 const pasted = new Pasted(join(DATA, "pasted"));
 
 const desks = new Map<string, Desk>();
@@ -163,7 +165,7 @@ async function workerFor(agent: HerdrAgent, prompt: Prompt | null): Promise<Work
     desk: seat.desk,
     look: seat.look,
     agent: agent.agent,
-    mood: settlingIn ? "resting" : moodOf(agent.agent_status, desk?.digest ?? null, reading, shown?.seen === false),
+    mood: settlingIn ? "resting" : moodOf(agent.agent_status === "done" && looked.at(agent) ? "idle" : agent.agent_status, desk?.digest ?? null, reading, shown?.seen === false),
     activity: transcript?.activity ?? "think",
     prompt,
     digest: desk?.digest ?? null,
@@ -376,6 +378,7 @@ Bun.serve({
     "/shown/:id": async (request) => guard(request) ?? exhibits.reply(request.params.id),
     "/shown/:id/still": async (request) => guard(request) ?? exhibits.reply(request.params.id, true),
     "/seen": { POST: act(({ id }: { id: string }) => exhibits.see(id)) },
+    "/looked": { POST: act(async ({ paneId }: Who) => looked.note(paneId, (await snapshot()).agents)) },
     "/address": { POST: act(address) },
     "/hire": { POST: act((opening: Opening) => hire(opening, HOME)) },
     "/place": {

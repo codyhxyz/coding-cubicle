@@ -11,6 +11,8 @@ export type Gadget = {
   wall?: boolean;
   /** Furniture that you can also grab. */
   movable?: boolean;
+  /** The pane id of whoever it's from, if they'd like you to know. */
+  from?: string;
   /** What pressing it does, or null while it does nothing. */
   word: () => string | null;
   use: () => void;

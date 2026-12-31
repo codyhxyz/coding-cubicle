@@ -49,6 +49,8 @@ const UNDER = 6.5;
 const KNEE = 0.35, CLOSE = 0.3;
 /** Metres from the middle of someone to their side. */
 const BROAD = 0.34;
+/** The present by someone's chair, from the floor up, with room to miss it by a little. */
+const PRESENT = new THREE.Box3(new THREE.Vector3(-0.32, 0, -0.3), new THREE.Vector3(0.32, 0.62, 0.3));
 const AT_MIC: Stand = { ...MIC, y: groundAt(MIC.x, MIC.z) };
 
 type Desk = { worker: Worker; villager: Villager; screen: HTMLCanvasElement; screenKey: string; glass: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; head: THREE.Vector3; notice: Notice };
@@ -97,8 +99,8 @@ export class World {
   private areas: number[] = [];
   private plan = "";
 
-  /** `ridden` is called when the elevator has taken you this much further south, and `partied` when a party starts or ends. */
-  constructor(private readonly canvas: HTMLCanvasElement, private readonly on: { ridden: (z: number) => void; partied: (on: boolean) => void }) {
+  /** `ridden` is called when the elevator has taken you this much further south, `partied` when a party starts or ends, and `opened` when you open someone's present. */
+  constructor(private readonly canvas: HTMLCanvasElement, private readonly on: { ridden: (z: number) => void; partied: (on: boolean) => void; opened: (paneId: string) => void }) {
     this.lift = new Lift(this.cast, this.scene, { moved: (z) => { this.settleOn(this.lift.level); on.ridden(z); }, changed: () => this.tread() });
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // colours are authored in screen space already
@@ -200,7 +202,7 @@ export class World {
   gadgetAt(camera: THREE.PerspectiveCamera, point = { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight / 2 }): Gadget | null {
     const { ray } = this.rayTo(camera, point);
     const { level } = this.lift;
-    return pointedAt(this.lift.gadgets, ray) ?? (level === "office" ? (pointedAt(this.fixtures.gadgets, ray) ?? pointedAt(this.water.gadgets, ray) ?? pointedAt(this.gifts.gadgets, ray) ?? this.giftAt(camera, point)) : pointedAt(this.floors.gadgets, ray));
+    return pointedAt(this.lift.gadgets, ray) ?? (level === "office" ? (pointedAt(this.fixtures.gadgets, ray) ?? pointedAt(this.water.gadgets, ray) ?? pointedAt(this.gifts.gadgets, ray) ?? this.giftAt(camera, point) ?? this.presentAt(camera, point)) : pointedAt(this.floors.gadgets, ray));
   }
 
   /** What you gave someone, if you can see it from here. */
@@ -209,11 +211,40 @@ export class World {
     const gift = this.gifts.onDesk(ray);
     if (!gift) return null;
     const { paneId, n, name, away } = gift, at = ray.at(away, new THREE.Vector3());
-    const hidden = (hit: THREE.Vector3 | null) => hit !== null && hit.distanceTo(ray.origin) < away;
-    const size = new THREE.Vector3(BROAD * 2, TALL - KNEE, BROAD * 2), on = new THREE.Vector3();
-    if ([...this.desks.values()].some(({ head: { x, y, z } }) => hidden(ray.intersectBox(new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(x, y - size.y / 2, z), size), on)))) return null;
-    if (hidden(caster.intersectObject(this.building.root)[0]?.point ?? null)) return null;
+    if (this.hides(caster, away)) return null;
     return { at, size: 0, reach: 0, word: () => `Take ${name.toLowerCase()}`, use: () => { this.gifts.take(paneId, n, camera); this.gifts.serve(this.desks); } };
+  }
+
+  /** What someone has finished for you, if you can see it from here. */
+  private presentAt(camera: THREE.PerspectiveCamera, point: { x: number; y: number }): Gadget | null {
+    const caster = this.rayTo(camera, point), { ray } = caster, on = new THREE.Vector3();
+    let best: string | null = null, nearest = GRASP;
+    for (const [paneId, { villager: { present } }] of this.desks) {
+      const local = present && ray.clone().applyMatrix4(present.matrixWorld.clone().invert());
+      const away = local?.intersectBox(PRESENT, on)?.distanceTo(local.origin) ?? Infinity;
+      if (away < nearest) [best, nearest] = [paneId, away];
+    }
+    if (!best || this.hides(caster, nearest)) return null;
+    const from = best;
+    return { at: ray.at(nearest, on), size: 0, reach: 0, from, word: () => "Open", use: () => this.on.opened(from) };
+  }
+
+  /** Whether somebody, or something of the building's, is in the way of what's this far off. */
+  private hides(caster: THREE.Raycaster, away: number) {
+    const { ray } = caster, on = new THREE.Vector3();
+    const hidden = (hit: THREE.Vector3 | null) => hit !== null && hit.distanceTo(ray.origin) < away;
+    const size = new THREE.Vector3(BROAD * 2, TALL - KNEE, BROAD * 2);
+    return [...this.desks.values()].some(({ head: { x, y, z } }) => hidden(ray.intersectBox(new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(x, y - size.y / 2, z), size), on)))
+      || hidden(caster.intersectObject(this.building.root)[0]?.point ?? null);
+  }
+
+  /** The present goes when you see what was in it, and comes back if the office didn't hear that you did. */
+  unwrap(paneId: string, opened = true) {
+    const villager = this.desks.get(paneId)?.villager, present = villager?.present;
+    villager?.open(opened);
+    if (!opened || !present) return;
+    this.poofs.burst(present.getWorldPosition(new THREE.Vector3()).setY(0.25), 0.5);
+    sounds.pop();
   }
 
   private celebrate() {
