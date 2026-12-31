@@ -13,6 +13,8 @@ const LONGEST = 140;
 
 /** `podium` goes with `aloud`: it was to everyone at once, through the microphone. `reacted` is for a gesture. */
 export type Manner = { aloud?: boolean; podium?: boolean; reacted?: boolean; show?: boolean };
+/** Pictures go last, each on its own line, or Claude Code takes their paths for words. */
+export const illustrated = (words: string, paths: string[]) => [words, ...paths].filter(Boolean).join("\n");
 /** `show` is the command that puts something on their monitor. */
 export const worded = (text: string, manner: Manner, show: string) =>
   [text, ...(manner.aloud ? [manner.podium ? FROM_PODIUM : NOTE] : []), ...(manner.reacted ? [REACTED] : []), ...(manner.show ? [SHOW.join(show)] : [])].join("\n\n");
@@ -20,12 +22,17 @@ export const worded = (text: string, manner: Manner, show: string) =>
 /** Claude Code puts these around anything long that wasn't typed letter by letter. */
 const WRAPPING = /<\/?pasted_content\b[^>]*>/g;
 
+/** What Claude Code writes in place of a picture. */
+const PICTURE = /\[Image #\d+\]\s*/g;
+
 /** What you said, without the request, and whether they owe you a sentence. */
 export function unasked(sent: string) {
-  const message = sent.replace(WRAPPING, "").trim();
+  const pictures = sent.match(PICTURE)?.length ?? 0;
+  const message = sent.replace(WRAPPING, "").replace(PICTURE, "").trim();
   const [from, to] = [message.indexOf(SHOW[0]), message.lastIndexOf(SHOW[1])];
   const text = (from < 0 || to < from ? message : message.slice(0, from) + message.slice(to + SHOW[1].length)).replace(NOTE, "").replace(FROM_PODIUM, "").replace(REACTED, "").trim();
-  return { text, owed: text !== message };
+  const beside = pictures ? `(${pictures === 1 ? "with a picture" : `with ${pictures} pictures`})` : "";
+  return { text: [text, beside].filter(Boolean).join(" "), owed: text !== message };
 }
 
 /** They were free to say nothing, and this is how they do. */

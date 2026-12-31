@@ -11,6 +11,7 @@ import { Fixtures } from "./fixtures.ts";
 import { Floors, lightOf } from "./floors.ts";
 import type { Target } from "./furniture.ts";
 import { pointedAt, type Gadget } from "./gadget.ts";
+import { Balloons } from "./balloons.ts";
 import { Gifts } from "./gifts.ts";
 import { Litter } from "./litter.ts";
 import { Arms } from "./hands.ts";
@@ -68,7 +69,8 @@ export class World {
   private readonly poofs = new Poofs(this.cast, this.scene);
   readonly party = new Party(this.cast, this.scene);
   private readonly litter = new Litter();
-  readonly gifts = new Gifts(this.cast, this.scene, this.litter, () => this.treatAll(), () => this.gifts.serve(this.desks));
+  private readonly balloons = new Balloons();
+  readonly gifts = new Gifts(this.cast, this.scene, this.litter, this.balloons, () => this.treatAll(), () => this.gifts.serve(this.desks));
   private readonly fixtures = new Fixtures(this.cast, this.scene, this.party, { party: () => this.celebrate(), stretch: () => this.enjoy("stretch", 7) });
   readonly water = new Water(this.cast, this.scene, this.gifts, this.litter);
   private readonly floors = new Floors(this.cast, this.scene, this.poofs);
@@ -470,6 +472,7 @@ export class World {
     this.gifts.hold(camera, holding);
     this.water.animate(dt, camera, holding);
     this.litter.animate(dt);
+    this.balloons.animate(dt);
     this.light.show(this.live || this.speaker !== null);
     this.ejections = this.ejections.filter((ejection) => ejection.animate(dt));
     this.scene.updateMatrixWorld();

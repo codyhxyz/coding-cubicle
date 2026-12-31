@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { bake, basement, Depths } from "./basement.ts";
-import { around, CEILING, doorsOf, DOORWAY, ELEVATOR, grow, hillAt, LEVELS, MEADOW, PARAPET, ROOF, shaftOf, STREET, WALL, type Level, type Rect, type Solid } from "../bridge/floor.ts";
+import { around, CEILING, doorsOf, DOORWAY, ELEVATOR, grow, HEIGHTS, hillAt, LEVELS, MEADOW, PARAPET, ROOF, shaftOf, STREET, WALL, type Level, type Rect, type Solid } from "../bridge/floor.ts";
 import { BUTTON, pedestal } from "./fixtures.ts";
 import type { Gadget } from "./gadget.ts";
 import { both, DAYLIGHT, merge, piece, placed, shapes, solid, type Cast, type Light, type Paint, type Part, type Piece } from "./kit.ts";
@@ -186,7 +186,7 @@ const roof: Plan = {
 };
 
 /* The meadow. */
-const HIGH = 4.8;
+const HIGH = HEIGHTS.meadow;
 const TROUGH = { x: 0.6, z: 2.4 }, FEEDER = { x: 1.9, z: 9.5 };
 const BALES = [[-6, 3.6], [-5.1, 4.1], [7.4, -4]] as const;
 const trough = hillAt(TROUGH.x, TROUGH.z);

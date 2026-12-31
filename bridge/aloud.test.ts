@@ -13,6 +13,8 @@ test("what you said comes back without the request", () => {
   expect(unasked(worded("Hello all", { aloud: true, podium: true }, ""))).toEqual({ text: "Hello all", owed: true });
   expect(unasked(worded("👏 Nice work!", { reacted: true }, ""))).toEqual({ text: "👏 Nice work!", owed: true });
   expect(unasked('<pasted_content id="1">\nmake it blue\n</pasted_content id="1">')).toEqual({ text: "make it blue", owed: false });
+  expect(unasked(`[Image #1] [Image #2] ${aloud("like these")}`)).toEqual({ text: "like these (with 2 pictures)", owed: true });
+  expect(unasked("[Image #1]")).toEqual({ text: "(with a picture)", owed: false });
   expect(unasked("make it blue")).toEqual({ text: "make it blue", owed: false });
 });
 
