@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { Legs } from "./legs.ts";
-import { Poise } from "./poise.ts";
+import { Breath } from "./breath.ts";
 import { clear, GIRTH, keepClear, standingOn } from "./walk.ts";
 import { ceilingAt, groundAt, STREET, TOWER, type Solid } from "../bridge/floor.ts";
 import { roomAround, type Seat } from "../bridge/layout.ts";
@@ -33,8 +33,8 @@ const ZOOM_KEYS = ["KeyC", "KeyZ"];
 /** Being carried further than this makes you dizzy. */
 const STROLL = 12;
 
-/** Radians your head tips for every metre you lean to the side. */
-const TIP = 0.3;
+/** Radians your head tips back for every metre a breath lifts you. Without it only what's right in front of you would seem to move. */
+const TIP = 0.25;
 
 export type View = { x: number; z: number; yaw: number; pitch: number };
 type Trip = { from: View; to: View; seconds: number; t: number };
@@ -72,9 +72,9 @@ export class Player {
   seat: Seat | null = null;
   /** How much lower your eyes are than when you stand. */
   private sunk = 0;
-  private readonly poise = new Poise();
+  private readonly breath = new Breath();
   /** How much of that shows: all of it once you've stood still for a moment. */
-  private poised = 0;
+  private settled = 0;
   /** You've hit the street. Nothing moves until you're somewhere else. */
   down = false;
   /** On your way out of a chair. */
@@ -240,15 +240,12 @@ export class Player {
   breathe(dt: number) {
     if (this.still.matches || this.down || this.plunge !== null) return;
     const idle = !this.walking && !this.trip && !this.legs.airborne;
-    const { poise, camera } = this;
-    poise.update(dt);
-    this.poised += (Number(idle) - this.poised) * (1 - Math.exp(-dt * (idle ? 3 : 9)));
-    const much = this.poised / camera.zoom; // up close it would be a lurch
-    const lean = this.seat ? 0 : much; // a chair keeps your balance for you
-    camera.position.y += poise.up * much;
-    camera.position.x += (Math.cos(this.yaw) * poise.side + Math.sin(this.yaw) * poise.ahead) * lean;
-    camera.position.z += (Math.sin(this.yaw) * poise.side - Math.cos(this.yaw) * poise.ahead) * lean;
-    camera.rotation.z = -poise.side * TIP * lean;
+    const { breath, camera } = this;
+    breath.update(dt);
+    this.settled += (Number(idle) - this.settled) * (1 - Math.exp(-dt * (idle ? 3 : 9)));
+    const up = (breath.up * this.settled) / camera.zoom; // up close it would be a lurch
+    camera.position.y += up;
+    camera.rotation.x += up * TIP;
     camera.updateMatrixWorld();
   }
 
