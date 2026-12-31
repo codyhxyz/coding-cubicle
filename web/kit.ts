@@ -302,7 +302,9 @@ export class Cast {
   add(key: string, make: () => THREE.BufferGeometry, parent: THREE.Object3D): Part {
     let shape = this.shapes.get(key);
     if (shape === undefined) {
-      shape = this.mesh.addGeometry(make());
+      const made = make();
+      this.makeRoom(made.attributes.position!.count, made.index!.count);
+      shape = this.mesh.addGeometry(made);
       this.shapes.set(key, shape);
     }
     const node = new THREE.Object3D();
@@ -322,6 +324,14 @@ export class Cast {
         this.mesh.deleteInstance(id);
       },
     };
+  }
+
+  /** Everyone who ever sat here is kept in case they're back, so in time there are more shapes than at first. */
+  private makeRoom(points: number, corners: number) {
+    const { unusedVertexCount, unusedIndexCount } = this.mesh;
+    if (points <= unusedVertexCount && corners <= unusedIndexCount) return;
+    const { position } = this.mesh.geometry.attributes, { index } = this.mesh.geometry;
+    this.mesh.setGeometrySize(position!.count * 2, index!.count * 2);
   }
 
   sync() {
