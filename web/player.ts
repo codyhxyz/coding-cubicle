@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { Legs } from "./legs.ts";
+import { Poise } from "./poise.ts";
 import { clear, GIRTH, keepClear, standingOn } from "./walk.ts";
 import { ceilingAt, groundAt, STREET, TOWER, type Solid } from "../bridge/floor.ts";
 import { roomAround, type Seat } from "../bridge/layout.ts";
@@ -17,7 +18,7 @@ export const fovOf = ({ clientWidth: w, clientHeight: h }: HTMLElement) => Math.
 export const focalOf = (screen: HTMLElement) => screen.clientHeight / 2 / Math.tan(THREE.MathUtils.degToRad(fovOf(screen) / 2));
 const WALK = 4.4, RUN = 8, HAUL = 2.6;
 /** How quickly you get up to speed and stop: on your feet, and in the air, where you mostly keep going the way you went but can still aim for something narrow. Then how much of your speed a landing takes. */
-const AFOOT = [18, 24] as const, ALOFT = [8, 10] as const, STUMBLE = 0.3;
+const AFOOT = [18, 24] as const, ALOFT = [8, 10] as const, STUMBLE = 0.1;
 /** What's left over your eyes when you jump off something high, how much lower they are in a chair, and what you still take in your stride. */
 const HEADROOM = 0.12, SEATED = 0.5, STAIR = 0.2;
 /**
@@ -31,6 +32,9 @@ const CLOSER = 2.8, ZOOM_SECONDS = 0.26;
 const ZOOM_KEYS = ["KeyC", "KeyZ"];
 /** Being carried further than this makes you dizzy. */
 const STROLL = 12;
+
+/** Radians your head tips for every metre you lean to the side. */
+const TIP = 0.3;
 
 export type View = { x: number; z: number; yaw: number; pitch: number };
 type Trip = { from: View; to: View; seconds: number; t: number };
@@ -68,6 +72,9 @@ export class Player {
   seat: Seat | null = null;
   /** How much lower your eyes are than when you stand. */
   private sunk = 0;
+  private readonly poise = new Poise();
+  /** How much of that shows: all of it once you've stood still for a moment. */
+  private poised = 0;
   /** You've hit the street. Nothing moves until you're somewhere else. */
   down = false;
   /** On your way out of a chair. */
@@ -227,6 +234,22 @@ export class Player {
     if (this.plunge !== null) this.rush(dt, this.plunge);
     this.camera.updateMatrixWorld();
     return before !== [this.x, this.z, this.yaw, this.pitch, this.stride, this.zoom.at, this.ground, this.legs.air, this.legs.dip, this.sunk].join();
+  }
+
+  /** Moves your eyes a little, for the picture only. Call it last: whatever you aim at or read is worked out from where they'd be if you didn't breathe. */
+  breathe(dt: number) {
+    if (this.still.matches || this.down || this.plunge !== null) return;
+    const idle = !this.walking && !this.trip && !this.legs.airborne;
+    const { poise, camera } = this;
+    poise.update(dt);
+    this.poised += (Number(idle) - this.poised) * (1 - Math.exp(-dt * (idle ? 3 : 9)));
+    const much = this.poised / camera.zoom; // up close it would be a lurch
+    const lean = this.seat ? 0 : much; // a chair keeps your balance for you
+    camera.position.y += poise.up * much;
+    camera.position.x += (Math.cos(this.yaw) * poise.side + Math.sin(this.yaw) * poise.ahead) * lean;
+    camera.position.z += (Math.sin(this.yaw) * poise.side - Math.cos(this.yaw) * poise.ahead) * lean;
+    camera.rotation.z = -poise.side * TIP * lean;
+    camera.updateMatrixWorld();
   }
 
   /** Your eyes go down to where you're headed, wide open, and the wind shakes you. */

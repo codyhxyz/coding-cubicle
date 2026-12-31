@@ -34,7 +34,7 @@ The office can type into every agent, so a page an agent made is never treated a
 
 ## Listening
 
-While you hold `V`, whoever hears you nods when you pause after saying something, and now and then at a word you lean on. `web/attention.ts` works that out in the page from how loud the microphone is, measured against the room. While you say nothing they keep still.
+While you hold `V`, whoever hears you nods when you pause after saying something, and now and then at a word you lean on. `web/attention.ts` works that out in the page from how loud the microphone is, measured against the room. How deep a nod is, how often it repeats and when they blink follow studies of people listening, named in that file, and everyone nods a little differently each time. Otherwise their head rests: one that sways by itself is unnerving.
 
 ## Hiring and firing
 
