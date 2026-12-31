@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8" />
+<title>Halving a cake with three eggs</title>
+<style>
+  body { margin: 0; min-height: 100vh; box-sizing: border-box; padding: 6vh 7vw; background: #fff8e8; color: #3b2a1d; font: 22px/1.4 ui-rounded, system-ui, sans-serif; }
+  h1 { margin: 0 0 4vh; font-size: 52px; line-height: 1.05; }
+  label { display: block; font-weight: 700; }
+  input { width: 100%; margin: 12px 0 5vh; accent-color: #d9603b; }
+  .ways { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .way { padding: 26px 30px 30px; border-radius: 28px; background: #ffe3a8; }
+  .way + .way { background: #cfe8d2; }
+  h2 { margin: 0 0 14px; font-size: 26px; }
+  .eggs { display: flex; gap: 10px; height: 96px; }
+  .egg { width: 68px; height: 88px; overflow: hidden; border-radius: 50% 50% 48% 48% / 60% 60% 40% 40%; background: #fff; box-shadow: inset -8px -8px 0 #f1dcc0; }
+  .part { background: linear-gradient(90deg, #fff var(--part), transparent var(--part)); box-shadow: inset 0 0 0 3px #d9b98f; }
+  p { margin: 14px 0 0; }
+  @media (max-width: 600px) { h1 { font-size: 36px; } .ways { grid-template-columns: 1fr; } }
+</style>
+<h1>What happens to the eggs?</h1>
+<label>Guests: <output id="guests"></output><input id="slider" type="range" min="1" max="12" value="4" /></label>
+<div class="ways">
+  <div class="way"><h2>Round up</h2><div class="eggs" id="up"></div><p id="upText"></p></div>
+  <div class="way"><h2>Leave it as it is</h2><div class="eggs" id="exact"></div><p id="exactText"></p></div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const eggs = (count) => Array.from({ length: Math.ceil(count) }, (_, i) => {
+    const egg = document.createElement("div");
+    const part = Math.min(1, count - i);
+    egg.className = part < 1 ? "egg part" : "egg";
+    egg.style.setProperty("--part", `${part * 100}%`);
+    return egg;
+  });
+  function draw() {
+    const count = (3 * $("slider").value) / 8;
+    $("guests").textContent = $("slider").value;
+    $("up").replaceChildren(...eggs(Math.ceil(count)));
+    $("exact").replaceChildren(...eggs(count));
+    $("upText").textContent = `${Math.ceil(count)} eggs. Nothing to measure.`;
+    $("exactText").textContent = `${count} eggs. The cake comes out the same.`;
+  }
+  $("slider").oninput = draw;
+  draw();
+</script>
+</html>

@@ -15,6 +15,8 @@ const POST_MORTEMS = join(import.meta.dir, "../data/post-mortems");
 /** A new branch gets a folder beside this project, unless one of that name is already here or one level up. */
 const BRANCHES = dirname(dirname(import.meta.dir));
 const STARTUP_MS = 60_000;
+/** How long a new terminal gets to be ready for them. */
+const SHELL_MS = 15_000;
 
 /** herdr keeps an agent's name for as long as they're around, so the name is the job. */
 const ASSISTANT_MANAGER = "assistant-manager";
@@ -54,7 +56,7 @@ export async function hire({ role, sectionId, name }: Opening, office: string): 
   const paneId = sectionId ? await newTab(sectionId, team[0]!.cwd) : role === "manager" ? await newWorkspace("general-office", BRANCHES) : await newBranch(name ?? "");
   try {
     const args = ["--append-system-prompt-file", await brief(role === "employee" ? null : sectionId ? "manager" : ASSISTANT_MANAGER, office)];
-    await herdr("agent.start", { name: job, kind: "claude", pane_id: paneId, args, timeout_ms: STARTUP_MS }, STARTUP_MS + 5000);
+    await startIn(paneId, { name: job, kind: "claude", args, timeout_ms: STARTUP_MS });
   } catch (error) {
     // They're at their desk, but Claude has a question for you first. The office shows that like any other approval.
     if ((error as HerdrError).code === "agent_not_ready") return { paneId };
@@ -64,11 +66,25 @@ export async function hire({ role, sectionId, name }: Opening, office: string): 
   return { paneId };
 }
 
-/** What a hire is told: their job, if they manage, and how to talk to everyone. Written out each time, because the podium is wherever this office runs. */
+/** A new terminal is busy with its own startup files for a moment, and herdr starts nobody in it until it's done. */
+async function startIn(pane_id: string, agent: object) {
+  for (const opened = Date.now(); ; await Bun.sleep(50)) {
+    try {
+      return await herdr("agent.start", { pane_id, ...agent }, STARTUP_MS + 5000);
+    } catch (error) {
+      if ((error as HerdrError).code !== "agent_pane_busy" || Date.now() - opened > SHELL_MS) throw error;
+    }
+  }
+}
+
+/** What puts something on the monitor of whoever runs it. */
+export const showOf = (office: string) => `bun ${join(import.meta.dir, "show.ts")} ${office}`;
+
+/** What a hire is told: their job, if they manage, how to talk to everyone and how to show you something. Written out each time, because the podium is wherever this office runs. */
 async function brief(job: string | null, office: string): Promise<string> {
-  const parts = await Promise.all([...(job ? [job] : []), "podium"].map((part) => Bun.file(join(ROLES, `${part}.md`)).text()));
+  const parts = await Promise.all([...(job ? [job] : []), "podium", "show"].map((part) => Bun.file(join(ROLES, `${part}.md`)).text()));
   const path = join(BRIEFS, `${job ?? "employee"}.md`);
-  await Bun.write(path, parts.join("\n").replaceAll("{podium}", `bun ${join(import.meta.dir, "podium.ts")} ${office}`));
+  await Bun.write(path, parts.join("\n").replaceAll("{podium}", `bun ${join(import.meta.dir, "podium.ts")} ${office}`).replaceAll("{show}", showOf(office)));
   return path;
 }
 

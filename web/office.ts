@@ -185,6 +185,26 @@ const SCREEN_INK: Record<Mood, [background: string, ink: string]> = {
 };
 const FONT = `"Archivo Variable"`;
 
+/** What they want you to look at, and under it what it is, in the colour of how they're doing. As sharp as it takes to tell what it is from where you stand. */
+export function drawExhibit(canvas: HTMLCanvasElement, { mood, shown }: Worker, still: HTMLImageElement) {
+  const [w, h, foot] = [(canvas.width = 800), (canvas.height = 606), 92];
+  const g = canvas.getContext("2d")!;
+  const [background, ink] = SCREEN_INK[mood];
+  g.fillStyle = "#ffffff";
+  g.fillRect(0, 0, w, h);
+  // A page from its top, a picture whole.
+  const [iw, ih, room] = [still.naturalWidth || w, still.naturalHeight || h, h - foot];
+  const scale = shown!.kind === "page" ? w / iw : Math.min(w / iw, room / ih);
+  g.imageSmoothingQuality = "high";
+  g.drawImage(still, (w - iw * scale) / 2, shown!.kind === "page" ? 0 : (room - ih * scale) / 2, iw * scale, ih * scale);
+  g.fillStyle = background;
+  g.fillRect(0, room, w, foot);
+  g.fillStyle = ink;
+  g.font = `700 44px ${FONT}`;
+  const [line, ...rest] = wrap(g, shown!.title, w - 90);
+  g.fillText(rest.length ? `${line}…` : line!, 30, room + 60);
+}
+
 /** What's on the monitor is what the agent is really after and how far along it is, or what it's really asking. */
 export function drawScreen(canvas: HTMLCanvasElement, worker: Worker) {
   const { mood, digest } = worker;

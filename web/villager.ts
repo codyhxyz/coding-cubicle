@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Activity, Mood } from "../bridge/types.ts";
+import type { Attention } from "./attention.ts";
 import { armShape, bodyShape, FACE_GRID, FACES, faceShape, headShape, lookOf, paintFace, tailShape, type Face } from "./animals.ts";
 import { chair, DESK_TOP } from "./office.ts";
 import { both, merge, piece, picture, shapes, solid, type Cast, type Part, type Vec } from "./kit.ts";
@@ -137,6 +138,8 @@ export class Villager {
   /** You're moving their desk, with them at it. */
   carried = false;
   private readonly phase: number;
+  /** How long they take to notice something, from 0 to 1, so a crowd doesn't nod as one. */
+  private readonly slowness: number;
   private readonly toYou = new THREE.Vector3();
   /** Where they are and where they should be. Null is their chair. */
   private at: Stand | null = null;
@@ -148,6 +151,7 @@ export class Villager {
   /** `poof` is called with the middle of them, wherever they come or go. */
   constructor(private readonly cast: Cast, readonly look: number, trim: string, manager: boolean, private readonly poof: (at: THREE.Vector3) => void) {
     this.phase = look * 1.7;
+    this.slowness = (look * 0.618) % 1;
     const who = lookOf(look);
     const put = (key: string, make: () => THREE.BufferGeometry, parent: THREE.Object3D, at: Vec = [0, 0, 0], turn: Vec = [0, 0, 0]) => {
       const part = cast.add(key, make, parent);
@@ -307,7 +311,7 @@ export class Villager {
   }
 
   /** `you` is where your eyes are. `manner` is for when they're turned to you, and null when they aren't. */
-  animate(seconds: number, dt: number, you: THREE.Vector3, manner: Manner | null) {
+  animate(seconds: number, dt: number, you: THREE.Vector3, manner: Manner | null, attention?: Attention) {
     const engaged = manner !== null;
     if (engaged !== this.engaged) {
       this.engaged = engaged;
@@ -325,7 +329,7 @@ export class Villager {
     // Measured from the desk round to the desk again, so walking behind them never spins them the long way.
     const behind = this.at ? this.ahead : Math.PI;
     const facing = behind + wrapAngle(Math.atan2(this.toYou.x, this.toYou.z) - behind);
-    const pose = this.doomed ? this.dreading(t, facing) : this.carried && !this.at ? this.riding(t) : manner ? this.talking(t, facing, manner) : this.at ? this.speaking(t) : this.treat || this.dancing ? this.having(t) : this.pose(t);
+    const pose = this.doomed ? this.dreading(t, facing) : this.carried && !this.at ? this.riding(t) : manner ? this.talking(t, facing, manner, attention?.depth(this.slowness) ?? 0) : this.at ? this.speaking(t) : this.treat || this.dancing ? this.having(t) : this.pose(t);
     if (this.dancing && !manner && !this.at) this.body.position.y += Math.abs(Math.sin(t * 5.2)) * 0.09;
 
     const k = 1 - Math.exp(-dt * 9);
@@ -372,10 +376,10 @@ export class Villager {
   }
 
   /** Turned round in the chair, with their full attention. */
-  private talking(t: number, facing: number, manner: Manner): Pose {
+  private talking(t: number, facing: number, manner: Manner, nod: number): Pose {
     const p: Pose = { ...this.rest(t), turn: facing, head: [Math.sin(t * 1.4) * 0.03 - 0.05, 0, 0.05], tail: Math.sin(t * 4) * 0.25 };
-    const nod = Math.max(0, Math.sin(t * 3.4)) ** 4 * 0.2;
-    if (manner === "listening") return { ...p, lean: 0.1, head: [nod - 0.05, 0, 0.17] };
+    // Quite still, but for what you say; see attention.ts.
+    if (manner === "listening") return { ...p, lean: 0.1 + nod * 0.03, head: [nod * 0.23 - 0.05, 0, 0.12 + Math.sin(t * 0.6) * 0.025], tail: Math.sin(t * 1.5) * 0.12 };
     if (manner === "thinking") {
       const pondering = { ...p, turn: facing + 0.12, head: [-0.17, 0.22, 0.12 + Math.sin(t * 1.3) * 0.05] satisfies Vec };
       return this.mood === "asking" || this.mood === "blocked" ? pondering : { ...pondering, right: [-2, 0, 0.42] }; // a paw to their chin, unless there's something in it

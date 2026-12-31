@@ -2,10 +2,10 @@
 
 let context: AudioContext | undefined;
 /** The first one always follows something you pressed, so the browser allows it. */
-const speakers = () => (context ??= new AudioContext());
+export const speakers = () => (context ??= new AudioContext());
 
-type Tone = { at?: number; seconds: number; level?: number; type?: OscillatorType; /** Where it slides to. */ to?: number; wobble?: number };
-function tone(frequency: number, { at = 0, seconds, level = 0.08, type = "sine", to = frequency, wobble = 0 }: Tone) {
+type Tone = { at?: number; seconds: number; level?: number; type?: OscillatorType; /** Where it slides to. */ to?: number; wobble?: number; /** What it goes through on its way to the speakers. */ out?: AudioNode };
+function tone(frequency: number, { at = 0, seconds, level = 0.08, type = "sine", to = frequency, wobble = 0, out }: Tone) {
   const c = speakers(), start = c.currentTime + at;
   const voice = new OscillatorNode(c, { type, frequency });
   voice.frequency.setValueAtTime(frequency, start);
@@ -14,7 +14,7 @@ function tone(frequency: number, { at = 0, seconds, level = 0.08, type = "sine",
   volume.gain.setValueAtTime(0, start);
   volume.gain.linearRampToValueAtTime(level, start + 0.008);
   volume.gain.exponentialRampToValueAtTime(0.0001, start + seconds);
-  voice.connect(volume).connect(c.destination);
+  voice.connect(volume).connect(out ?? c.destination);
   if (wobble) {
     const shake = new OscillatorNode(c, { frequency: 11 });
     shake.connect(new GainNode(c, { gain: wobble })).connect(voice.frequency);
@@ -26,7 +26,7 @@ function tone(frequency: number, { at = 0, seconds, level = 0.08, type = "sine",
 }
 
 let hiss: AudioBuffer | undefined;
-function noise(c: AudioContext) {
+export function noise(c: AudioContext) {
   if (!hiss) {
     hiss = new AudioBuffer({ length: c.sampleRate * 2, sampleRate: c.sampleRate });
     hiss.getChannelData(0).forEach((_, i, samples) => (samples[i] = Math.random() * 2 - 1));
@@ -83,5 +83,11 @@ export const sounds = {
   pop: () => tone(520, { seconds: 0.09, level: 0.09, to: 1100 }),
   quack: (at = 0) => tone(620 + Math.random() * 260, { at, seconds: 0.13, level: 0.025, type: "sawtooth", to: 380 }),
   bleat: () => tone(430 + Math.random() * 130, { seconds: 0.55, level: 0.04, type: "sawtooth", to: 360, wobble: 32 }),
+  // Far off, on the other floors.
+  horn: (out: AudioNode) => { const low = 330 + Math.random() * 90; for (const at of Math.random() < 0.5 ? [0] : [0, 0.32]) for (const note of [low, low * 1.26]) tone(note, { at, seconds: at ? 0.7 : 0.26, level: 0.012, type: "triangle", out }); },
+  coo: (out: AudioNode) => [0, 0.34, 0.85].forEach((at, i) => tone(i === 1 ? 470 : 400, { at, seconds: i === 1 ? 0.45 : 0.28, level: 0.02, to: 370, wobble: 14, out })),
+  chirp: (out: AudioNode) => { const high = 3000 + Math.random() * 1400; for (let i = 0, n = 2 + Math.floor(Math.random() * 4); i < n; i++) tone(high, { at: i * 0.13, seconds: 0.08, level: 0.024, to: high * 1.3, out }); },
+  warble: (out: AudioNode) => [2400, 3100, 2700, 3500, 2900].forEach((note, i) => tone(note * (0.95 + Math.random() * 0.1), { at: i * 0.16, seconds: 0.17, level: 0.018, to: note * 0.86, wobble: 90, out })),
+  bleatFarOff: (out: AudioNode) => tone(430 + Math.random() * 130, { seconds: 0.6, level: 0.014, type: "sawtooth", to: 360, wobble: 32, out }),
   boom: () => rush(260, 1.4, 0.35),
 };

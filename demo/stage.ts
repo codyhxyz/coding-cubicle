@@ -50,7 +50,7 @@ export async function open(size: { width: number; height: number }, fps: number,
   page.on("pageerror", (error) => { throw error; });
   await page.addInitScript(takeOver);
   await page.goto(server.url.href);
-  await page.waitForSelector("#bar button");
+  await page.waitForSelector("#everyone b");
 
   let shot = async () => {};
   const frames = async (count: number, each?: (t: number) => Promise<unknown>) => {

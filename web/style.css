@@ -46,14 +46,20 @@ body:not([data-mode="walking"]) #aim { display: none; }
 
 /* The office from above, in the other corner, and along its edge what opens the large one. */
 #corner { position: fixed; right: 14px; top: 14px; display: grid; overflow: hidden; border-radius: 8px; background: var(--paper); box-shadow: 0 4px 16px rgb(23 48 47 / 0.18); }
-[data-mode="map"] #corner { visibility: hidden; }
+:is([data-mode="map"], [data-mode="show"]) :is(#corner, #topleft) { visibility: hidden; }
 #unfold { display: flex; align-items: center; gap: 6px; padding: 1px 8px 6px 6px; font-weight: 650; }
 #unfold:hover { text-decoration: underline; }
 #unfold:focus-visible { outline-offset: -2px; }
 #map { display: block; cursor: pointer; }
 
-/* Settings, in the corner. It says its name and its key once you point at it. */
-#gear { position: fixed; left: 14px; top: 14px; display: flex; align-items: center; height: 36px; border-radius: 18px; color: var(--ink); }
+/* Whoever needs you, and settings, which say their name and their key once you point at them. */
+#topleft { position: fixed; z-index: 2; left: 14px; top: 14px; display: flex; align-items: center; gap: 6px; }
+#everyone { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 8px; background: var(--paper); box-shadow: 0 4px 16px rgb(23 48 47 / 0.18); text-align: left; white-space: nowrap; }
+#everyone:hover { background: #fff; }
+#everyone img { width: 34px; height: 34px; margin: -4px -2px; }
+#everyone b { display: block; font-weight: 650; line-height: 1.15; }
+#everyone small { display: block; font-size: 12px; font-weight: 550; line-height: 1.2; color: var(--mood-ink); }
+#gear { display: flex; align-items: center; height: 36px; border-radius: 18px; color: var(--ink); }
 #gear:is(:hover, :focus-visible) { background: var(--paper); }
 #gear span { display: none; padding-right: 14px; font-weight: 650; }
 #gear:is(:hover, :focus-visible) span { display: block; }
@@ -161,22 +167,15 @@ body:not([data-mode="paused"]) #how { display: none; }
 #bar > * { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 6px; background: var(--paper); font-weight: 650; white-space: nowrap; }
 #bar > button:hover { background: #fff; }
 /* Two keys that belong together, each with its own word to click. */
-#bar .pair { gap: 0; padding: 0 6px 0 8px; color: var(--quiet); }
-#bar .pair kbd { margin-right: 4px; cursor: pointer; }
-#bar .pair button { align-self: stretch; padding: 0 6px; color: var(--ink); font-weight: 650; }
-#bar .pair button:hover { text-decoration: underline; }
-#bar .people img { width: 34px; height: 34px; margin: -4px -2px; }
-#bar .people b { display: block; font-weight: 650; line-height: 1.15; }
-#bar .people small { display: block; font-size: 12px; font-weight: 550; line-height: 1.2; color: var(--mood-ink); }
 
 #bar [aria-pressed="true"], #bar [aria-pressed="true"]:hover { background: var(--ink); color: #fff; }
 #bar .mic[aria-pressed="true"], #keys.live span { background: #c23c1c; }
 #bar .voice.on { background: var(--ink); color: #fff; }
 
-/* A conversation: what they say in a bubble, your line under it, and the two ways out where the bar was. */
+/* A conversation: what they say in a bubble, and your line under it. */
 #panel {
   --wide: min(760px, 100vw - 28px);
-  position: fixed; left: 0; right: 0; bottom: 66px; width: var(--wide); margin: 0 auto;
+  position: fixed; left: 0; right: 0; bottom: 14px; width: var(--wide); margin: 0 auto;
   display: grid; gap: 8px; outline: none; line-height: 1.4;
 }
 #panel .bubble { position: relative; padding-top: 14px; }
@@ -209,6 +208,11 @@ body:not([data-mode="paused"]) #how { display: none; }
 #panel .know:has(.facts:empty) { grid-template-columns: 1fr; }
 #panel .facts:empty { display: none; }
 #panel .prompt { max-height: 132px; padding: 9px 14px; overflow-y: auto; border-radius: 14px; background: #e5edea; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+#panel .shown { display: flex; align-items: center; gap: 14px; width: fit-content; max-width: 100%; padding: 6px 20px 6px 6px; border-radius: 16px; background: #e5edea; }
+#panel .shown:hover { background: #d6e3de; }
+#panel .shown img { flex: none; width: 104px; height: 74px; border-radius: 11px; background: #fff; object-fit: cover; object-position: top; }
+#panel .shown b { display: block; font-weight: 700; font-size: 16px; }
+#panel .shown small { font-size: 14px; color: var(--finished-ink); font-weight: 650; }
 #panel .options { display: flex; flex-wrap: wrap; gap: 6px; }
 #panel .options button { padding: 9px 16px 10px; border-radius: 20px; background: var(--mood-ink); color: #fff; font-weight: 650; }
 #panel .options button:hover { filter: brightness(1.15); }
@@ -258,21 +262,24 @@ body:not([data-mode="paused"]) #how { display: none; }
 .steps i[data-state="doing"] { background: var(--mood); }
 #panel .steps i { width: 18px; }
 
-[data-mode="talking"] #bar { left: 0; right: 0; width: min(760px, 100vw - 28px); max-width: none; margin: 0 auto; justify-content: end; }
 
 /* What you can have in your paws, as slots in a game's hotbar: the key in the corner, the thing, its name, and a bright frame while it's out. */
-.slot { position: fixed; left: -39px; top: -37px; width: 78px; height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 3px; padding: 0 0 6px; border-radius: 8px; background: var(--paper); box-shadow: inset 0 0 0 2px var(--line); font-size: 12px; font-weight: 650; line-height: 15px; cursor: pointer; user-select: none; transition: transform 0.24s cubic-bezier(0.4, 0, 0.2, 1); }
+.slot, .slot button { display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 3px; padding: 0 0 6px; border-radius: 8px; }
+.slot { position: fixed; left: -39px; top: -37px; width: 78px; height: 74px; background: var(--paper); box-shadow: inset 0 0 0 2px var(--line); font-size: 12px; font-weight: 650; line-height: 15px; cursor: pointer; user-select: none; transition: transform 0.24s cubic-bezier(0.4, 0, 0.2, 1); }
 .slot svg { width: 34px; height: 41px; margin-left: 14px; transition: translate 0.16s; }
-.slot:hover { background: #fff; }
-.slot:hover svg { translate: 0 -2px; }
+#staff { left: -64px; width: 128px; flex-direction: row; align-items: stretch; gap: 0; padding: 0; }
+.slot button { position: relative; flex: 1; font-weight: 650; }
+.slot button + button::before { content: ""; position: absolute; left: -1px; top: 10px; bottom: 10px; width: 2px; background: var(--line); }
+.slot:not(#staff):hover, .slot button:hover { background: #fff; }
+.slot:not(#staff):hover svg, .slot button:hover svg { translate: 0 -2px; }
 .slot kbd { position: absolute; left: 6px; top: 6px; }
 .slot[aria-pressed="true"], .wheeling #react { background: var(--ink); color: #fff; box-shadow: 0 0 0 3px var(--held); }
-body:is([data-mode="people"], [data-mode="map"], [data-mode="menu"], [data-mode="settings"], [data-mode="talking"]) .slot { visibility: hidden; }
+body:is([data-mode="show"], [data-mode="people"], [data-mode="map"], [data-mode="menu"], [data-mode="settings"], [data-mode="talking"]) .slot { visibility: hidden; }
 
 /* The reaction wheel, the dial of an old office phone. Its own middle is at 0, 0. */
 #wheel { position: fixed; z-index: 4; left: 0; top: 0; width: 0; height: 0; transition: transform 0.42s cubic-bezier(0.2, 1.25, 0.35, 1); }
 #wheel:not(.open) { transition: transform 0.24s cubic-bezier(0.4, 0, 0.2, 1); }
-body:is([data-mode="people"], [data-mode="map"], [data-mode="menu"], [data-mode="settings"]) #wheel { visibility: hidden; }
+body:is([data-mode="show"], [data-mode="people"], [data-mode="map"], [data-mode="menu"], [data-mode="settings"]) #wheel { visibility: hidden; }
 #wheel svg { position: absolute; left: -250px; top: -250px; width: 500px; height: 500px; overflow: visible; pointer-events: none; }
 #wheel.open > svg:first-child { filter: drop-shadow(0 10px 18px rgb(10 30 29 / 0.4)); }
 #wheel .plate { stroke: #0f2a28; stroke-width: 3; }
@@ -281,7 +288,7 @@ body:is([data-mode="people"], [data-mode="map"], [data-mode="menu"], [data-mode=
 #wheel .wedge circle { fill: var(--color); stroke: #0f2a28; stroke-width: 4; transition: fill 0.12s, stroke 0.12s; }
 #wheel:not(.open) .wedge circle { fill: color-mix(in oklab, var(--color), #fff 42%); stroke-width: 0; }
 #wheel .face { opacity: 0; transition: opacity 0.12s; }
-#wheel .face text { font-weight: 750; font-size: 15.5px; font-stretch: 80%; fill: var(--ink); }
+#wheel .face text { font-weight: 750; font-size: 14.5px; font-stretch: 80%; fill: var(--ink); }
 #wheel .needle { opacity: 0; fill: var(--held); }
 #wheel .hole { position: absolute; left: -106px; top: -106px; width: 212px; height: 212px; display: grid; align-content: center; justify-items: center; gap: 7px; padding: 20px; text-align: center; text-wrap: balance; opacity: 0; pointer-events: none; }
 #wheel .hole b { font-size: 21px; font-weight: 750; line-height: 1.12; letter-spacing: -0.01em; }
@@ -312,8 +319,24 @@ body:not([data-mode="talking"]) #wheel .hub kbd { display: none; } /* it's on th
 .wheeling #how { display: none; }
 @media (prefers-reduced-motion: reduce) { .slot, .slot *, #wheel, #wheel * { transition: none !important; animation: none !important; } }
 
+/* What someone has on their monitor. It takes nearly all of the screen, because it's a whole page. */
+#show { position: fixed; z-index: 1; inset: 0 0 60px; margin: auto; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); width: min(1280px, calc(100vw - 32px)); height: min(920px, calc(100% - 88px)); padding: 10px 14px 14px; border-radius: 28px; background: var(--paper); box-shadow: 0 18px 50px rgb(23 48 47 / 0.3); outline: none; }
+#show header { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; padding-left: 2px; }
+#show header img { width: 44px; height: 44px; margin-right: 8px; }
+#show h1 { flex: 1; overflow: hidden; font-size: 21px; font-weight: 700; font-stretch: 106%; white-space: nowrap; text-overflow: ellipsis; }
+#show header a { flex: none; width: 36px; height: 36px; border-radius: 50%; color: var(--quiet); }
+#show header a:hover { background: #e6eeea; color: var(--ink); }
+#show header svg { display: block; width: 20px; height: 20px; margin: 8px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#show .close { width: 36px; height: 36px; margin: 0; }
+#show .close::before, #show .close::after { left: 11px; top: 17px; }
+#show .exhibit { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; overflow: auto; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+#show iframe { width: 100%; height: 100%; border: 0; }
+#show .exhibit img { max-width: 100%; max-height: 100%; margin: auto; }
+/* They're behind it, and what they say isn't. */
+[data-mode="show"] #chatter { z-index: 2; }
+
 /* Everyone, whoever needs you on top. */
-#people { position: fixed; z-index: 1; inset: 0 0 60px; margin: auto; width: min(620px, calc(100vw - 48px)); height: fit-content; max-height: calc(100vh - 150px); overflow: auto; padding: 20px 16px 18px; border-radius: 32px; background: var(--paper); box-shadow: 0 18px 50px rgb(23 48 47 / 0.22); }
+#people { position: fixed; z-index: 1; inset: 60px 0 0; margin: auto; width: min(620px, calc(100vw - 48px)); height: fit-content; max-height: calc(100vh - 150px); overflow: auto; padding: 20px 16px 18px; border-radius: 32px; background: var(--paper); box-shadow: 0 18px 50px rgb(23 48 47 / 0.22); }
 #people header { display: flex; align-items: center; padding: 0 12px; }
 #people h1 { font-size: 24px; font-weight: 700; font-stretch: 106%; line-height: 1.15; }
 #people h2 { margin: 18px 12px 4px; font-size: 13px; font-weight: 650; color: var(--quiet); }
@@ -341,7 +364,7 @@ body:not([data-mode="talking"]) #wheel .hub kbd { display: none; } /* it's on th
 #travel .names span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Hire and fire. */
-#menu { position: fixed; z-index: 1; inset: 0 0 60px; margin: auto; width: fit-content; height: fit-content; max-width: calc(100vw - 48px); max-height: calc(100vh - 150px); overflow: auto; padding: 20px 24px 24px; border-radius: 32px; background: var(--paper); box-shadow: 0 18px 50px rgb(23 48 47 / 0.22); }
+#menu { position: fixed; z-index: 1; inset: 60px 0 0; margin: auto; width: fit-content; height: fit-content; max-width: calc(100vw - 48px); max-height: calc(100vh - 150px); overflow: auto; padding: 20px 24px 24px; border-radius: 32px; background: var(--paper); box-shadow: 0 18px 50px rgb(23 48 47 / 0.22); }
 #menu header { display: flex; align-items: center; gap: 10px; }
 #menu header img { width: 40px; height: 40px; margin: -4px 0; }
 #menu h1 { font-size: 24px; font-weight: 700; font-stretch: 106%; line-height: 1.15; }
@@ -370,7 +393,7 @@ body:not([data-mode="talking"]) #wheel .hub kbd { display: none; } /* it's on th
 #menu [type="submit"]:disabled { cursor: default; opacity: 0.4; }
 #menu .folder { grid-column: 1 / -1; min-height: 1.35em; padding-left: 18px; color: var(--quiet); overflow-wrap: anywhere; }
 
-#settings { position: fixed; z-index: 1; inset: 0 0 60px; margin: auto; width: min(400px, calc(100vw - 48px)); height: fit-content; padding: 20px 24px 24px; border-radius: 32px; background: var(--paper); box-shadow: 0 18px 50px rgb(23 48 47 / 0.22); }
+#settings { position: fixed; z-index: 1; inset: 60px 0 0; margin: auto; width: min(400px, calc(100vw - 48px)); height: fit-content; padding: 20px 24px 24px; border-radius: 32px; background: var(--paper); box-shadow: 0 18px 50px rgb(23 48 47 / 0.22); }
 #settings header { display: flex; align-items: center; }
 #settings h1 { font-size: 24px; font-weight: 700; font-stretch: 106%; line-height: 1.15; }
 #settings p { margin-top: 8px; color: var(--quiet); }
@@ -390,19 +413,17 @@ body:not([data-mode="talking"]) #wheel .hub kbd { display: none; } /* it's on th
 /* Phones and tablets. */
 @media (pointer: fine) { .finger { display: none !important; } }
 @media (pointer: coarse) {
-  .mouse, #aim, #gear kbd, #bar kbd, .card kbd, #panel kbd, .hub kbd, .slot kbd, .row kbd, #unfold kbd, #travel kbd { display: none !important; }
+  .mouse, #aim, #topleft kbd, #bar kbd, .card kbd, #panel kbd, .hub kbd, .slot kbd, .row kbd, #unfold kbd, #travel kbd { display: none !important; }
   #world { touch-action: none; }
   #bar > button { padding: 9px 12px; }
-  #bar .pair button { padding: 9px 8px; }
-  #bar .people { padding: 6px 12px 6px 8px; }
-  #panel textarea, #menu input { font-size: 16px; } /* any smaller and iOS zooms in */
+    #panel textarea, #menu input { font-size: 16px; } /* any smaller and iOS zooms in */
 }
 @media (max-width: 700px) {
   .spectrum, #panel .spectrum { width: 120px; }
-  #how { width: max-content; padding: 14px 20px 16px; }
+  #topleft { flex-direction: column; align-items: start; }
+  #how { bottom: 146px; width: max-content; padding: 14px 20px 16px; }
   #bar { left: 8px; right: 8px; bottom: 8px; flex-wrap: wrap-reverse; }
-  #panel { --wide: calc(100vw - 16px); bottom: 64px; }
-  [data-mode="talking"] #bar { width: calc(100vw - 16px); }
+  #panel { --wide: calc(100vw - 16px); bottom: 8px; }
   #panel .bubble > header:has(b) span:not(.role) { display: none; }
   #panel .words { max-height: 42vh; padding: 24px 20px 14px; }
   #panel h1 { font-size: 21px; }
@@ -411,6 +432,7 @@ body:not([data-mode="talking"]) #wheel .hub kbd { display: none; } /* it's on th
   #panel .steps { display: none; }
   #panel .know:has(.prompt) { grid-template-columns: 1fr; }
   #panel .words:has(.prompt) { max-height: 58vh; } /* a Yes must never be all you see */
+  #show { width: calc(100vw - 16px); height: calc(100% - 76px); padding: 8px 8px 10px; border-radius: 24px; }
   #people { padding: 16px 8px; border-radius: 26px; }
   #people .row kbd { display: none; }
   #people .row { grid-template-columns: 44px 1fr auto; padding: 6px 8px; }
