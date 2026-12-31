@@ -815,7 +815,7 @@ function frame(ms: number) {
   keys.style.top = mic ? "50%" : `${Math.round(bubble ? Math.max(8, bubble.y + bubble.h + 6) : canvas.clientHeight / 2 + 26)}px`;
   chatter.frame(dt, viewer.open ? [] : seen, free());
   spectrum.draw(ms / 1000, dt, still.matches);
-  if (spectrum.voice) attention.hear(loudness(spectrum.voice, samples), dt);
+  if (spectrum.voice && !still.matches) attention.hear(loudness(spectrum.voice, samples), dt);
   const engaged = picked ?? viewer.paneId ?? (aimed && world.distanceTo(aimed, player.camera) < HELLO ? aimed : null);
   const mannerOf = (paneId: string) => chatter.mannerOf(paneId) ?? (hears.includes(paneId) ? "listening" : paneId === engaged ? "attending" : null);
   // With reduced motion everyone holds one pose, already settled.
