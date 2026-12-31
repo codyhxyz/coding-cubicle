@@ -50,8 +50,6 @@ const tag = $("radio");
 const keys = $("keys");
 
 const START: View = { x: ELEVATOR.x, z: ELEVATOR.z - 1, yaw: 0, pitch: -0.03 };
-/** This close, someone you look at looks up. */
-const HELLO = 3.6;
 const CALM_FPS = 30;
 
 /** You've walked here before, so you know how. Then the card with all the keys never comes back, only the line that says to click. */
@@ -836,8 +834,8 @@ function frame(ms: number) {
   keys.style.top = mic ? "50%" : `${Math.round(bubble ? Math.max(8, bubble.y + bubble.h + 6) : canvas.clientHeight / 2 + 26)}px`;
   spectrum.draw(dt);
   if (spectrum.voice && !still.matches) attention.hear(loudness(spectrum.voice, samples), dt);
-  const engaged = picked ?? viewer.paneId ?? (aimed && world.distanceTo(aimed, player.camera) < HELLO ? aimed : null);
-  const mannerOf = (paneId: string) => chatter.mannerOf(paneId) ?? (hears.includes(paneId) ? "listening" : paneId === engaged ? "attending" : null);
+  // Whoever is near looks up by themselves; see gaze.ts. This is who you talk to.
+  const mannerOf = (paneId: string) => chatter.mannerOf(paneId) ?? (hears.includes(paneId) ? "listening" : paneId === picked ? "attending" : null);
   player.breathe(dt);
   // With reduced motion everyone holds one pose, already settled.
   world.draw(still.matches ? 1 : ms / 1000, still.matches ? 9 : dt, player.camera, mannerOf, attention, still.matches, onFoot() && !grab.busy && !hands.busy);
@@ -855,25 +853,18 @@ const complain = (message: string | null) => {
 /** When the office this page came from opened, and whether another has taken its place since. */
 let opened = "";
 let outdated = false;
-let events: EventSource;
+const events = new EventSource("/events");
 /** Right away, unless it's just restarting. */
 async function officeOpen() {
   while (events.readyState !== EventSource.OPEN) await new Promise((later) => setTimeout(later, 100));
 }
-function follow() {
-  events = new EventSource("/events");
-  events.onmessage = ({ data }) => arrive(JSON.parse(data));
-  events.addEventListener("opened", ({ data }) => {
-    opened ||= data;
-    outdated = data !== opened;
-  });
-  events.addEventListener("news", ({ data }) => say(JSON.parse(data)));
-  events.onerror = () => {
-    complain("The bridge stopped, so this place is out of date. Run bun start in coding-cubicle.");
-    if (events.readyState === EventSource.CLOSED) setTimeout(follow, 1000); // a tunnel says so itself, and then the browser doesn't try again
-  };
-}
-follow();
+events.onmessage = ({ data }) => arrive(JSON.parse(data));
+events.addEventListener("opened", ({ data }) => {
+  opened ||= data;
+  outdated = data !== opened;
+});
+events.addEventListener("news", ({ data }) => say(JSON.parse(data)));
+events.onerror = () => complain("The bridge stopped, so this place is out of date. Run bun start in coding-cubicle.");
 
 function arrive(update: Town) {
   complain(update.error);

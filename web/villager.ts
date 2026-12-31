@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Activity, Mood } from "../bridge/types.ts";
 import { chance, type Attention } from "./attention.ts";
 import { armShape, bodyShape, FACE_GRID, FACES, faceShape, headShape, lookOf, paintFace, tailShape, type Face } from "./animals.ts";
+import { Gaze } from "./gaze.ts";
 import { chair, DESK_TOP } from "./office.ts";
 import { both, merge, piece, picture, shapes, solid, type Cast, type Part, type Vec } from "./kit.ts";
 import { PUFF } from "./poof.ts";
@@ -9,7 +10,7 @@ import { PUFF } from "./poof.ts";
 /**
  * One villager at their desk. Shape says who they are and never changes;
  * pose says what they're doing and is only ever driven by a real signal.
- * They mind their own work: the only one who ever turns to you is the one you're talking to.
+ * They mind their own work until you're near or talk to them; see gaze.ts.
  * They never walk. Whoever has to be somewhere else goes up in a poof here and comes out of one there.
  */
 
@@ -144,8 +145,11 @@ export class Villager {
   /** You're moving their desk, with them at it. */
   carried = false;
   private readonly phase: number;
+  private readonly gaze = new Gaze();
   /** How far down a nod has their head now. */
   private nod = 0;
+  /** How far their head is turned to you, past where the chair has them. */
+  private glance = 0;
   private readonly toYou = new THREE.Vector3();
   /** Where they are and where they should be. Null is their chair. */
   private at: Stand | null = null;
@@ -305,7 +309,7 @@ export class Villager {
     this.here = THREE.MathUtils.clamp(this.here + (off ? -dt / OUT : dt / IN), 0, 1);
     if (!off || this.leaving || this.here > 0) return;
     this.at = this.bound;
-    this.body.rotation.y = this.ahead;
+    this.gaze.face(this.ahead);
     this.dress();
     this.burst();
   }
@@ -331,18 +335,24 @@ export class Villager {
     this.body.position.copy(this.spot());
     this.body.scale.setScalar(Math.max(0.001, swell(this.here)));
     this.root.worldToLocal(this.toYou.copy(you)).sub(this.body.position);
-    // Measured from the desk round to the desk again, so walking behind them never spins them the long way.
-    const behind = this.at ? this.ahead : Math.PI;
-    const facing = behind + wrapAngle(Math.atan2(this.toYou.x, this.toYou.z) - behind);
-    const pose = this.doomed ? this.dreading(t, facing) : this.carried && !this.at ? this.riding(t) : manner ? this.talking(t, facing, manner) : this.at ? this.speaking(t) : this.treat || this.dancing ? this.having(t) : this.pose(t);
-    if (this.dancing && !manner && !this.at) this.body.position.y += Math.abs(Math.sin(t * 5.2)) * 0.09;
+    const facing = Math.atan2(this.toYou.x, this.toYou.z);
+    // You being there is no reason to stop having fun. You saying something is.
+    const fun = !this.at && (this.treat !== null || this.dancing) && (!manner || manner === "attending");
+    const riding = this.carried && !this.at;
+    const pose = this.doomed ? this.dreading(t, facing) : riding ? this.riding(t) : fun ? this.having(t, manner && this.treat ? facing : 0) : manner ? this.talking(t, facing, manner) : this.at ? this.speaking(t) : this.pose(t);
+    if (this.dancing && fun) this.body.position.y += Math.abs(Math.sin(t * 5.2)) * 0.09;
 
     const k = 1 - Math.exp(-dt * 9);
     const ease = (euler: THREE.Euler, [x, y, z]: Vec) => euler.set(euler.x + (x - euler.x) * k, euler.y + (y - euler.y) * k, euler.z + (z - euler.z) * k);
-    ease(this.body.rotation, [pose.lean, pose.turn, 0]);
+    const { chair, head } = this.doomed || (manner && !riding && !(fun && !this.treat)) ? this.gaze.follow(pose.turn, dt) : this.gaze.settle(pose.turn, dt, fun ? 14 : undefined);
+    ease(this.body.rotation, [pose.lean, chair, 0]);
+    this.body.rotation.y = chair;
     // A nod comes on top. Eased along with the rest, a quick one would hardly show.
     this.head.rotation.x -= this.nod;
+    this.head.rotation.y -= this.glance;
     ease(this.head.rotation, pose.head);
+    this.glance = head;
+    this.head.rotation.y += head;
     const heard = manner === "listening" && attention ? attention.nod(this.look) : null;
     this.nod = heard ? heard.down : this.nod * Math.exp(-dt * 10);
     this.head.rotation.x += this.nod;
@@ -442,12 +452,12 @@ export class Villager {
     return { ...this.rest(t), lean: -0.06, head: [-0.1, 0, Math.sin(t * 5) * 0.08], right: [0, 0, -2.5 + Math.sin(t * 9) * 0.18], left: [0, 0, 2.5 + Math.sin(t * 8) * 0.18], tail: Math.sin(t * 9) * 0.3, face: "happy" };
   }
 
-  /** Fun. Whoever needs you keeps their hand up, or you'd never know. */
-  private having(t: number): Pose {
-    const p: Pose = { ...this.rest(t), face: "happy", tail: Math.sin(t * 9) * 0.3 };
+  /** Fun, and at whoever brought it. Whoever needs you keeps their hand up, or you'd never know. */
+  private having(t: number, turn: number): Pose {
+    const p: Pose = { ...this.rest(t), turn, face: "happy", tail: Math.sin(t * 9) * 0.3 };
     if (this.mood === "asking" || this.mood === "blocked") return { ...this.pose(t), left: [0, 0, 0.6 + Math.sin(t * 5.2) * 0.4], tail: p.tail };
     if (this.treat?.how === "stretch") return { ...p, face: "asleep", lean: -0.12, head: [-0.25, 0, Math.sin(t * 1.4) * 0.22], right: [0, 0, -2.95], left: [0, 0, 2.95] };
-    if (this.treat) return this.riding(t);
+    if (this.treat) return { ...this.riding(t), turn };
     const beat = Math.sin(t * 5.2);
     return [
       { ...p, turn: beat * 0.5, head: [0, 0, beat * 0.2] as Vec, right: [0, 0, -2.2 - beat * 0.6] as Vec, left: [0, 0, 2.2 - beat * 0.6] as Vec },
