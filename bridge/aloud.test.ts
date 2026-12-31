@@ -2,12 +2,15 @@ import { expect, test } from "bun:test";
 import { appendFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { aloud, sentenceOf, unasked } from "./aloud.ts";
+import { sentenceOf, unasked, worded } from "./aloud.ts";
 import { Transcript } from "./transcript.ts";
 
+const aloud = (text: string) => worded(text, { aloud: true }, "");
+
 test("what you said comes back without the request", () => {
-  expect(unasked(aloud("make it blue"))).toEqual({ text: "make it blue", aloud: true });
-  expect(unasked("make it blue")).toEqual({ text: "make it blue", aloud: false });
+  expect(unasked(aloud("make it blue"))).toEqual({ text: "make it blue", owed: true });
+  expect(unasked(worded("Show me", { show: true }, "bun /a (b)/show.ts http://localhost:1"))).toEqual({ text: "Show me", owed: true });
+  expect(unasked("make it blue")).toEqual({ text: "make it blue", owed: false });
 });
 
 test("one sentence, whatever they write", () => {

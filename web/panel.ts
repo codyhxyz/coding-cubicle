@@ -5,6 +5,8 @@ import { briefOf, comingOf, cross, el, failureOf, goalOf, letter, lineFor, own, 
 type Handlers = {
   close: () => void;
   say: (text: string) => void;
+  /** Up close, at what they have on their monitor. */
+  look: (paneId: string) => void;
   /** For as long as the button is down. */
   talk: (event: PointerEvent) => void;
 };
@@ -220,7 +222,7 @@ export class Panel {
 
   /** Their side of it: the one thing they want and what you have to know, or, turned over, what was really said. */
   private says(worker: Worker, section: Section, portrait: string, turn: () => void) {
-    const { paneId, digest, helpers, lastSaid, lastPrompt, mood, prompt } = worker;
+    const { paneId, digest, helpers, lastSaid, lastPrompt, mood, prompt, shown } = worker;
     const { ask, facts, heldUp } = briefOf(worker);
     const coming = comingOf(worker);
     const failure = failureOf(worker);
@@ -256,6 +258,8 @@ export class Panel {
           ...(helpers.length ? [el("p", {}, `${helpers.length} ${helpers.length > 1 ? "helpers" : "helper"} at work`)] : []),
           ...(mood === "working" && lastPrompt ? [el("p", { className: "short" }, el("b", {}, "You said "), lastPrompt)] : []),
         ]),
+        ...(shown ? [el("button", { type: "button", className: "shown", onclick: () => this.on.look(paneId) },
+          el("img", { src: `/shown/${shown.id}/still`, alt: "" }), el("span", {}, el("b", {}, shown.title), el("small", {}, shown.seen ? "Look again" : "Look at it")))] : []),
         ...this.options(worker)),
       el("div", { className: "tools" },
         ...(more ? [turner] : []),

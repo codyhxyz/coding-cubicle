@@ -1,6 +1,7 @@
 import { Seating } from "../bridge/seating.ts";
+import type { Manner } from "../bridge/aloud.ts";
 import type { Opening } from "../bridge/staff.ts";
-import { OFFICE as GENERAL, type Address, type Reception, type Town, type Usage, type Vitals, type Worker } from "../bridge/types.ts";
+import { OFFICE as GENERAL, type Address, type Reception, type Shown, type Town, type Usage, type Vitals, type Worker } from "../bridge/types.ts";
 import { totalOf } from "../bridge/usage.ts";
 import { digestOf, OFFICE } from "./office.ts";
 
@@ -29,6 +30,7 @@ export function invent(changed: () => void) {
         lastPrompt: hire.asked ?? "",
         lastSaid: hire.said ?? "",
         spoken: null,
+        shown: null,
         since: Date.now() - hire.quiet * 60_000,
         helpers: hire.helpers ?? [],
       };
@@ -50,8 +52,14 @@ export function invent(changed: () => void) {
   /** Whoever you talk to gets back to work on what you said. */
   const SAY = ["Got it, starting on that now.", "Oh, good idea. Give me a minute.", "Sure, I'll do that first and then show you.", "On it!"];
   let replies = 0;
-  const hear = (paneId: string, said: string, aloud = false) => {
-    if (aloud) setTimeout(() => {
+  const hear = (paneId: string, said: string, { aloud, show }: Manner = {}) => {
+    if (show) setTimeout(() => {
+      const maker = town.workers.find((w) => w.paneId === paneId);
+      if (!maker) return;
+      Object.assign(maker, { mood: "finished", since: Date.now(), digest: { ...maker.digest!, needs: "check", ask: "Round up, or leave the eggs as they are?", heldUp: "" }, shown: { id: `eggs-${++replies}`, title: "What happens to the eggs?", kind: "page", seen: false } satisfies Shown });
+      changed();
+    }, 6000);
+    if (aloud || show) setTimeout(() => {
       const speaker = town.workers.find((w) => w.paneId === paneId);
       if (!speaker) return;
       speaker.spoken = { id: String(++replies), text: SAY[replies % SAY.length]! };
@@ -85,17 +93,22 @@ export function invent(changed: () => void) {
     const paneId = `hire:${++hired}`;
     change([...town.workers, {
       paneId, sectionId: sectionId ?? (role === "manager" ? GENERAL : name!), area: 0, desk: 0, look: 0, role, hostsOffice: false, agent: "claude",
-      mood: "resting", activity: "think", prompt: null, digest: null, digestError: null, reading: false, lastPrompt: "", lastSaid: "", spoken: null, since: null, helpers: [],
+      mood: "resting", activity: "think", prompt: null, digest: null, digestError: null, reading: false, lastPrompt: "", lastSaid: "", spoken: null, shown: null, since: null, helpers: [],
     }]);
     return { paneId };
   };
 
   /** What the page asks the bridge, and how this office answers. */
   const answers: Record<string, (body: any) => object> = {
-    "/tell": ({ paneId, text, aloud }) => hear(paneId, text, aloud),
-    "/answer": ({ paneId, label, typed }) => hear(paneId, typed ?? label),
+    "/tell": ({ paneId, text, ...manner }) => hear(paneId, text, manner),
+    "/answer": ({ paneId, label, typed, show }) => hear(paneId, typed ?? label, { show }),
+    "/seen": ({ id }) => {
+      for (const { shown } of town.workers) if (shown?.id === id) shown!.seen = true;
+      changed();
+      return {};
+    },
     "/address": ({ to, text, aloud }: Address): Reception => {
-      to!.forEach((paneId) => hear(paneId, text, aloud));
+      to!.forEach((paneId) => hear(paneId, text, { aloud }));
       return { heard: to!.length, missed: 0, why: "" };
     },
     "/talking": () => ({}),

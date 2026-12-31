@@ -1,13 +1,25 @@
-/** What you say out loud goes to an agent with a request to say something back, which is what pops up over their head. */
+/** What goes along with your words when an agent has to do more with them than read: say something back, which pops up over their head, or put something on their monitor. */
 
 const NOTE = "(Said out loud, standing at your desk, and written down by speech recognition, so a word may be off. Begin with one short spoken sentence back, 12 words at most, plain words, no Markdown: it shows in a speech bubble over your head, and it's how they know you understood. Send it before you use any tool. Then carry on as you normally would.)";
+/** With the command in the middle of it, which depends on where the office is. */
+const SHOW = [
+  "(They're at your desk and want to look at it, not read about it. Begin with one short spoken sentence back, 12 words at most, plain words, no Markdown: it shows in a speech bubble over your head. Then make whatever shows best what you've done, found or mean: a page that makes it clear at a glance or lets them try it, or a screenshot of the real thing. It has to be one file, a self-contained .html page or a picture, made somewhere temporary instead of in the project. A page opens in a window of about 1200 by 800 pixels. Put it on the monitor on your desk with: ",
+  ' <file> "What it is, in a few words". They open it there, so don\'t describe it all again in your reply.)',
+] as const;
 /** Long enough for a sentence that ran on. */
 const LONGEST = 140;
 
-export const aloud = (text: string) => `${text}\n\n${NOTE}`;
+export type Manner = { aloud?: boolean; show?: boolean };
+/** `show` is the command that puts something on their monitor. */
+export const worded = (text: string, manner: Manner, show: string) =>
+  [text, ...(manner.aloud ? [NOTE] : []), ...(manner.show ? [SHOW.join(show)] : [])].join("\n\n");
 
-/** What you said, without the request. */
-export const unasked = (text: string) => ({ text: text.replace(NOTE, "").trim(), aloud: text.includes(NOTE) });
+/** What you said, without the request, and whether they owe you a sentence. */
+export function unasked(message: string) {
+  const [from, to] = [message.indexOf(SHOW[0]), message.lastIndexOf(SHOW[1])];
+  const text = (from < 0 || to < from ? message : message.slice(0, from) + message.slice(to + SHOW[1].length)).replace(NOTE, "").trim();
+  return { text, owed: text !== message.trim() };
+}
 
 /** The one sentence, also when they wrote more than that. */
 export function sentenceOf(text: string) {

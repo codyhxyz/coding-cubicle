@@ -46,7 +46,7 @@ body:not([data-mode="walking"]) #aim { display: none; }
 
 /* The office from above, in the other corner, and along its edge what opens the large one. */
 #corner { position: fixed; right: 14px; top: 14px; display: grid; overflow: hidden; border-radius: 8px; background: var(--paper); box-shadow: 0 4px 16px rgb(23 48 47 / 0.18); }
-[data-mode="map"] :is(#corner, #topleft) { visibility: hidden; }
+:is([data-mode="map"], [data-mode="show"]) :is(#corner, #topleft) { visibility: hidden; }
 #unfold { display: flex; align-items: center; gap: 6px; padding: 1px 8px 6px 6px; font-weight: 650; }
 #unfold:hover { text-decoration: underline; }
 #unfold:focus-visible { outline-offset: -2px; }
@@ -208,6 +208,11 @@ body:not([data-mode="paused"]) #how { display: none; }
 #panel .know:has(.facts:empty) { grid-template-columns: 1fr; }
 #panel .facts:empty { display: none; }
 #panel .prompt { max-height: 132px; padding: 9px 14px; overflow-y: auto; border-radius: 14px; background: #e5edea; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+#panel .shown { display: flex; align-items: center; gap: 14px; width: fit-content; max-width: 100%; padding: 6px 20px 6px 6px; border-radius: 16px; background: #e5edea; }
+#panel .shown:hover { background: #d6e3de; }
+#panel .shown img { flex: none; width: 104px; height: 74px; border-radius: 11px; background: #fff; object-fit: cover; object-position: top; }
+#panel .shown b { display: block; font-weight: 700; font-size: 16px; }
+#panel .shown small { font-size: 14px; color: var(--finished-ink); font-weight: 650; }
 #panel .options { display: flex; flex-wrap: wrap; gap: 6px; }
 #panel .options button { padding: 9px 16px 10px; border-radius: 20px; background: var(--mood-ink); color: #fff; font-weight: 650; }
 #panel .options button:hover { filter: brightness(1.15); }
@@ -269,12 +274,12 @@ body:not([data-mode="paused"]) #how { display: none; }
 .slot:not(#staff):hover svg, .slot button:hover svg { translate: 0 -2px; }
 .slot kbd { position: absolute; left: 6px; top: 6px; }
 .slot[aria-pressed="true"], .wheeling #react { background: var(--ink); color: #fff; box-shadow: 0 0 0 3px var(--held); }
-body:is([data-mode="people"], [data-mode="map"], [data-mode="menu"], [data-mode="settings"], [data-mode="talking"]) .slot { visibility: hidden; }
+body:is([data-mode="show"], [data-mode="people"], [data-mode="map"], [data-mode="menu"], [data-mode="settings"], [data-mode="talking"]) .slot { visibility: hidden; }
 
 /* The reaction wheel, the dial of an old office phone. Its own middle is at 0, 0. */
 #wheel { position: fixed; z-index: 4; left: 0; top: 0; width: 0; height: 0; transition: transform 0.42s cubic-bezier(0.2, 1.25, 0.35, 1); }
 #wheel:not(.open) { transition: transform 0.24s cubic-bezier(0.4, 0, 0.2, 1); }
-body:is([data-mode="people"], [data-mode="map"], [data-mode="menu"], [data-mode="settings"]) #wheel { visibility: hidden; }
+body:is([data-mode="show"], [data-mode="people"], [data-mode="map"], [data-mode="menu"], [data-mode="settings"]) #wheel { visibility: hidden; }
 #wheel svg { position: absolute; left: -250px; top: -250px; width: 500px; height: 500px; overflow: visible; pointer-events: none; }
 #wheel.open > svg:first-child { filter: drop-shadow(0 10px 18px rgb(10 30 29 / 0.4)); }
 #wheel .plate { stroke: #0f2a28; stroke-width: 3; }
@@ -283,7 +288,7 @@ body:is([data-mode="people"], [data-mode="map"], [data-mode="menu"], [data-mode=
 #wheel .wedge circle { fill: var(--color); stroke: #0f2a28; stroke-width: 4; transition: fill 0.12s, stroke 0.12s; }
 #wheel:not(.open) .wedge circle { fill: color-mix(in oklab, var(--color), #fff 42%); stroke-width: 0; }
 #wheel .face { opacity: 0; transition: opacity 0.12s; }
-#wheel .face text { font-weight: 750; font-size: 15.5px; font-stretch: 80%; fill: var(--ink); }
+#wheel .face text { font-weight: 750; font-size: 14.5px; font-stretch: 80%; fill: var(--ink); }
 #wheel .needle { opacity: 0; fill: var(--held); }
 #wheel .hole { position: absolute; left: -106px; top: -106px; width: 212px; height: 212px; display: grid; align-content: center; justify-items: center; gap: 7px; padding: 20px; text-align: center; text-wrap: balance; opacity: 0; pointer-events: none; }
 #wheel .hole b { font-size: 21px; font-weight: 750; line-height: 1.12; letter-spacing: -0.01em; }
@@ -313,6 +318,22 @@ body:not([data-mode="talking"]) #wheel .hub kbd { display: none; } /* it's on th
 .wheeling :is(#labels, #aim, #keys) { opacity: 0; }
 .wheeling #how { display: none; }
 @media (prefers-reduced-motion: reduce) { .slot, .slot *, #wheel, #wheel * { transition: none !important; animation: none !important; } }
+
+/* What someone has on their monitor. It takes nearly all of the screen, because it's a whole page. */
+#show { position: fixed; z-index: 1; inset: 0 0 60px; margin: auto; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); width: min(1280px, calc(100vw - 32px)); height: min(920px, calc(100% - 88px)); padding: 10px 14px 14px; border-radius: 28px; background: var(--paper); box-shadow: 0 18px 50px rgb(23 48 47 / 0.3); outline: none; }
+#show header { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; padding-left: 2px; }
+#show header img { width: 44px; height: 44px; margin-right: 8px; }
+#show h1 { flex: 1; overflow: hidden; font-size: 21px; font-weight: 700; font-stretch: 106%; white-space: nowrap; text-overflow: ellipsis; }
+#show header a { flex: none; width: 36px; height: 36px; border-radius: 50%; color: var(--quiet); }
+#show header a:hover { background: #e6eeea; color: var(--ink); }
+#show header svg { display: block; width: 20px; height: 20px; margin: 8px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#show .close { width: 36px; height: 36px; margin: 0; }
+#show .close::before, #show .close::after { left: 11px; top: 17px; }
+#show .exhibit { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; overflow: auto; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+#show iframe { width: 100%; height: 100%; border: 0; }
+#show .exhibit img { max-width: 100%; max-height: 100%; margin: auto; }
+/* They're behind it, and what they say isn't. */
+[data-mode="show"] #chatter { z-index: 2; }
 
 /* Everyone, whoever needs you on top. */
 #people { position: fixed; z-index: 1; inset: 60px 0 0; margin: auto; width: min(620px, calc(100vw - 48px)); height: fit-content; max-height: calc(100vh - 150px); overflow: auto; padding: 20px 16px 18px; border-radius: 32px; background: var(--paper); box-shadow: 0 18px 50px rgb(23 48 47 / 0.22); }
@@ -411,6 +432,7 @@ body:not([data-mode="talking"]) #wheel .hub kbd { display: none; } /* it's on th
   #panel .steps { display: none; }
   #panel .know:has(.prompt) { grid-template-columns: 1fr; }
   #panel .words:has(.prompt) { max-height: 58vh; } /* a Yes must never be all you see */
+  #show { width: calc(100vw - 16px); height: calc(100% - 76px); padding: 8px 8px 10px; border-radius: 24px; }
   #people { padding: 16px 8px; border-radius: 26px; }
   #people .row kbd { display: none; }
   #people .row { grid-template-columns: 44px 1fr auto; padding: 6px 8px; }

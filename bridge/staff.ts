@@ -77,11 +77,14 @@ async function startIn(pane_id: string, agent: object) {
   }
 }
 
-/** What a hire is told: their job, if they manage, and how to talk to everyone. Written out each time, because the podium is wherever this office runs. */
+/** What puts something on the monitor of whoever runs it. */
+export const showOf = (office: string) => `bun ${join(import.meta.dir, "show.ts")} ${office}`;
+
+/** What a hire is told: their job, if they manage, how to talk to everyone and how to show you something. Written out each time, because the podium is wherever this office runs. */
 async function brief(job: string | null, office: string): Promise<string> {
-  const parts = await Promise.all([...(job ? [job] : []), "podium"].map((part) => Bun.file(join(ROLES, `${part}.md`)).text()));
+  const parts = await Promise.all([...(job ? [job] : []), "podium", "show"].map((part) => Bun.file(join(ROLES, `${part}.md`)).text()));
   const path = join(BRIEFS, `${job ?? "employee"}.md`);
-  await Bun.write(path, parts.join("\n").replaceAll("{podium}", `bun ${join(import.meta.dir, "podium.ts")} ${office}`));
+  await Bun.write(path, parts.join("\n").replaceAll("{podium}", `bun ${join(import.meta.dir, "podium.ts")} ${office}`).replaceAll("{show}", showOf(office)));
   return path;
 }
 

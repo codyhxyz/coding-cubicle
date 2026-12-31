@@ -1,20 +1,22 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import page from "../web/index.html";
-import { aloud } from "./aloud.ts";
+import { worded, type Manner } from "./aloud.ts";
 import { digestKey, writeDigest } from "./digest.ts";
+import { Exhibits } from "./exhibits.ts";
 import { openGate } from "./gate.ts";
 import { herdr, nameOf, snapshot, type HerdrAgent } from "./herdr.ts";
-import { answer, promptOf } from "./prompt.ts";
+import { answer, promptOf, type Answer } from "./prompt.ts";
 import type { Place } from "./layout.ts";
 import { Seating } from "./seating.ts";
-import { branchFor, fromPodium, hire, reviewRequest, roleOf, runsOffice, sectionOf, short, speakerOf, writePostMortem, type Opening } from "./staff.ts";
+import { branchFor, fromPodium, hire, reviewRequest, roleOf, runsOffice, sectionOf, short, showOf, speakerOf, writePostMortem, type Opening } from "./staff.ts";
 import { Transcript } from "./transcript.ts";
 import { Meter } from "./vitals.ts";
 import { transcribe } from "./voice.ts";
 import { OFFICE, type Address, type Digest, type Mood, type Prompt, type Reception, type Town, type Worker } from "./types.ts";
 
 const PORT = Number(process.env.PORT ?? 4747);
+const HOME = `http://localhost:${PORT}`;
 const HOSTS = [`localhost:${PORT}`, `127.0.0.1:${PORT}`];
 const TICK_MS = 1000;
 /** How often the clipboard is brought up to date, and how soon after you pick it up it has something on it. */
@@ -45,6 +47,8 @@ const seating = new Seating(savedSeating.homes, savedSeating.seats, savedSeating
 /** Without the ones from before digests had facts in them. */
 const savedDigests: Record<string, { key: string; digest: Digest }> = Object.fromEntries(
   Object.entries<{ key: string; digest: Digest }>(await load(DIGEST_FILE)).filter(([, { digest }]) => digest.facts));
+
+const exhibits = await Exhibits.open(join(DATA, "shown"));
 
 const desks = new Map<string, Desk>();
 type Listeners = Set<ReadableStreamDefaultController<string>>;
@@ -118,10 +122,11 @@ function startDigest(desk: Desk, agent: HerdrAgent, { key, working, prompt }: { 
     });
 }
 
-function moodOf(status: HerdrAgent["agent_status"], digest: Digest | null, reading: boolean): Mood {
+function moodOf(status: HerdrAgent["agent_status"], digest: Digest | null, reading: boolean, showing: boolean): Mood {
   if (status === "blocked" || status === "working" || status === "unknown") return status;
   if (reading) return "reading"; // or they'd still look the way they did before
   if (digest?.needs === "answer") return "asking";
+  if (showing) return "finished";
   if (status === "done" && digest?.needs !== "nothing") return "finished";
   return "resting";
 }
@@ -147,6 +152,7 @@ async function workerFor(agent: HerdrAgent, prompt: Prompt | null): Promise<Work
   const reading = desk ? refreshDigest(desk, agent, prompt?.text ?? "") : false;
   // herdr has nothing to go on for the first seconds after a hire.
   const settlingIn = agent.agent_status === "unknown" && agent.name && !transcript?.turns.length;
+  const shown = exhibits.of(agent.pane_id);
   return {
     paneId: agent.pane_id,
     sectionId: sectionOf(agent),
@@ -156,7 +162,7 @@ async function workerFor(agent: HerdrAgent, prompt: Prompt | null): Promise<Work
     desk: seat.desk,
     look: seat.look,
     agent: agent.agent,
-    mood: settlingIn ? "resting" : moodOf(agent.agent_status, desk?.digest ?? null, reading),
+    mood: settlingIn ? "resting" : moodOf(agent.agent_status, desk?.digest ?? null, reading, shown?.seen === false),
     activity: transcript?.activity ?? "think",
     prompt,
     digest: desk?.digest ?? null,
@@ -165,6 +171,7 @@ async function workerFor(agent: HerdrAgent, prompt: Prompt | null): Promise<Work
     lastPrompt: transcript?.last("user") ?? "",
     lastSaid: transcript?.last("agent") ?? "",
     spoken: transcript?.spoken ?? null,
+    shown,
     since: transcript?.since ?? null,
     helpers: (await transcript?.helpers()) ?? [],
   };
@@ -174,6 +181,7 @@ async function look(): Promise<Town> {
   const { agents, workspaces } = await snapshot();
   const prompts = await findPrompts(agents);
   await deliverMail(agents);
+  await exhibits.keep(agents.map((agent) => agent.pane_id));
   const sections = [
     ...workspaces.map((w) => ({ id: w.workspace_id, name: nameOf(w) })),
     { id: OFFICE, name: "General office" },
@@ -210,11 +218,22 @@ function announce(text: string) {
   for (const listener of listeners) listener.enqueue(`event: news\ndata: ${JSON.stringify(text)}\n\n`);
 }
 
+const say = (text: string, manner: Manner) => worded(text, manner, showOf(HOME));
+
+/** An agent puts something on their own monitor. */
+async function show({ from, path, title }: { from: string; path: string; title: string }) {
+  const { agents, workspaces } = await snapshot();
+  const agent = agents.find((a) => a.pane_id === from);
+  if (!agent) throw new Error(`Nobody in the office has pane ${from}`);
+  await exhibits.put(from, path, title, HOME);
+  announce(`“${title}” is on a monitor in ${runsOffice(agent) ? "the general office" : nameOf(workspaces.find((w) => w.workspace_id === agent.workspace_id)!)}`);
+}
+
 /** Tells many agents the same thing. Whoever is at a prompt is left out, because this isn't an answer to it. */
 async function address({ from, to, text, aloud: spoken }: Address): Promise<Reception> {
   const { agents, workspaces } = await snapshot();
   const prompts = await findPrompts(agents);
-  let words = spoken ? aloud(text) : text;
+  let words = say(text, { aloud: spoken });
   if (from) {
     const agent = agents.find((a) => a.pane_id === from);
     if (!agent) throw new Error(`Nobody in the office has pane ${from}`);
@@ -360,11 +379,15 @@ Bun.serve({
     }),
     "/talking": { POST: act(async ({ page, on }: { page: string; on: boolean }) => void (on ? talkers.set(page, Date.now() + TALKING_MS) : talkers.delete(page))) },
     "/vitals": listen(readers, () => void measure()),
-    "/tell": { POST: act(({ paneId, text, aloud: spoken }: Who & { text: string; aloud?: boolean }) => herdr("agent.prompt", { target: paneId, text: spoken ? aloud(text) : text })) },
+    "/tell": { POST: act(({ paneId, text, ...manner }: Who & Manner & { text: string }) => herdr("agent.prompt", { target: paneId, text: say(text, manner) })) },
     "/hear": { POST: act(async (wav: ArrayBuffer) => ({ text: await transcribe(wav) }), (request) => request.arrayBuffer()) },
-    "/answer": { POST: act(answer) },
+    "/answer": { POST: act(({ show, ...one }: Answer & Manner) => answer(one.typed ? { ...one, typed: say(one.typed, { show }) } : one)) },
+    "/show": { POST: act(show) },
+    "/shown/:id": async (request) => guard(request) ?? exhibits.reply(request.params.id),
+    "/shown/:id/still": async (request) => guard(request) ?? exhibits.reply(request.params.id, true),
+    "/seen": { POST: act(({ id }: { id: string }) => exhibits.see(id)) },
     "/address": { POST: act(address) },
-    "/hire": { POST: act((opening: Opening) => hire(opening, `http://localhost:${PORT}`)) },
+    "/hire": { POST: act((opening: Opening) => hire(opening, HOME)) },
     "/place": {
       POST: act(async ({ area, thing, place }: { area: number; thing: string; place: Place }) => {
         seating.move(area, thing, place);
@@ -402,5 +425,5 @@ process.on("SIGTERM", async () => {
   process.exit();
 });
 
-console.log(`http://localhost:${PORT}${HOST ? `, and https://${HOST} through a tunnel to port ${PORT + 2}` : ""}`);
+console.log(`${HOME}${HOST ? `, and https://${HOST} through a tunnel to port ${PORT + 2}` : ""}`);
 tick();

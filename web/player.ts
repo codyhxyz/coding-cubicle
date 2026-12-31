@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { Legs } from "./legs.ts";
 import { clear, GIRTH, keepClear, standingOn } from "./walk.ts";
 import { ceilingAt, groundAt, STREET, TOWER, type Solid } from "../bridge/floor.ts";
 import { roomAround, type Seat } from "../bridge/layout.ts";
@@ -15,11 +16,8 @@ export const fovOf = ({ clientWidth: w, clientHeight: h }: HTMLElement) => Math.
 /** How far away the screen is, in pixels, before any zoom: what turns an angle into a place on it. */
 export const focalOf = (screen: HTMLElement) => screen.clientHeight / 2 / Math.tan(THREE.MathUtils.degToRad(fovOf(screen) / 2));
 const WALK = 4.4, RUN = 8, HAUL = 2.6;
-/**
- * How high you jump, in metres: your eyes stay just under the ceiling, even on the podium. Then what pulls on you on the way up, and harder on the way down,
- * so it's all over in under half a second and never floats.
- */
-const LEAP = 1.3, UP = 38, DOWN = 62;
+/** How quickly you get up to speed and stop: on your feet, and in the air, where you mostly keep going the way you went but can still aim for something narrow. Then how much of your speed a landing takes. */
+const AFOOT = [18, 24] as const, ALOFT = [8, 10] as const, STUMBLE = 0.3;
 /** What's left over your eyes when you jump off something high, how much lower they are in a chair, and what you still take in your stride. */
 const HEADROOM = 0.12, SEATED = 0.5, STAIR = 0.2;
 /**
@@ -65,9 +63,7 @@ export class Player {
   private stride = 0;
   /** What you're standing on. */
   private ground = 0;
-  /** How far your feet are above that, and how fast they're going up. */
-  private air = 0;
-  private rise = 0;
+  private readonly legs = new Legs();
   /** The chair you're in. */
   seat: Seat | null = null;
   /** How much lower your eyes are than when you stand. */
@@ -121,7 +117,8 @@ export class Player {
     this.trip = null;
     Object.assign(this, view);
     this.ground = groundAt(this.x, this.z);
-    this.air = this.rise = this.sunk = 0;
+    this.legs.reset();
+    this.sunk = 0;
     this.seat = null;
     this.rising = this.down = false;
     this.camera.zoom = CLOSER ** this.zoom.at;
@@ -130,7 +127,7 @@ export class Player {
 
   /** Over the edge of the roof: from 0, when you've only just gone, to 1, when you're all but there. Null with something under your feet. */
   get plunge(): number | null {
-    return this.ground === STREET && !this.down ? Math.min(1, Math.max(0, -this.rise) / Math.sqrt(2 * PULL * -STREET)) : null;
+    return this.ground === STREET && !this.down ? Math.min(1, Math.max(0, -this.legs.rise) / Math.sqrt(2 * PULL * -STREET)) : null;
   }
 
   /** The floor you're on goes somewhere, and you with it. */
@@ -145,14 +142,15 @@ export class Player {
   }
 
   sit(seat: Seat) {
-    const feet = this.ground + this.air;
+    const feet = this.ground + this.legs.air;
     this.keys.clear();
     this.pace.set(0, 0);
     this.glide({ x: seat.x, z: seat.z, yaw: seat.yaw, pitch: -0.04 }, 0.5);
     this.seat = seat;
     // From here on it's the chair that holds you, so what you stood on goes into how far you sink.
     this.sunk -= feet;
-    this.ground = this.air = this.rise = 0;
+    this.ground = 0;
+    this.legs.reset();
   }
 
   /** To in front of it, or beside it. If it's walled in you stand up on it, and can jump out. */
@@ -175,7 +173,7 @@ export class Player {
 
   /** Out of the way of anything that has just turned up where you are. */
   makeRoom() {
-    if (!this.trip && !this.seat) Object.assign(this, keepClear(this.x, this.z, this.world.solids(), this.ground + this.air));
+    if (!this.trip && !this.seat) Object.assign(this, keepClear(this.x, this.z, this.world.solids(), this.ground + this.legs.air));
   }
 
   /** Walk there if it's near and the way is open. Returns false if not. */
@@ -207,7 +205,7 @@ export class Player {
 
   /** Returns true while the view is changing. */
   update(dt: number): boolean {
-    const before = [this.x, this.z, this.yaw, this.pitch, this.stride, this.zoom.at, this.ground, this.air, this.sunk].join();
+    const before = [this.x, this.z, this.yaw, this.pitch, this.stride, this.zoom.at, this.ground, this.legs.air, this.legs.dip, this.sunk].join();
     if (this.down) return false;
     this.focus(dt);
     const afoot = !this.seat && !this.rising;
@@ -224,11 +222,11 @@ export class Player {
     const sink = (this.seat ? SEATED : 0) - this.sunk;
     this.sunk += this.still.matches || Math.abs(sink) < 0.002 ? sink : sink * (1 - Math.exp(-dt * 9));
     const bob = this.still.matches ? 0 : Math.sin(this.stride * 3.1) * 0.014 * Math.min(1, this.pace.length() / WALK);
-    this.camera.position.set(this.x, EYE + this.ground + this.air - this.sunk + bob, this.z);
+    this.camera.position.set(this.x, EYE + this.ground + this.legs.air - this.sunk + bob - (this.still.matches ? 0 : this.legs.dip), this.z);
     this.camera.rotation.set(this.pitch, -this.yaw, 0);
     if (this.plunge !== null) this.rush(dt, this.plunge);
     this.camera.updateMatrixWorld();
-    return before !== [this.x, this.z, this.yaw, this.pitch, this.stride, this.zoom.at, this.ground, this.air, this.sunk].join();
+    return before !== [this.x, this.z, this.yaw, this.pitch, this.stride, this.zoom.at, this.ground, this.legs.air, this.legs.dip, this.sunk].join();
   }
 
   /** Your eyes go down to where you're headed, wide open, and the wind shakes you. */
@@ -250,38 +248,28 @@ export class Player {
 
   /** Follows what's under your feet: steps in about a fifth of a second, and anything further down is a fall. */
   private land(dt: number) {
-    const feet = this.ground + this.air;
+    const feet = this.ground + this.legs.air;
     const under = standingOn(this.x, this.z, this.world.solids(), feet);
     const drop = under - this.ground;
     if (Math.abs(drop) > STAIR && feet >= under - 0.02) {
       this.ground = under;
-      this.air = Math.max(0, feet - under);
+      if (!this.legs.airborne && under !== STREET) this.legs.slip();
+      this.legs.air = Math.max(0, feet - under);
       if (under === STREET && this.still.matches) this.crash(); // that's enough of that
     } else this.ground += Math.abs(drop) < 0.002 ? drop : drop * (1 - Math.exp(-dt * 14));
   }
 
-  /** Up, down, and up again for as long as you keep the key down. */
+  /** Up and down again. */
   private fall(dt: number) {
-    if (!this.air && !this.rise) return;
-    const pull = this.ground === STREET ? PULL : DOWN;
-    // Up to the top first, then down, so a slow frame doesn't change how high you get.
-    const up = Math.min(dt, Math.max(0, this.rise / UP)), down = dt - up;
-    this.air += this.rise * up - (UP * up * up) / 2;
-    this.rise -= UP * up;
-    this.air += this.rise * down - (pull * down * down) / 2;
-    this.rise -= pull * down;
-    const room = ceilingAt(this.x, this.z) - HEADROOM - EYE - this.ground;
-    if (this.air > room) [this.air, this.rise] = [room, Math.min(0, this.rise)];
-    if (this.air > 0) return;
-    this.air = this.rise = 0;
-    if (this.ground === STREET) return this.crash();
-    if (this.held.has("Space") && this.locked) this.leap();
+    const plunging = this.ground === STREET;
+    const landed = this.legs.update(dt, ceilingAt(this.x, this.z) - HEADROOM - EYE - this.ground, plunging ? PULL : undefined);
+    if (landed && plunging) return this.crash();
+    if (landed) this.pace.multiplyScalar(1 - STUMBLE * landed);
   }
 
   private leap() {
     if (this.seat) return this.getUp();
-    if (this.rising) return;
-    if (!this.air && !this.world.laden()) this.rise = Math.sqrt(2 * UP * LEAP);
+    if (!this.rising && !this.world.laden()) this.legs.jump();
   }
 
   /** In or out from wherever the last one got to, so a tap turns round halfway. */
@@ -305,10 +293,9 @@ export class Player {
     const laden = this.world.laden();
     const running = !laden && !this.world.speaking() && (this.keys.has("ShiftLeft") || this.keys.has("ShiftRight")); // while you speak, Shift is for who hears it
     const speed = (running ? RUN : laden ? HAUL : WALK) / Math.max(1, Math.hypot(side, ahead));
-    // Up to speed in about a tenth of a second, and stopped even sooner.
     const falling = this.plunge !== null;
     if (falling) this.pace.lerp(new THREE.Vector2(side, ahead).setLength(side || ahead ? STEER : 0), 1 - Math.exp(-dt * 2));
-    else this.pace.lerp(new THREE.Vector2(side * speed, ahead * speed), 1 - Math.exp(-dt * (side || ahead ? 18 : 24)));
+    else this.pace.lerp(new THREE.Vector2(side * speed, ahead * speed), 1 - Math.exp(-dt * (this.legs.airborne ? ALOFT : AFOOT)[side || ahead ? 0 : 1]));
     if (this.pace.lengthSq() < 0.001) this.pace.set(0, 0);
     this.turning += (turn * 2.3 - this.turning) * (1 - Math.exp(-dt * 20));
     if (Math.abs(this.turning) < 0.01) this.turning = 0;
@@ -321,9 +308,9 @@ export class Player {
     const [across, forward] = [(this.pace.x * dt) / steps, (this.pace.y * dt) / steps];
     for (let i = 0; i < steps; i++) {
       const next = { x: this.x + sin * forward + cos * across, z: this.z - cos * forward + sin * across };
-      Object.assign(this, keepClear(next.x, next.z, falling ? [TOWER] : this.world.solids(), this.ground + this.air));
+      Object.assign(this, keepClear(next.x, next.z, falling ? [TOWER] : this.world.solids(), this.ground + this.legs.air));
     }
-    if (!falling) this.stride += Math.hypot(across, forward) * steps;
+    if (!this.legs.airborne) this.stride += Math.hypot(across, forward) * steps;
   }
 
   private listen() {
@@ -334,10 +321,10 @@ export class Player {
         return;
       }
       this.held.add(event.code);
-      // Only on your feet: anywhere else it presses the button you're on. Keep it down and you keep jumping.
+      // Only on your feet: anywhere else it presses the button you're on. One press, one jump.
       if (event.code === "Space" && this.locked) {
         event.preventDefault();
-        this.leap();
+        if (!event.repeat) this.leap();
       }
       const zoom = ZOOM_KEYS.includes(event.code);
       const known = STEPS[event.code] || zoom || event.code.startsWith("Shift");

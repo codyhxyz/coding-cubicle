@@ -35,6 +35,7 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | `E` or click, pointing at a workspace's sign or its goal board | Put all its furniture back where it was at first. `E` again undoes that. It only shows up once you've moved something. |
 | Hold `V` | Talk out loud to the agent you're with or looking at, or else the nearest one within 5 metres. You see your voice while you talk, and it's sent when you let go. They think about it, say one sentence back in a speech bubble, and get to work. |
 | Hold `Shift` + `V` | Talk to every agent within 5 metres, and the one you're looking at. You can add or let go of `Shift` while you talk. Whoever will get it lights up, and they each say something back. |
+| `E` or click, pointing at a monitor with something to show you | Look at it up close. A page works like any other, and `Esc` or the X takes you back. |
 | `E` or click, pointing at the podium's microphone | Turn it on or off. Every agent in the office is within earshot until you step down, so hold `V` to talk to all of them. |
 | `1`, or the clipboard in the corner | Hold up your clipboard, or put it away. Its two bars are this Mac's CPU and memory, with each workspace's part in its own colour. While you hold it, CPU and memory hang under every workspace's sign and over every agent in the area you're in. Look at an agent to see its processes. |
 | `E` at the radio | Next channel: Elevator, Bossa, On hold, Quiet, off. The radio is on your left as you come out of the elevator, and it plays all over the office. It fades as you take the elevator to another floor, which has sounds of its own. You can click it too. |
@@ -79,6 +80,7 @@ Your paws make the gesture, and the agent you're with or looking at gets the mes
 | Flat hand | Stop and wait |
 | Thumb over your shoulder | Get out: stop now, leave everything as it is. It doesn't end their session; `F` does |
 | Wave | How's it going, in one line? |
+| Palm up | Show me: make a page or a picture of it, and put it on your monitor |
 
 If an agent is stopped at an approval, a thumb picks its plain "Yes" or its "No". It never picks a "Yes" that allows more than that.
 
@@ -89,6 +91,7 @@ If an agent is stopped at an approval, a thumb picks its plain "Yes" or its "No"
 | Hand up with a letter, red monitor | Asking you something |
 | Stop sign, red monitor | Stopped at a question, approval or plan. Talk to them to answer it. |
 | Parcel by the chair, teal monitor | Finished, and you haven't looked yet |
+| A page or picture on the monitor | Something they want you to see. It makes way when they get back to work. |
 | Hands down, grey monitor | Just stopped. The office is still reading whether they need you. |
 | Hammer, book, spyglass, megaphone, thought bubbles | Editing or running, reading, browsing, delegating, thinking |
 | Chicks | Subagents at work |
