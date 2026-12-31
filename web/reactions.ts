@@ -16,6 +16,7 @@ export const REACTIONS = [
   { id: "stop", label: "Stop", says: "✋ Stop. Wait for me.", color: "#a3195b" },
   { id: "out", label: "Get out", says: "🚪 You're done here. Stop now, leave everything as it is, and don't start anything else.", color: "#5a4a42" },
   { id: "wave", label: "Status?", says: "👋 How's it going? Tell me in one short line.", color: "#1f7f88" },
+  { id: "show", label: "Show me", says: "🫴 Show me. Put it on your monitor.", color: "#7a4fb0" },
 ] as const;
 
 export type Reaction = (typeof REACTIONS)[number];
@@ -30,5 +31,6 @@ export function carry(reaction: Reaction, { paneId, prompt }: Worker): { words: 
     if (option) return { words: `Picks “${option.label}”`, send: ["/answer", { paneId, text: prompt.text, label: option.label }] };
     if (!own(prompt)) return null;
   }
-  return { words: reaction.says.replace(/^\S+ /, ""), send: letter(paneId, prompt, reaction.says) };
+  const [path, body] = letter(paneId, prompt, reaction.says);
+  return { words: reaction.says.replace(/^\S+ /, ""), send: [path, reaction.id === "show" ? { ...body, show: true } : body] };
 }

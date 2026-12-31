@@ -33,7 +33,7 @@ export class Transcript {
   recap = "";
   activity: Activity = "think";
   since: number | null = null;
-  /** What they said back the last time you spoke to them out loud. */
+  /** What they said back the last time you asked them to. */
   spoken: Spoken | null = null;
   /** You have, and they haven't yet. */
   private asked = false;
@@ -121,8 +121,8 @@ export class Transcript {
   }
 
   private hear(message: string) {
-    const { text, aloud } = unasked(message);
-    this.asked = aloud;
+    const { text, owed } = unasked(message);
+    this.asked = owed;
     this.say("user", text);
   }
 
