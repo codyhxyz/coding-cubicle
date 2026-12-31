@@ -839,25 +839,18 @@ const complain = (message: string | null) => {
 /** When the office this page came from opened, and whether another has taken its place since. */
 let opened = "";
 let outdated = false;
-let events: EventSource;
+const events = new EventSource("/events");
 /** Right away, unless it's just restarting. */
 async function officeOpen() {
   while (events.readyState !== EventSource.OPEN) await new Promise((later) => setTimeout(later, 100));
 }
-function follow() {
-  events = new EventSource("/events");
-  events.onmessage = ({ data }) => arrive(JSON.parse(data));
-  events.addEventListener("opened", ({ data }) => {
-    opened ||= data;
-    outdated = data !== opened;
-  });
-  events.addEventListener("news", ({ data }) => say(JSON.parse(data)));
-  events.onerror = () => {
-    complain("The bridge stopped, so this place is out of date. Run bun start in coding-cubicle.");
-    if (events.readyState === EventSource.CLOSED) setTimeout(follow, 1000); // a tunnel says so itself, and then the browser doesn't try again
-  };
-}
-follow();
+events.onmessage = ({ data }) => arrive(JSON.parse(data));
+events.addEventListener("opened", ({ data }) => {
+  opened ||= data;
+  outdated = data !== opened;
+});
+events.addEventListener("news", ({ data }) => say(JSON.parse(data)));
+events.onerror = () => complain("The bridge stopped, so this place is out of date. Run bun start in coding-cubicle.");
 
 function arrive(update: Town) {
   complain(update.error);

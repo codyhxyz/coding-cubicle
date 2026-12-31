@@ -131,7 +131,6 @@ export function invent(changed: () => void) {
       changed();
       return {};
     },
-    "/invite": () => ({ error: "this one is invented, and only here" }),
     "/fire": ({ paneId }) => {
       change(town.workers.filter((w) => w.paneId !== paneId));
       return {};
