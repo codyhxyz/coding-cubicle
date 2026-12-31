@@ -810,13 +810,13 @@ function frame(ms: number) {
   sign = mode === "walking" && !fingers && !aimed && !mic && !gadget && !monitor && !dial && !grab.busy && !wheel.open ? (within?.thing === "board" ? within.area : world.signAt(player.camera)) : null;
   if (sign !== null && tidied(sign) && !undo.has(sign)) sign = null;
   showKeys();
-  labels.frame(dt, shown, town, target && shown.includes(target) ? { paneId: target.paneId, full: target.area === here || player.camera.zoom > 1, passing: !labelled(target) } : null, hears, canvas.clientWidth, clipboard);
+  const answers = chatter.frame(dt, viewer.open ? [] : seen, free());
+  labels.frame(dt, shown, town, target && shown.includes(target) ? { paneId: target.paneId, full: target.area === here || player.camera.zoom > 1, passing: !labelled(target) } : null, hears, canvas.clientWidth, clipboard, answers);
   // Under someone's bubble, over their head and never over their face. Under where you look for anything else.
   const theirs = labels.bubbles(shown).find(({ paneId }) => paneId === aimed);
   const bubble = theirs?.open ?? theirs?.small;
   keys.style.left = bubble ? `${Math.round(bubble.x + bubble.w / 2)}px` : "";
   keys.style.top = mic ? "50%" : `${Math.round(bubble ? Math.max(8, bubble.y + bubble.h + 6) : canvas.clientHeight / 2 + 26)}px`;
-  chatter.frame(dt, viewer.open ? [] : seen, free());
   spectrum.draw(dt);
   if (spectrum.voice && !still.matches) attention.hear(loudness(spectrum.voice, samples), dt);
   const engaged = picked ?? viewer.paneId ?? (aimed && world.distanceTo(aimed, player.camera) < HELLO ? aimed : null);

@@ -62,7 +62,7 @@ async function film() {
   await s.look(-0.9, -0.03, 32);
   await s.frames(45);
   const aimed = await page.locator(".label.open b").textContent({ timeout: 1000 });
-  if (!aimed?.startsWith(OFFICE[0]!.hires[0]!.goal)) throw new Error(`Looking at the wrong person: ${aimed}`);
+  if (!aimed?.startsWith(OFFICE[0]!.hires[0]!.ask!)) throw new Error(`Looking at the wrong person: ${aimed}`);
   await click(s);
   await s.frames(120);
   for (const letter of "keep 1.5, bakers own scales") {
