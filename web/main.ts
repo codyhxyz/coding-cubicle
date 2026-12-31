@@ -232,8 +232,8 @@ async function react(reaction: Reaction) {
   if (!worker) return;
   try {
     await post(...carry(reaction, worker)!.send);
-    // Asked to show something, they answer themselves, right where this would be. A menu can't.
-    if (reaction.id === "show" && !worker.prompt) chatter.think([worker.paneId], true);
+    // They answer themselves, right where this would be. A menu can't.
+    if (!worker.prompt) chatter.think([worker.paneId], true);
     else say(`${reaction.label}: they got it`);
   } catch (error) {
     say(`Not sent: ${(error as Error).message}`);
@@ -408,7 +408,10 @@ function use() {
   else if (chair) sit(chair);
   else if (sign !== null) reset(sign);
   else if (world.water.full) world.water.drink();
+  else if (inPaw()) world.gifts.toss(player.camera);
 }
+/** A treat, and nothing in front of you to do with it. From a chair, E gets you up. */
+const inPaw = () => world.gifts.carrying !== null && !player.seat;
 /** Only for the fun of it: they don't get a message. */
 function treat(paneId: string) {
   const { name } = world.gifts;
@@ -516,7 +519,7 @@ async function deliver({ to, crowd, everyone, hears }: NonNullable<typeof speech
     if (!worker) throw new Error("they left");
     pickable(worker);
     const [path, body] = letter(to, worker.prompt, text);
-    await post(path, { ...body, aloud: true });
+    await panel.give(to, path, { ...body, aloud: true });
     if (path === "/answer") chatter.nod([to]); // it goes into a menu, and nobody replies to that
     return;
   }
@@ -771,7 +774,7 @@ function followLock() {
 /** What you can press, for whatever you're looking at or holding. Nothing gets between you and whoever you're talking with out loud. */
 let pressable = "";
 function showKeys() {
-  const hints = grab.busy ? [["Q E", "Turn"], ["G", "Put down"]] : [...(mic ? [["E", speaking()?.open ? "Done" : "Speak"]] : gadget ? [["E", gadget.word()!]] : aimed ? speech || chatter.mannerOf(aimed) ? [] : [["E", world.gifts.carrying ? "Give" : "Talk"], ["R", "React"]] : monitor ? [["E", "Look"]] : chair ? [["E", "Sit"]] : sign !== null ? [["E", tidied(sign) ? "Undo reset" : "Reset furniture"]] : world.water.full ? [["E", "Drink"]] : []), ...(within ? [["G", "Grab"]] : [])];
+  const hints = grab.busy ? [["Q E", "Turn"], ["G", "Put down"]] : [...(mic ? [["E", speaking()?.open ? "Done" : "Speak"]] : gadget ? [["E", gadget.word()!]] : aimed ? speech || chatter.mannerOf(aimed) ? [] : [["E", world.gifts.carrying ? "Give" : "Talk"], ["R", "React"]] : monitor ? [["E", "Look"]] : chair ? [["E", "Sit"]] : sign !== null ? [["E", tidied(sign) ? "Undo reset" : "Reset furniture"]] : world.water.full ? [["E", "Drink"]] : inPaw() ? [["E", world.gifts.carrying === "balloon" ? "Let go" : "Toss"]] : []), ...(within ? [["G", "Grab"]] : [])];
   keys.hidden = !hints.length;
   keys.classList.toggle("beside", mic);
   keys.classList.toggle("live", mic && world.live);

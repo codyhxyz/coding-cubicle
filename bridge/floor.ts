@@ -31,11 +31,12 @@ export const MIC = { x: PODIUM.x, z: PODIUM.z + 0.05, angle: Math.PI };
 export const LECTERN = { x: PODIUM.x, z: PODIUM.z - 0.85 };
 
 /**
- * What there is to play with in the open floor: along the elevator's wall a water cooler and the cart with treats, next to the podium,
+ * What there is to play with in the open floor: along the elevator's wall a water cooler the bin and the cart with treats, next to the podium,
  * and on its own in the east a column with a red button on it.
  */
 export const COOLER = { x: -3.7, z: 11.25, w: 0.42, d: 0.42 };
 export const CART = { x: -5.6, z: 11.1, w: 2, d: 0.6 };
+export const BIN = { x: -4.28, z: 11.2, w: 0.34, d: 0.34 };
 export const COLUMN = { x: 9.6, z: 8.6, w: 0.5, d: 0.5 };
 
 /**
@@ -53,6 +54,10 @@ export const doorsOf = (level: Level): Rect => ({ x0: -DOORWAY.w / 2, x1: DOORWA
 export const carOf = (level: Level): Rect => ({ x0: -CAR.w / 2, x1: CAR.w / 2, z0: doorsOf(level).z1, z1: doorsOf(level).z1 + CAR.d });
 /** What you'd bump your head on. */
 export const ceilingAt = (x: number, z: number) => (inside({ ...carOf(levelAt(z)), z0: doorsOf(levelAt(z)).z0 }, x, z) ? DOORWAY.h : CEILING);
+/** How high it is inside each floor. The roof has only sky. */
+export const HEIGHTS: Record<Level, number> = { roof: Infinity, office: CEILING, meadow: 4.8, basement: 8.2 };
+/** Where something that floats comes to a stop. */
+export const overheadAt = (x: number, z: number) => (inside({ ...carOf(levelAt(z)), z0: doorsOf(levelAt(z)).z0 }, x, z) ? DOORWAY.h : HEIGHTS[levelAt(z)]);
 /** The three walls round the car. */
 export function shaftOf(level: Level): Rect[] {
   const { x0, z0, x1, z1 } = carOf(level);

@@ -23,6 +23,13 @@ const bars = (...widths: string[]) => widths.map((width) => {
   return bar;
 });
 
+type Picture = { file: Blob; url: string };
+/** Copying words can put a picture of them along, and copying a file its name. What you meant is the words, or the file. */
+function picturesIn({ files, getData }: { files: FileList; getData: (type: string) => string }) {
+  const words = getData("text/plain");
+  return [...files].filter(({ type, name }) => type.startsWith("image/") && (!words || words.includes(name)));
+}
+
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 /** Everything in the bubble that can turn up later. */
 const TEXT = ".words > :is(h1, p:not(.state)), .know > .facts";
@@ -34,6 +41,8 @@ const TEXT = ".words > :is(h1, p:not(.state)), .know > .facts";
 export class Panel {
   /** Half-written messages, kept per villager until they're sent. */
   private readonly drafts = new Map<string, string>();
+  /** And the pictures that go with them. */
+  private readonly pictures = new Map<string, Picture[]>();
   private worker: Worker | null = null;
   private bubble = el("div");
   /** Whether the bubble has their own words in it, instead of what they come down to. */
@@ -46,7 +55,8 @@ export class Panel {
   private readonly mic = el("button", { type: "button", className: "mic", ariaLabel: "Hold to talk", innerHTML: MIC }, el("kbd", {}, "V"), this.voice);
   /** Where the reaction wheel rests while you're with someone. */
   private readonly spot = el("span", { className: "spot" });
-  private readonly line = el("form", {}, this.text, this.mic, this.spot, el("button", { type: "submit", ariaLabel: "Send", innerHTML: SEND }));
+  private readonly album = el("div", { className: "pictures" });
+  private readonly line = el("form", {}, this.album, this.text, this.mic, this.spot, el("button", { type: "submit", ariaLabel: "Send", innerHTML: SEND }));
 
   constructor(readonly el: HTMLElement, private readonly on: Handlers) {
     this.mic.onpointerdown = on.talk;
@@ -61,6 +71,16 @@ export class Panel {
       event.preventDefault();
       this.send();
     };
+    el.addEventListener("paste", (event) => {
+      const { clipboardData: held } = event;
+      if (this.add(picturesIn({ files: held!.files, getData: (type) => held!.getData(type) }))) event.preventDefault();
+    });
+    // Anywhere on the page, or the browser would leave the office to open what you drop.
+    document.addEventListener("dragover", (event) => event.preventDefault());
+    document.addEventListener("drop", (event) => {
+      event.preventDefault();
+      this.add([...event.dataTransfer!.files].filter(({ type }) => type.startsWith("image/")));
+    });
     // Nothing changes under a click, from when you press until it has landed.
     el.addEventListener("pointerdown", (event) => (this.pressing = Boolean((event.target as Element).closest(".bubble button"))));
     for (const over of ["pointerup", "pointercancel"]) addEventListener(over, () => setTimeout(() => {
@@ -117,6 +137,7 @@ export class Panel {
     if (arriving) {
       this.whole = false;
       this.text.value = this.drafts.get(worker.paneId) ?? "";
+      this.lay();
     }
     // Words typed at a menu that takes none would press its keys.
     const deaf = worker.prompt !== null && !own(worker.prompt);
@@ -205,17 +226,49 @@ export class Panel {
     this.drafts.delete(this.worker!.paneId);
   }
 
+  /** Puts pictures in your line. Returns whether it took any. */
+  private add(files: Blob[]) {
+    if (!files.length || !this.worker || this.text.disabled) return false;
+    const { paneId } = this.worker;
+    this.pictures.set(paneId, [...(this.pictures.get(paneId) ?? []), ...files.map((file) => ({ file, url: URL.createObjectURL(file) }))]);
+    this.lay();
+    this.focus();
+    return true;
+  }
+
+  private drop(paneId: string, gone: Picture[]) {
+    this.pictures.set(paneId, this.pictures.get(paneId)!.filter((one) => !gone.includes(one)));
+    gone.forEach(({ url }) => URL.revokeObjectURL(url));
+    if (this.worker?.paneId === paneId) this.lay();
+  }
+
+  private lay() {
+    const { paneId } = this.worker!;
+    this.album.replaceChildren(...(this.pictures.get(paneId) ?? []).map((one) =>
+      el("figure", {}, el("img", { src: one.url, alt: "Picture to send" }), el("button", { type: "button", className: "close", ariaLabel: "Take it out", onclick: () => this.drop(paneId, [one]) }))));
+  }
+
+  /** Gives them what you say, along with the pictures in your line. */
+  async give(paneId: string, path: string, body: object) {
+    const mine = this.pictures.get(paneId) ?? [];
+    const pictures = await Promise.all(mine.map(({ file }) => post<{ id: string }>("/picture", file).then(({ id }) => id)));
+    await post(path, { ...body, pictures });
+    if (mine.length) this.drop(paneId, mine);
+  }
+
   private async send() {
     const { paneId, prompt } = this.worker!;
     const message = this.text.value.trim();
-    if (!message || !(await this.ask(...letter(paneId, prompt, message)))) return;
+    if (!message && !this.pictures.get(paneId)?.length) return;
+    if (!(await this.tried(this.give(paneId, ...letter(paneId, prompt, message)), "They got it"))) return;
     // Anything typed while it was sending is the next message, and by now you may be with someone else.
     if (this.drafts.get(paneId)?.trim() === message) this.drafts.delete(paneId);
     if (this.worker?.paneId === paneId) this.text.value = this.drafts.get(paneId) ?? "";
   }
 
-  private async ask(path: string, body: object, success = "They got it") {
-    const problem = await post(path, body).then(() => "", (error: Error) => error.message);
+  private ask = (path: string, body: object, success = "They got it") => this.tried(post(path, body), success);
+  private async tried(sending: Promise<unknown>, success: string) {
+    const problem = await sending.then(() => "", (error: Error) => error.message);
     this.on.say(problem ? `Not sent: ${problem}` : success);
     return !problem;
   }

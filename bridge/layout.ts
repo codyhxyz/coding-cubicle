@@ -1,4 +1,4 @@
-import { AREA, areaAt, around, CART, COLUMN, COOLER, DESKS, FRONT_DESK, grow, LECTERN, MANAGER, RADIO, type Rect, type Solid, type Spot } from "./floor.ts";
+import { AREA, areaAt, around, BIN, CART, COLUMN, COOLER, DESKS, FRONT_DESK, grow, LECTERN, MANAGER, RADIO, type Rect, type Solid, type Spot } from "./floor.ts";
 
 /**
  * What stands where, and what you may do about it. Everything in an area can be moved and turned, and nothing ever leaves:
@@ -219,7 +219,7 @@ export const coolersOf = ({ area, desks, layout }: Plan) =>
 
 /** Everything you can bump into, besides walls. `but` is what you have in your paws. */
 export const furniture = (plans: Plan[], but: string | null = null): Solid[] => [
-  ...[RADIO, COOLER, CART, COLUMN].map(({ x, z, w, d }) => around(x, z, w, d)),
+  ...[RADIO, COOLER, CART, BIN, COLUMN].map(({ x, z, w, d }) => around(x, z, w, d)),
   around(LECTERN.x, LECTERN.z, 0.8, 0.5),
   ...plans.flatMap(({ area, desks, layout }) => standing(area, desks).filter((thing) => keyOf(area, thing) !== but).flatMap((thing) => solidsOf(area, thing, placeOf(layout, area, thing)))),
 ];

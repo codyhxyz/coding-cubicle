@@ -44,7 +44,7 @@ export type Prompt = {
   }[];
 };
 
-/** One sentence, said back to you. Every one has its own id. */
+/** One sentence, said back to you, or nothing if they'd rather just nod. Every one has its own id. */
 export type Spoken = { id: string; text: string };
 
 /** What they've put on their monitor for you to look at. */
@@ -70,7 +70,7 @@ export type Worker = {
   reading: boolean;
   lastPrompt: string;
   lastSaid: string;
-  /** The last thing they said back when you spoke to them out loud. */
+  /** The last thing they said back when you spoke to them out loud or reacted. */
   spoken: Spoken | null;
   shown: Shown | null;
   /** When the transcript last moved, epoch ms. */

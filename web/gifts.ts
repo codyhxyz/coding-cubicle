@@ -1,12 +1,18 @@
 import * as THREE from "three";
-import { CART } from "../bridge/floor.ts";
+import { BIN, CART } from "../bridge/floor.ts";
 import { CHAIR } from "../bridge/layout.ts";
+import type { Balloons } from "./balloons.ts";
 import type { Gadget } from "./gadget.ts";
 import { both, merge, piece, placed, shapes, type Cast, type Paint, type Part, type Piece, type Vec } from "./kit.ts";
+import type { Litter } from "./litter.ts";
 import { DESK_TOP } from "./office.ts";
+import { add, without, type Row } from "./row.ts";
 import { sounds } from "./sounds.ts";
 
-/** The cart with treats by the podium. You take one and put it on somebody's desk. It's a treat and not a message: the agent never reads about it. */
+/**
+ * The cart with treats by the podium. You take one and put it on somebody's desk, or take it off again. The bin next to the cart takes them off every desk.
+ * It's a treat and not a message: the agent never reads about it.
+ */
 
 const { ball, bead, block, box, capsule, cone, ring, rod } = shapes;
 const PLATE: Piece = piece(rod, { color: "#f8fbf9", gloss: 0.6 }, { at: [0, 0.008, 0], size: [0.105, 0.016, 0.105] });
@@ -26,13 +32,13 @@ export const cup = (): Piece[] => [
   piece(new THREE.CylinderGeometry(0.0352, 0.0322, 0.026, 16, 1, true), { color: "#3f8fd0" }, { at: [0, 0.058, 0] }),
 ];
 
+const ONE = () => [...balloon("#e4572e"), piece(rod, { color: "#f8fbf9" }, { at: [0, 0.24, 0], size: [0.004, 0.46, 0.004] })];
+/** Without this it wouldn't stay on a desk. */
+const WEIGHT = () => piece(block, { color: "#3f7fb8" }, { at: [0, 0.02, 0], size: [0.06, 0.04, 0.06] });
+
 /** Each stands on its own bottom. */
 const TREATS = {
-  balloon: { name: "Balloon", make: () => [
-    ...balloon("#e4572e"),
-    piece(rod, { color: "#f8fbf9" }, { at: [0, 0.24, 0], size: [0.004, 0.46, 0.004] }),
-    piece(block, { color: "#3f7fb8" }, { at: [0, 0.02, 0], size: [0.06, 0.04, 0.06] }),
-  ] },
+  balloon: { name: "Balloon", make: () => [...ONE(), WEIGHT()] },
   waffle: { name: "Waffle", make: () => [
     PLATE,
     ...[0, 1].map((n) => piece(rod, { color: ["#b9742c", "#eab25c"], on: "check", tile: [6, 1.5] }, { at: [n * 0.012, 0.03 + n * 0.026, 0], size: [0.085, 0.026, 0.085] })),
@@ -95,6 +101,13 @@ export function cart(): Piece[] {
   ]), [CART.x, 0, CART.z])];
 }
 
+/** Someone has been through it already. */
+export const bin = (): Piece[] => [placed(merge([
+  piece(shapes.lathe([[0, 0.012], [0.12, 0], [0.155, 0.44], [0.166, 0.446], [0.163, 0.46], [0.146, 0.452], [0.114, 0.02], [0, 0.03]], 20), { color: ["#6f8086", "#a9b7b6"], gloss: 0.5 }),
+  piece(new THREE.CylinderGeometry(0.147, 0.139, 0.07, 20, 1, true), { color: "#2f6f6a" }, { at: [0, 0.3, 0] }),
+  ...([[-0.05, 0.4, 0.03], [0.06, 0.41, -0.02], [0, 0.42, -0.07], [0.02, 0.4, 0.08]] as const).map((at, n) => piece(shapes.clump, { color: ["#cfd8d5", n === 1 ? "#ffd84d" : "#ffffff"], on: "leaves" }, { at: [...at], size: [0.07, 0.055, 0.062], turn: [n, n * 2, 0] })),
+]), [BIN.x, 0, BIN.z])];
+
 /** Your own paw round a cup: the thumb is on your side, and the tips of the others come round from behind. */
 export const pawRound = (): Piece[] => [
   piece(ball, { color: "#d3a46f", on: "fur" }, { at: [-0.052, 0.042, 0.004], size: [0.03, 0.044, 0.042] }),
@@ -116,19 +129,28 @@ const carried = (treat: Treat) => () => merge(treat === "water" ? [...TREATS.wat
   piece(capsule, { color: ["#3f5a78", "#5f7f9f"], on: "weave", tile: 2 }, { at: [-0.05, -0.15, 0.32], size: [0.056, 0.2, 0.05], turn: [1.2, 0.15, 0] }),
 ]);
 
+/** From your eyes to what's on your palm, and how big it looks there: it's a lot closer than the desk. */
+const palm = (treat: Treat): { at: Vec; size: number } =>
+  treat === "water" ? { at: HOLD, size: 1 } : treat === "balloon" ? { at: [-0.085, -0.16, -0.34], size: 0.36 } : { at: [-0.085, -0.125, -0.34], size: 0.6 };
+
 /** On the desk in front of the monitor, in the frame of their chair. After that a new one takes the oldest's place. */
 const SPOTS: Vec[] = [[-0.28, DESK_TOP, 0.15 + CHAIR], [-0.54, DESK_TOP, 0.13 + CHAIR], [-0.79, DESK_TOP, 0.15 + CHAIR]];
 const KEY = "treats";
+/** How far beside something on a desk you may point, and how far away you may stand: as far as for furniture. */
+const SLACK = 0.03, REACH = 4.2;
 
 export class Gifts {
   carrying: Treat | null = null;
   readonly gadgets: Gadget[];
   /** What everyone has been given. This browser remembers, and forgets whoever leaves. */
-  private given: Record<string, Treat[]> = JSON.parse(localStorage.getItem(KEY) ?? "{}");
-  private readonly shown = new Map<string, { root: THREE.Object3D; treats: string; parts: Part[] }>();
+  private given: Record<string, Row<Treat>> = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+  private readonly shown = new Map<string, { root: THREE.Object3D; treats: string; parts: { treat: Treat; n: number; part: Part }[] }>();
+  /** What was on all the desks before you cleared them, for as long as nobody has been given anything since. */
+  private cleared: Record<string, Row<Treat>> | null = null;
+  private readonly boxes: Partial<Record<Treat, THREE.Box3>> = {};
   private readonly held: Partial<Record<Treat, Part>> = {};
 
-  constructor(private readonly cast: Cast, private readonly scene: THREE.Object3D, treatAll: () => void) {
+  constructor(private readonly cast: Cast, private readonly scene: THREE.Object3D, private readonly litter: Litter, private readonly balloons: Balloons, treatAll: () => void, changed: () => void) {
     const at = (x: number, up: number) => new THREE.Vector3(CART.x + x, TOP + up, CART.z - 0.08);
     this.gadgets = [
       ...ON_CART.map((treat, n): Gadget => ({
@@ -137,6 +159,21 @@ export class Gifts {
         use: () => { this.carrying = this.carrying === treat ? null : treat; sounds.pop(); },
       })),
       { at: at(BELL, 0.06), size: 0.13, reach: 2.6, wall: true, word: () => "Treat everyone", use: () => { sounds.bell(); treatAll(); } },
+      {
+        at: new THREE.Vector3(BIN.x, 0.42, BIN.z), size: 0.24, reach: 2.8, wall: true,
+        word: () => (this.carrying ? "Throw away" : Object.keys(this.given).length ? "Clear all gifts" : this.cleared ? "Put the gifts back" : null),
+        use: () => {
+          if (this.carrying) this.carrying = null;
+          else {
+            const back = Object.keys(this.given).length ? null : this.cleared;
+            this.cleared = back ? null : this.given;
+            this.given = back ?? {};
+            this.save();
+            changed();
+          }
+          sounds.crumple();
+        },
+      },
     ];
   }
 
@@ -146,25 +183,70 @@ export class Gifts {
 
   /** What you're carrying, or for everyone at once, whatever comes to hand. */
   give(paneId: string, treat: Treat = ON_CART[Math.floor(Math.random() * ON_CART.length)]!) {
-    this.given[paneId] = [...(this.given[paneId] ?? []), treat].slice(-SPOTS.length);
+    this.given[paneId] = add(this.given[paneId] ?? [], treat, SPOTS.length);
+    this.cleared = null;
+    this.save();
+  }
+
+  private save() {
     localStorage.setItem(KEY, JSON.stringify(this.given));
+  }
+
+  /** What's on somebody's desk where this ray goes, and how far away it is. */
+  onDesk(ray: THREE.Ray) {
+    let best: { paneId: string; n: number; name: string; away: number } | null = null;
+    const at = new THREE.Vector3();
+    for (const [paneId, { parts }] of this.shown) for (const { treat, n, part: { node } } of parts) {
+      const local = ray.clone().applyMatrix4(node.matrixWorld.clone().invert());
+      const away = local.intersectBox(this.boxOf(treat), at)?.distanceTo(local.origin) ?? Infinity;
+      if (away < (best?.away ?? REACH)) best = { paneId, n, name: TREATS[treat].name, away };
+    }
+    return best;
+  }
+  private boxOf(treat: Treat) {
+    return (this.boxes[treat] ??= new THREE.Box3().setFromBufferAttribute(merge(TREATS[treat].make()).getAttribute("position") as THREE.BufferAttribute).expandByScalar(SLACK));
+  }
+
+  /** Off their desk and into your paw. Whatever you had in it goes over your shoulder. */
+  take(paneId: string, n: number, camera: THREE.Camera) {
+    const treat = this.given[paneId]![n]!;
+    if (this.carrying) this.toss(camera);
+    const left = without(this.given[paneId]!, n);
+    if (left) this.given[paneId] = left;
+    else delete this.given[paneId];
+    this.save();
+    this.carrying = treat;
+    sounds.pop();
+  }
+
+  /** Over your shoulder, where there's no desk in the way. A balloon you let go of: it goes up, and its weight goes down. */
+  toss(camera: THREE.Camera) {
+    const treat = this.carrying!, { at, size } = palm(treat);
+    this.carrying = null;
+    if (treat === "balloon") {
+      this.balloons.release(this.cast.add("balloon", () => merge(ONE()), this.scene), camera, at, size);
+      return this.litter.throw(this.cast.add("balloonWeight", WEIGHT, this.scene), camera, { from: at, size, by: [0, 0, 0] });
+    }
+    this.litter.throw(this.cast.add(`treat-${treat}`, () => merge(TREATS[treat].make()), this.scene), camera, { from: at, size, by: [-1.7, 2.1, 0.5] });
+    sounds.crumple();
   }
 
   /** Puts out what belongs on each desk, by whose it is. */
   serve(desks: Map<string, { villager: { root: THREE.Object3D } }>) {
     for (const [paneId, { root, treats, parts }] of this.shown) {
       if (desks.get(paneId)?.villager.root === root && treats === String(this.given[paneId])) continue;
-      for (const part of parts) part.remove();
+      for (const { part } of parts) part.remove();
       this.shown.delete(paneId);
     }
     for (const paneId of Object.keys(this.given)) if (!desks.has(paneId)) delete this.given[paneId];
     for (const [paneId, { villager: { root } }] of desks) {
       const treats = this.given[paneId];
       if (!treats || this.shown.has(paneId)) continue;
-      const parts = treats.map((treat, n) => {
+      const parts = treats.flatMap((treat, n) => {
+        if (!treat) return [];
         const part = this.cast.add(`treat-${treat}`, () => merge(TREATS[treat].make()), root);
         part.node.position.set(...SPOTS[n]!);
-        return part;
+        return [{ treat, n, part }];
       });
       this.shown.set(paneId, { root, treats: String(treats), parts });
     }
@@ -179,9 +261,10 @@ export class Gifts {
       if (!part) continue;
       part.show(visible && treat === carrying);
       if (treat !== carrying) continue;
-      part.node.position.set(...(treat === "water" ? HOLD : [-0.085, treat === "balloon" ? -0.16 : -0.125, -0.34] as Vec)).applyMatrix4(camera.matrixWorld);
+      const { at, size } = palm(treat);
+      part.node.position.set(...at).applyMatrix4(camera.matrixWorld);
       part.node.quaternion.copy(camera.quaternion);
-      part.node.scale.setScalar(treat === "water" ? 1 : treat === "balloon" ? 0.36 : 0.6);
+      part.node.scale.setScalar(size);
     }
   }
 }

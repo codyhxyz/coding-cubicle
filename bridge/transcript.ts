@@ -1,7 +1,7 @@
 import { open, readdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { sentenceOf, unasked } from "./aloud.ts";
+import { sentenceOf, silent, unasked } from "./aloud.ts";
 import type { HerdrAgent } from "./herdr.ts";
 import type { Activity, Spoken } from "./types.ts";
 
@@ -115,7 +115,7 @@ export class Transcript {
     } else if (message.role === "assistant" && (fromPi || entry.type === "assistant")) { // Claude Code also logs copies of old messages, like after it has summarized a long session
       for (const block of message.content as Block[]) {
         if (block.type === "text" && block.text?.trim()) {
-          this.say("agent", block.text);
+          if (!silent(block.text)) this.say("agent", block.text);
           if (this.asked && Date.now() - Date.parse(entry.timestamp) < STALE_MS) this.spoken = { id: entry.uuid ?? entry.id, text: sentenceOf(block.text) };
           this.asked = false;
         }

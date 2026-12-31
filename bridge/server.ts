@@ -1,10 +1,11 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import page from "../web/index.html";
-import { worded, type Manner } from "./aloud.ts";
+import { illustrated, worded, type Manner } from "./aloud.ts";
 import { digestKey, writeDigest } from "./digest.ts";
 import { Exhibits } from "./exhibits.ts";
 import { herdr, nameOf, snapshot, type HerdrAgent } from "./herdr.ts";
+import { Pasted } from "./pasted.ts";
 import { answer, promptOf, type Answer } from "./prompt.ts";
 import type { Place } from "./layout.ts";
 import { Seating } from "./seating.ts";
@@ -48,6 +49,7 @@ const savedDigests: Record<string, { key: string; digest: Digest }> = Object.fro
   Object.entries<{ key: string; digest: Digest }>(await load(DIGEST_FILE)).filter(([, { digest }]) => digest.facts));
 
 const exhibits = await Exhibits.open(join(DATA, "shown"));
+const pasted = new Pasted(join(DATA, "pasted"));
 
 const desks = new Map<string, Desk>();
 type Listeners = Set<ReadableStreamDefaultController<string>>;
@@ -366,9 +368,10 @@ Bun.serve({
     }),
     "/talking": { POST: act(async ({ page, on }: { page: string; on: boolean }) => void (on ? talkers.set(page, Date.now() + TALKING_MS) : talkers.delete(page))) },
     "/vitals": listen(readers, () => void measure()),
-    "/tell": { POST: act(({ paneId, text, ...manner }: Who & Manner & { text: string }) => herdr("agent.prompt", { target: paneId, text: say(text, manner) })) },
+    "/tell": { POST: act(({ paneId, text, pictures = [], ...manner }: Who & Manner & { text: string; pictures?: string[] }) => herdr("agent.prompt", { target: paneId, text: illustrated(say(text, manner), pasted.paths(pictures)) })) },
+    "/picture": { POST: act((picture: Blob) => pasted.keep(picture), async (request) => new Blob([await request.arrayBuffer()], { type: request.headers.get("content-type") ?? "" })) }, // Bun's own blob() says it's text
     "/hear": { POST: act(async (wav: ArrayBuffer) => ({ text: await transcribe(wav) }), (request) => request.arrayBuffer()) },
-    "/answer": { POST: act(({ show, ...one }: Answer & Manner) => answer(one.typed ? { ...one, typed: say(one.typed, { show }) } : one)) },
+    "/answer": { POST: act(({ show, pictures = [], ...one }: Answer & Manner & { pictures?: string[] }) => answer(one.typed !== undefined ? { ...one, typed: illustrated(say(one.typed, { show }), pasted.paths(pictures)) } : one)) },
     "/show": { POST: act(show) },
     "/shown/:id": async (request) => guard(request) ?? exhibits.reply(request.params.id),
     "/shown/:id/still": async (request) => guard(request) ?? exhibits.reply(request.params.id, true),

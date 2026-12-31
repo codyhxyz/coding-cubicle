@@ -4,7 +4,7 @@ import type { Area } from "./areas.ts";
 import { EMBLEMS } from "./emblems.ts";
 import { fixtures } from "./fixtures.ts";
 import { Furniture, softSpot } from "./furniture.ts";
-import { cart } from "./gifts.ts";
+import { bin, cart } from "./gifts.ts";
 import { merge, piece, picture, shapes, solid, type Paint, type Piece } from "./kit.ts";
 import { elevator } from "./lift.ts";
 import { radio } from "./radio.ts";
@@ -97,7 +97,7 @@ export class Building {
       ...overhead(hall),
       ...elevator("office"),
       ...fixtures(),
-      ...cart(),
+      ...cart(), ...bin(),
       radio(),
       ...podium(),
       ...wallsOf(hall).flatMap((w) => [

@@ -32,5 +32,7 @@ export function carry(reaction: Reaction, { paneId, prompt }: Worker): { words: 
     if (!own(prompt)) return null;
   }
   const [path, body] = letter(paneId, prompt, reaction.says);
-  return { words: reaction.says.replace(/^\S+ /, ""), send: [path, reaction.id === "show" ? { ...body, show: true } : body] };
+  // Either way they say a sentence back, but not to what goes into a menu.
+  const manner = reaction.id === "show" ? { show: true } : path === "/tell" ? { reacted: true } : {};
+  return { words: reaction.says.replace(/^\S+ /, ""), send: [path, { ...body, ...manner }] };
 }

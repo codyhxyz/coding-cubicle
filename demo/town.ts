@@ -52,14 +52,14 @@ export function invent(changed: () => void) {
   /** Whoever you talk to gets back to work on what you said. */
   const SAY = ["Got it, starting on that now.", "Oh, good idea. Give me a minute.", "Sure, I'll do that first and then show you.", "On it!"];
   let replies = 0;
-  const hear = (paneId: string, said: string, { aloud, show }: Manner = {}) => {
+  const hear = (paneId: string, said: string, { aloud, reacted, show }: Manner = {}) => {
     if (show) setTimeout(() => {
       const maker = town.workers.find((w) => w.paneId === paneId);
       if (!maker) return;
       Object.assign(maker, { mood: "finished", since: Date.now(), digest: { ...maker.digest!, needs: "check", ask: "Round up, or leave the eggs as they are?", heldUp: "" }, shown: { id: `eggs-${++replies}`, title: "What happens to the eggs?", kind: "page", seen: false } satisfies Shown });
       changed();
     }, 6000);
-    if (aloud || show) setTimeout(() => {
+    if (aloud || reacted || show) setTimeout(() => {
       const speaker = town.workers.find((w) => w.paneId === paneId);
       if (!speaker) return;
       speaker.spoken = { id: String(++replies), text: SAY[replies % SAY.length]! };
