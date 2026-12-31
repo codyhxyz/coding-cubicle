@@ -87,6 +87,8 @@ export const sounds = {
   grunt: () => { tone(120, { seconds: 0.5, level: 0.13, type: "sawtooth", to: 82, wobble: 16 }); tone(210, { at: 0.55, seconds: 0.3, level: 0.05, type: "triangle", to: 330 }); },
   /** A long way in an elevator. */
   descend: (seconds: number) => { rush(150, seconds, 0.5); tone(74, { seconds, level: 0.05, type: "triangle", to: 52, wobble: 3 }); },
+  /** A microphone that's just been switched on. */
+  tap: (out: AudioNode) => { tone(820, { seconds: 0.05, level: 0.3, type: "triangle", to: 380, out }); tone(1300, { at: 0.05, seconds: 0.03, level: 0.12, type: "square", to: 700, out }); },
   // Far off, on the other floors.
   drip: (out: AudioNode) => { const high = 1100 + Math.random() * 900; [0, 0.19, 0.38].forEach((at, i) => tone(high, { at, seconds: 0.09, level: 0.03 / (i * 2 + 1), to: high * 1.7, out })); },
   snore: (out: AudioNode) => { tone(68, { seconds: 1.5, level: 0.05, type: "sawtooth", to: 92, wobble: 14, out }); tone(300, { at: 1.8, seconds: 1.1, level: 0.008, to: 210, out }); },

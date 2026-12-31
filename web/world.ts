@@ -25,7 +25,6 @@ import { Dial } from "./radio.ts";
 import { Signage } from "./signage.ts";
 import { sounds } from "./sounds.ts";
 import type { Attention } from "./attention.ts";
-import { Notice } from "./gaze.ts";
 import { bust, SEAT, TALL, Villager, type Manner, type Stand } from "./villager.ts";
 import { clear, GIRTH, keepClear } from "./walk.ts";
 import { Water } from "./water.ts";
@@ -47,7 +46,7 @@ const UNDER = 6.5;
 const KNEE = 0.35, CLOSE = 0.3;
 const AT_MIC: Stand = { ...MIC, y: groundAt(MIC.x, MIC.z) };
 
-type Desk = { worker: Worker; villager: Villager; screen: HTMLCanvasElement; screenKey: string; glass: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; head: THREE.Vector3; notice: Notice };
+type Desk = { worker: Worker; villager: Villager; screen: HTMLCanvasElement; screenKey: string; glass: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; head: THREE.Vector3 };
 
 export class World {
   readonly scene = new THREE.Scene();
@@ -402,7 +401,7 @@ export class World {
     glass.rotation.y = SCREEN.turn;
     villager.root.add(glass);
     this.scene.add(villager.root);
-    return { worker, villager, screen, screenKey: "", glass, head: new THREE.Vector3(), notice: new Notice() };
+    return { worker, villager, screen, screenKey: "", glass, head: new THREE.Vector3() };
   }
 
   private pictureOf(key: string, take: () => HTMLCanvasElement) {
@@ -433,13 +432,7 @@ export class World {
     this.building.furniture.settle(dt);
     for (const [paneId, desk] of this.desks) this.seat(paneId, desk);
     if (this.held) this.arms.take(dt, this.building.furniture.meshOf(this.held)!, this.building.furniture.gripOf(this.held), this.building.furniture.leftToTurn(this.held), camera);
-    for (const [paneId, { worker, villager, head, notice }] of this.desks) {
-      const manner = mannerOf(paneId);
-      // Whoever speaks to everyone has everyone to look at.
-      const sees = paneId !== this.speaker && clear(camera.position.x, camera.position.z, head.x, head.z, this.dividers);
-      const minds = notice.step(dt, sees ? this.distanceTo(paneId, camera) : Infinity, worker.mood === "resting", manner !== null);
-      villager.animate(seconds, dt, camera.position, manner ?? (minds ? "attending" : null), attention);
-    }
+    for (const [paneId, { villager }] of this.desks) villager.animate(seconds, dt, camera.position, mannerOf(paneId), attention);
     for (const villager of this.leaving) {
       villager.animate(seconds, dt, camera.position, null);
       if (!villager.gone) continue;

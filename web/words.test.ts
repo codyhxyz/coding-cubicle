@@ -90,13 +90,15 @@ test("a web page where the office's answer should be is told in plain words, and
   using server = Bun.serve({
     port: 0,
     routes: {
-      "/broken": page(500),
+      "/tunnel": page(502),
+      "/door": page(401),
       "/full": Response.json({ error: "There's a manager there already" }, { status: 500 }),
       "/fine": Response.json({ paneId: "cat" }),
     },
   });
   const why = (path: string) => post(server.url.origin + path, {}).then(() => "", (error: Error) => error.message);
-  expect(await why("/broken")).toBe("the office didn't answer. Try again in a moment");
+  expect(await why("/tunnel")).toBe("the office didn't answer. Try again in a moment");
+  expect(await why("/door")).toBe("this browser isn't let in any more. Reload the page");
   expect(await why("/full")).toBe("There's a manager there already");
   expect(await post(`${server.url.origin}/fine`, {})).toEqual({ paneId: "cat" });
 });

@@ -1,6 +1,7 @@
 /** What goes along with your words when an agent has to do more with them than read: say something back, which pops up over their head, or put something on their monitor. */
 
 const NOTE = "(Said out loud, standing at your desk, and written down by speech recognition, so a word may be off. Begin with one short spoken sentence back, 12 words at most, plain words, no Markdown: it shows in a speech bubble over your head, and it's how they know you understood. Send it before you use any tool. Then carry on as you normally would.)";
+const FROM_PODIUM = "(Said out loud into the microphone on the office podium, to every agent in the office at once, and written down by speech recognition, so a word may be off. Begin with one short spoken sentence back, 12 words at most, plain words, no Markdown: it shows in a speech bubble over your head, and it's how they know you heard them. Send it before you use any tool. If it asks for something, do your part of it. What clearly belongs to another agent's work is theirs to do, or all of you would do the same thing. Then carry on with what you were doing.)";
 /** With the command in the middle of it, which depends on where the office is. */
 const SHOW = [
   "(They're at your desk and want to look at it, not read about it. Begin with one short spoken sentence back, 12 words at most, plain words, no Markdown: it shows in a speech bubble over your head. Then make whatever shows best what you've done, found or mean: a page that makes it clear at a glance or lets them try it, or a screenshot of the real thing. It has to be one file, a self-contained .html page or a picture, made somewhere temporary instead of in the project. A page opens in a window of about 1200 by 800 pixels. Put it on the monitor on your desk with: ",
@@ -9,10 +10,11 @@ const SHOW = [
 /** Long enough for a sentence that ran on. */
 const LONGEST = 140;
 
-export type Manner = { aloud?: boolean; show?: boolean };
+/** `podium` goes with `aloud`: it was to everyone at once, through the microphone. */
+export type Manner = { aloud?: boolean; podium?: boolean; show?: boolean };
 /** `show` is the command that puts something on their monitor. */
 export const worded = (text: string, manner: Manner, show: string) =>
-  [text, ...(manner.aloud ? [NOTE] : []), ...(manner.show ? [SHOW.join(show)] : [])].join("\n\n");
+  [text, ...(manner.aloud ? [manner.podium ? FROM_PODIUM : NOTE] : []), ...(manner.show ? [SHOW.join(show)] : [])].join("\n\n");
 
 /** Claude Code puts these around anything long that wasn't typed letter by letter. */
 const WRAPPING = /<\/?pasted_content\b[^>]*>/g;
@@ -21,7 +23,7 @@ const WRAPPING = /<\/?pasted_content\b[^>]*>/g;
 export function unasked(sent: string) {
   const message = sent.replace(WRAPPING, "").trim();
   const [from, to] = [message.indexOf(SHOW[0]), message.lastIndexOf(SHOW[1])];
-  const text = (from < 0 || to < from ? message : message.slice(0, from) + message.slice(to + SHOW[1].length)).replace(NOTE, "").trim();
+  const text = (from < 0 || to < from ? message : message.slice(0, from) + message.slice(to + SHOW[1].length)).replace(NOTE, "").replace(FROM_PODIUM, "").trim();
   return { text, owed: text !== message };
 }
 

@@ -4,6 +4,7 @@ import page from "../web/index.html";
 import { worded, type Manner } from "./aloud.ts";
 import { digestKey, writeDigest } from "./digest.ts";
 import { Exhibits } from "./exhibits.ts";
+import { openGate } from "./gate.ts";
 import { herdr, nameOf, snapshot, type HerdrAgent } from "./herdr.ts";
 import { answer, promptOf, type Answer } from "./prompt.ts";
 import type { Place } from "./layout.ts";
@@ -56,7 +57,7 @@ const listeners: Listeners = new Set();
 const readers: Listeners = new Set();
 /** Pages where somebody is talking out loud, from the moment they press the key until their words have been delivered, and until when that holds if they say nothing more. */
 const talkers = new Map<string, number>();
-/** They repeat it more often than this, so a page that went away in the middle of a sentence soon stops counting. */
+/** They repeat it more often than this. A connection would say it too, but a tunnel can keep one open long after the page let go of it. */
 const TALKING_MS = 5000;
 /** A page that has seen another one is older than this office, and gets itself a new copy. */
 const OPENED = String(Date.now());
@@ -229,10 +230,10 @@ async function show({ from, path, title }: { from: string; path: string; title: 
 }
 
 /** Tells many agents the same thing. Whoever is at a prompt is left out, because this isn't an answer to it. */
-async function address({ from, to, text, aloud: spoken }: Address): Promise<Reception> {
+async function address({ from, to, text, aloud, podium }: Address): Promise<Reception> {
   const { agents, workspaces } = await snapshot();
   const prompts = await findPrompts(agents);
-  let words = say(text, { aloud: spoken });
+  let words = say(text, { aloud, podium });
   if (from) {
     const agent = agents.find((a) => a.pane_id === from);
     if (!agent) throw new Error(`Nobody in the office has pane ${from}`);
@@ -310,6 +311,17 @@ async function measure() {
   measuring = false;
 }
 
+/** A tunnel gives up on a page it hears nothing from for a while. */
+setInterval(() => [...listeners, ...readers].forEach((one) => one.enqueue(": still here\n\n")), 30_000);
+
+/** Set when this office also has an address of its own, like office.example.com. */
+const HOST = process.env.CUBICLE_HOST;
+const door = HOST ? await openGate({ host: HOST, port: PORT + 2, office: PORT, keyFile: join(DATA, "key") }) : null;
+function invite() {
+  if (!door) throw new Error("this office has no address of its own yet. The README says how to give it one");
+  return door.invite();
+}
+
 /** This page can type into every agent, so only the page itself may call it. */
 function guard(request: Request): Response | null {
   const host = request.headers.get("host") ?? "";
@@ -345,6 +357,7 @@ const act = <Body>(run: (body: Body) => Promise<object | void>, read = (request:
   try {
     return Response.json((await run(await read(request))) ?? {});
   } catch (error) {
+    console.error(`${new URL(request.url).pathname}: ${(error as Error).message}`);
     return Response.json({ error: (error as Error).message }, { status: 500 }); // not 502: Cloudflare puts a page of its own in place of those
   } finally {
     underway--;
@@ -359,6 +372,8 @@ Bun.serve({
   idleTimeout: 0,
   routes: {
     "/": page,
+    "/enter": (request) => guard(request) ?? Response.redirect(invite(), 303),
+    "/invite": { POST: act(async () => ({ link: invite() })) },
     "/events": listen(listeners, (mine) => {
       mine.enqueue(`event: opened\ndata: ${OPENED}\n\n`);
       if (latest) mine.enqueue(`data: ${latest}\n\n`);
@@ -411,5 +426,5 @@ process.on("SIGTERM", async () => {
   process.exit();
 });
 
-console.log(HOME);
+console.log(`${HOME}${HOST ? `, and https://${HOST} through a tunnel to port ${PORT + 2}` : ""}`);
 tick();

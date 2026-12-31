@@ -47,7 +47,7 @@ You need [Bun](https://bun.sh). For your own agents you also need herdr running,
 | Hold `V` | Talk out loud to the agent you're with or looking at, or else the nearest one within 5 metres. You see your voice while you talk, and it's sent when you let go. They think about it, say one sentence back in a speech bubble, and get to work. |
 | Hold `Shift` + `V` | Talk to every agent within 5 metres, and the one you're looking at. You can add or let go of `Shift` while you talk. Whoever will get it lights up, and they each say something back. |
 | `E` or click, pointing at a monitor with something to show you | Look at it up close. A page works like any other, and `Esc` or the X takes you back. |
-| `E` or click, pointing at the podium's microphone | Turn it on or off. Every agent in the office is within earshot until you step down, so hold `V` to talk to all of them. |
+| `E` or click, pointing at the podium's microphone | Talk to every agent in the office, with your voice echoing through it. `E` again sends it, and so does stepping down. Holding `V` anywhere on the podium does the same for as long as you hold it. They all look up, and each says one sentence back. |
 | `1`, or the clipboard in the corner | Hold up your clipboard, or put it away. Its two bars are this Mac's CPU and memory, with each workspace's part in its own colour. While you hold it, CPU and memory hang under every workspace's sign and over every agent in the area you're in. Look at an agent to see its processes. |
 | `E` at the radio | Next channel: Elevator, Bossa, On hold, Quiet, off. The radio is on your left as you come out of the elevator, and it plays all over the office. It fades as you take the elevator to another floor, which has sounds of its own. You can click it too. |
 | `,`, or the gear in the top left | Settings, where you can change the hearing range and how long replies stay up |
@@ -118,9 +118,19 @@ Every herdr workspace has its own patch of carpet, everyone there has a cubicle 
 - "Open in herdr" opens Ghostty, on a Mac.
 - The clipboard reads a Mac's own counters, so it has nothing to show on Linux.
 
+## From your phone or another computer
+
+Your office can have an address of its own, behind a lock. Point a tunnel such as [Cloudflare's](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) at `http://localhost:4749`, and start with that address:
+
+```bash
+CUBICLE_HOST=office.example.com bun start
+```
+
+Always tunnel to 4749, the locked door. 4747 has no lock. To let in a browser on the same machine, open `http://localhost:4747/enter`. For any other device, open Settings in the office and copy a link, which works for 10 minutes. Whoever is let in can do everything you can, for a year. To lock everyone out, delete `data/key` and restart.
+
 ## Privacy
 
-The server listens on your machine only. The [public page](https://codingcubicle.codyh.xyz) is only files: it puts your office in a frame, which your browser keeps apart from it. To write each goal and post-mortem, it sends the end of that agent's conversation, and any prompt it's stopped at, to Anthropic through your own Claude Code. `bun demo` sends nothing. The microphone is on only while you hold `V`, and your speech is turned into text on your machine.
+The server listens on your machine only, unless you give it an address of its own. The [public page](https://codingcubicle.codyh.xyz) is only files: it puts your office in a frame, which your browser keeps apart from it. To write each goal and post-mortem, it sends the end of that agent's conversation, and any prompt it's stopped at, to Anthropic through your own Claude Code. `bun demo` sends nothing. The microphone is on only while you hold `V`, and your speech is turned into text on your machine.
 
 ## License
 

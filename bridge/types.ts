@@ -106,8 +106,10 @@ export type Address = {
   /** Pane ids. Without them, it's for every agent but the one who's saying it. */
   to?: string[];
   text: string;
-  /** You said it to people near you, so they each say something back. */
+  /** You said it out loud, so they each say something back. */
   aloud?: boolean;
+  /** Through the podium's microphone. */
+  podium?: boolean;
 };
 export type Reception = { heard: number; missed: number; /** Why, for the first of them. */ why: string };
 
