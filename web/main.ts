@@ -350,6 +350,7 @@ async function hire(opening: Opening, where: string) {
   resume();
   say(`Hiring ${opening.role === "employee" ? "an employee" : opening.sectionId ? "a manager" : "the assistant manager"} for ${where}…`, true);
   try {
+    await officeOpen();
     const { paneId } = await post<{ paneId: string }>("/hire", opening);
     newcomer = { paneId, where, x, z };
     greet();
@@ -461,7 +462,7 @@ async function speak(wide: boolean) {
     if (!sound) return say("Hold V for as long as you talk");
     spectrum.send();
     if (!mine.everyone) chatter.think(mine.hears, !crowd);
-    while (events.readyState !== EventSource.OPEN) await new Promise((later) => setTimeout(later, 100)); // it's just restarting
+    await officeOpen();
     const { text } = await post<{ text: string }>("/hear", sound);
     if (!text) throw new Error("no words in that");
     await deliver(mine, text);
@@ -824,6 +825,10 @@ const complain = (message: string | null) => {
 let opened = "";
 let outdated = false;
 let events: EventSource;
+/** Right away, unless it's just restarting. */
+async function officeOpen() {
+  while (events.readyState !== EventSource.OPEN) await new Promise((later) => setTimeout(later, 100));
+}
 function follow() {
   events = new EventSource("/events");
   events.onmessage = ({ data }) => arrive(JSON.parse(data));

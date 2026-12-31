@@ -44,9 +44,14 @@ export const ASSISTANT = "Assistant manager";
 
 export const typing = () => document.activeElement?.matches("input, textarea") ?? false;
 
+const AWAY = "the office didn't answer. Try again in a moment";
 /** Ask the bridge to do something. Throws what went wrong, in words. */
 export async function post<Reply = object>(path: string, body: object): Promise<Reply> {
-  const response = await fetch(path, { method: "POST", body: body instanceof Blob ? body : JSON.stringify(body) });
+  const response = await fetch(path, { method: "POST", body: body instanceof Blob ? body : JSON.stringify(body) }).catch(() => {
+    throw new Error(AWAY);
+  });
+  // The office itself always answers in JSON. Anything else is from the lock on its door, or from the tunnel when nobody's there.
+  if (!response.headers.get("content-type")?.startsWith("application/json")) throw new Error([401, 403].includes(response.status) ? "this browser isn't let in any more. Reload the page" : AWAY);
   const reply = await response.json();
   if (reply.error) throw new Error(reply.error);
   return reply;

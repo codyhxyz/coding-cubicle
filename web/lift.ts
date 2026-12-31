@@ -69,7 +69,7 @@ export class Lift {
     this.panel.rotation.y = Math.PI;
     scene.add(this.panel);
     const open = () => { this.open = true; this.waited = 0; sounds.ding(); sounds.doors(); };
-    const calling = { wall: true, reach: 3, word: () => (this.open || this.trip ? null : "Open"), use: open };
+    const calling = { wall: true, reach: 3, word: () => (this.open || this.trip ? null : "Take elevator"), use: open };
     this.gadgets = [
       { ...calling, at: new THREE.Vector3(CALL.x, CALL.y, CALL.z), size: 0.2 },
       { ...calling, at: new THREE.Vector3(0, 1.2, 0), size: 0.85 }, // the doors themselves
