@@ -35,8 +35,10 @@ type Fist = {
   /** How far the thumb stands off the hand, in radians, how far it's folded over the palm, and how far its tip straightens out again. */
   thumb: [out: number, fold: number, hook?: number];
 };
-type Hold = Fist & { at: Vec; fingersTo: Vec; palmTo: Vec };
-type Move = { seconds: number; both?: boolean; hold: Hold | ((t: number) => Hold); act: (t: number, hand: THREE.Object3D) => void };
+/** `elbowTo` is which way the arm goes from the wrist, if it isn't straight on from the hand. */
+type Hold = Fist & { at: Vec; fingersTo: Vec; palmTo: Vec; elbowTo?: Vec };
+/** `both` hands, and how many metres to each side they need. */
+type Move = { seconds: number; both?: number; hold: Hold | ((t: number) => Hold); act: (t: number, hand: THREE.Object3D) => void };
 
 const FIST: Fist["fingers"] = [1, 1, 1];
 const OPEN: Fist["fingers"] = [0.04, 0, 0.04];
@@ -56,7 +58,7 @@ const MOVES: Record<Gesture, Move> = {
     act: (t, hand) => { hand.position.y -= pulse(t, 2) * 0.045; },
   },
   clap: {
-    seconds: 1.3, both: true,
+    seconds: 1.3, both: 0.17,
     hold: { fingers: OPEN, thumb: [0.5, 0], at: [0.035, 0.17, 0], fingersTo: [-0.12, 0.86, -0.5], palmTo: [-1, 0, 0.1] },
     act: (t, hand) => { hand.position.x += Math.abs(Math.cos(t * Math.PI * 4.5)) * 0.085; },
   },
@@ -71,8 +73,8 @@ const MOVES: Record<Gesture, Move> = {
     act: (t, hand) => { hand.position.z -= pulse(t, 2) * 0.12; },
   },
   shrug: {
-    seconds: 1.3, both: true,
-    hold: { fingers: [0.18, 0.14, 0.2], spread: 0.16, thumb: [0.9, 0], at: [0.17, 0.13, 0], fingersTo: [0.62, 0.42, -0.62], palmTo: [-0.1, 0.9, 0.5] },
+    seconds: 1.3, both: 0.38,
+    hold: { fingers: [0.18, 0.14, 0.2], spread: 0.16, thumb: [0.9, 0], at: [0.19, 0.14, 0], fingersTo: [0.62, 0.42, -0.62], palmTo: [-0.1, 0.9, 0.5], elbowTo: [0.05, -0.8, 0.6] },
     act: (t, hand) => { const lift = Math.sin(Math.min(1, t * 1.6) * Math.PI) ; hand.position.y += lift * 0.05; hand.position.x += lift * 0.02; },
   },
   pinch: {
@@ -106,6 +108,7 @@ const MOVES: Record<Gesture, Move> = {
   },
 };
 
+const DOWN = new THREE.Vector3(0, -1, 0);
 class Hand {
   readonly root = new THREE.Group();
   readonly sleeve = new THREE.Mesh(sleeve(), solid);
@@ -128,7 +131,7 @@ class Hand {
     return { base, tip };
   }
 
-  take({ fingers, spread = 0, thumb: [out, fold, hook = 0], at, fingersTo, palmTo }: Hold) {
+  take({ fingers, spread = 0, thumb: [out, fold, hook = 0], at, fingersTo, palmTo, elbowTo }: Hold) {
     this.fingers.forEach(({ base, tip }, i) => {
       base.rotation.set(-fingers[i]! * 1.62, 0, (1 - i) * spread);
       tip.rotation.x = -fingers[i]! * 1.7;
@@ -139,6 +142,8 @@ class Hand {
     const x = new THREE.Vector3().crossVectors(y, new THREE.Vector3(...palmTo).negate()).normalize();
     this.root.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)));
     this.root.position.set(...at);
+    const elbow = elbowTo ? new THREE.Vector3(...elbowTo).normalize().applyQuaternion(this.root.quaternion.clone().invert()) : DOWN;
+    this.sleeve.quaternion.setFromUnitVectors(DOWN, elbow);
   }
 }
 
@@ -263,7 +268,7 @@ export class Hands {
   draw(dt: number, still: boolean, screen: { w: number; h: number }, free: { x: number; w: number; h: number }) {
     if (!this.now) return;
     const { gesture } = this.now;
-    const { seconds } = MOVES[gesture];
+    const { seconds, both } = MOVES[gesture];
     const at = (this.now.seconds += dt);
     if (at >= IN + seconds + OUT) {
       this.now = null;
@@ -275,7 +280,7 @@ export class Hands {
     const back = 1 + 2.7 * (rise - 1) ** 3 + 1.7 * (rise - 1) ** 2;
     const half = Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * REACH;
     const metre = screen.h / 2 / half;
-    this.pair.root.scale.setScalar(Math.min(1, (free.h / screen.h) * 1.3));
+    this.pair.root.scale.setScalar(Math.min(1, (free.h / screen.h) * 1.3, both ? free.w / 2 / metre / both : 1));
     this.pair.root.position.set((free.x + free.w / 2 - screen.w / 2) / metre, (screen.h / 2 - free.h) / metre - (still ? 0 : (1 - back + fall * fall) * 0.42), -REACH);
     this.camera.aspect = screen.w / screen.h;
     this.camera.updateProjectionMatrix();
