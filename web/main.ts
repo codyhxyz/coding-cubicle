@@ -357,6 +357,7 @@ function use() {
   else if (aimed) visit(aimed);
   else if (chair) sit(chair);
   else if (sign !== null) reset(sign);
+  else if (world.water.full) world.water.drink();
 }
 /** Only for the fun of it: they don't get a message. */
 function treat(paneId: string) {
@@ -607,7 +608,7 @@ document.addEventListener("keydown", (event) => {
   if (event.code === "KeyV") speak(event.shiftKey);
   if (event.code === "KeyE") {
     event.preventDefault(); // or it's the first letter you write to them
-    if (player.seat && !aimed && onFoot()) player.getUp();
+    if (player.seat && !aimed && !world.water.full && onFoot()) player.getUp();
     else use();
   }
   if (event.code === "Comma") toggleSettings();
@@ -703,7 +704,7 @@ function followLock() {
 /** What you can press, for whatever you're looking at or holding. Nothing gets between you and whoever you're talking with out loud. */
 let pressable = "";
 function showKeys() {
-  const hints = grab.busy ? [["Q E", "Turn"], ["G", "Put down"]] : [...(mic ? [["E", "Microphone"]] : gadget ? [["E", gadget.word()!]] : aimed ? speech || chatter.mannerOf(aimed) ? [] : [["E", world.gifts.carrying ? "Give" : "Talk"], ["R", "React"]] : chair ? [["E", "Sit"]] : sign !== null ? [["E", tidied(sign) ? "Undo reset" : "Reset furniture"]] : []), ...(within ? [["G", "Grab"]] : [])];
+  const hints = grab.busy ? [["Q E", "Turn"], ["G", "Put down"]] : [...(mic ? [["E", "Microphone"]] : gadget ? [["E", gadget.word()!]] : aimed ? speech || chatter.mannerOf(aimed) ? [] : [["E", world.gifts.carrying ? "Give" : "Talk"], ["R", "React"]] : chair ? [["E", "Sit"]] : sign !== null ? [["E", tidied(sign) ? "Undo reset" : "Reset furniture"]] : world.water.full ? [["E", "Drink"]] : []), ...(within ? [["G", "Grab"]] : [])];
   keys.hidden = !hints.length;
   keys.classList.toggle("beside", mic);
   keys.classList.toggle("live", mic && world.live);
@@ -750,7 +751,7 @@ function frame(ms: number) {
   const shown = seen.filter((s) => (s === target || labelled(s)) && !chatter.mannerOf(s.paneId));
   // What you're on yourself stays where it is.
   // Nobody gets grabbed: at someone there's only them, and next to them there's their desk.
-  within = mode === "walking" && !aimed && !mic && !gadget && !fingers && !dial && !grab.busy && !wheel.open && !player.seat && !player.perched ? world.thingAt(player.camera) : null;
+  within = mode === "walking" && !aimed && !mic && (!gadget || gadget.movable) && !fingers && !dial && !grab.busy && !wheel.open && !player.seat && !player.perched ? world.thingAt(player.camera) : null;
   chair = mode === "walking" && player.perched ? world.seatUnder(player) : world.seatOf(within);
   sign = mode === "walking" && !fingers && !aimed && !mic && !gadget && !dial && !grab.busy && !wheel.open ? (within?.thing === "board" ? within.area : world.signAt(player.camera)) : null;
   if (sign !== null && tidied(sign) && !undo.has(sign)) sign = null;

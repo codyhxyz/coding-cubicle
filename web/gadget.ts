@@ -9,6 +9,8 @@ export type Gadget = {
   reach: number;
   /** On a wall that faces north, so there's nothing to press from behind. */
   wall?: boolean;
+  /** Furniture that you can also grab. */
+  movable?: boolean;
   /** What pressing it does, or null while it does nothing. */
   word: () => string | null;
   use: () => void;

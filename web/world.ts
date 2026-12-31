@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { areaAt, areaNear, around, doorsOf, FRONT_DESK, groundAt, grow, hallFor, inside, LECTERN, levelAt, MANAGER, MIC, onPodium, RADIO, shaftOf, wallsOf, type Level, type Rect, type Solid } from "../bridge/floor.ts";
-import { besides, CHAIR, deskAt, dividersOf, furniture, keyOf, kindOf, onDesk, placeOf, roomAround, seatsOf, standing, type Layout, type Place, type Plan, type Seat } from "../bridge/layout.ts";
+import { areaAt, areaNear, around, COOLER, doorsOf, FRONT_DESK, groundAt, grow, hallFor, inside, LECTERN, levelAt, MANAGER, MIC, onPodium, RADIO, shaftOf, wallsOf, type Level, type Rect, type Solid } from "../bridge/floor.ts";
+import { besides, CHAIR, coolersOf, deskAt, dividersOf, furniture, keyOf, kindOf, onDesk, placeOf, roomAround, seatsOf, standing, type Layout, type Place, type Plan, type Seat } from "../bridge/layout.ts";
 import type { Town, Vitals, Worker } from "../bridge/types.ts";
 import { FINGERTIP, whoIsMeant } from "./aim.ts";
 import { areasOf } from "./areas.ts";
@@ -26,6 +26,7 @@ import { Signage } from "./signage.ts";
 import { sounds } from "./sounds.ts";
 import { bust, SEAT, TALL, Villager, type Manner, type Stand } from "./villager.ts";
 import { clear, GIRTH, keepClear } from "./walk.ts";
+import { Water } from "./water.ts";
 import { goalOf, stateOf } from "./words.ts";
 
 /** Sharp enough to read a goal board, soft enough to look like a console. */
@@ -61,6 +62,7 @@ export class World {
   readonly party = new Party(this.cast, this.scene);
   readonly gifts = new Gifts(this.cast, this.scene, () => this.treatAll());
   private readonly fixtures = new Fixtures(this.cast, this.scene, this.party, { party: () => this.celebrate(), stretch: () => this.enjoy("stretch", 7) });
+  readonly water = new Water(this.cast, this.scene, this.gifts);
   private readonly floors = new Floors(this.cast, this.scene, this.poofs);
   private readonly lift: Lift;
   private readonly light: Part = this.cast.add("onAir", onAir, this.scene);
@@ -169,7 +171,7 @@ export class World {
   gadgetAt(camera: THREE.PerspectiveCamera, point = { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight / 2 }): Gadget | null {
     const { ray } = this.rayTo(camera, point);
     const { level } = this.lift;
-    return pointedAt(this.lift.gadgets, ray) ?? (level === "office" ? (pointedAt(this.fixtures.gadgets, ray) ?? pointedAt(this.gifts.gadgets, ray)) : pointedAt(this.floors.gadgets, ray));
+    return pointedAt(this.lift.gadgets, ray) ?? (level === "office" ? (pointedAt(this.fixtures.gadgets, ray) ?? pointedAt(this.water.gadgets, ray) ?? pointedAt(this.gifts.gadgets, ray)) : pointedAt(this.floors.gadgets, ray));
   }
 
   private celebrate() {
@@ -204,6 +206,7 @@ export class World {
     this.plans = this.plans.map((plan) => ({ ...plan, layout: this.layout }));
     this.building.furniture.arrange(this.layout);
     this.dividers = this.plans.flatMap(dividersOf);
+    this.water.place([{ ...COOLER, angle: 0 }, ...this.plans.flatMap((plan) => coolersOf(plan))]);
     const held = this.held && keyOf(this.held.area, this.held.thing);
     this.seats = this.plans.flatMap((plan) => seatsOf(plan, held));
     this.solids = [
@@ -416,6 +419,7 @@ export class World {
     this.party.animate(dt, still, camera.position);
     this.floors.animate(dt, this.lift.level, camera.position);
     this.gifts.hold(camera, holding);
+    this.water.animate(dt, camera, holding);
     this.light.show(this.live || this.speaker !== null);
     this.ejections = this.ejections.filter((ejection) => ejection.animate(dt));
     this.scene.updateMatrixWorld();

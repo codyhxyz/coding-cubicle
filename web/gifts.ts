@@ -20,6 +20,12 @@ const balloon = (color: string, x = 0, y = 0.62, z = 0): Piece[] => [
   piece(cone, { color }, { at: [x, y - 0.155, z], size: [0.022, 0.035, 0.022] }),
 ];
 
+/** Paper, with a stripe round it, and open at the top. */
+export const cup = (): Piece[] => [
+  piece(shapes.lathe([[0, 0.004], [0.027, 0], [0.037, 0.096], [0.0395, 0.098], [0.038, 0.101], [0.0355, 0.097], [0.0255, 0.008], [0, 0.008]], 16), { color: ["#e3ebe8", "#ffffff"] }),
+  piece(new THREE.CylinderGeometry(0.0352, 0.0322, 0.026, 16, 1, true), { color: "#3f8fd0" }, { at: [0, 0.058, 0] }),
+];
+
 /** Each stands on its own bottom. */
 const TREATS = {
   balloon: { name: "Balloon", make: () => [
@@ -45,6 +51,7 @@ const TREATS = {
       piece(bead, { color: "#ffc832" }, { at: [x!, 0.046, z!], size: [0.021, 0.018, 0.021] }),
     ]),
   ] },
+  water: { name: "Water", make: () => [...cup(), piece(rod, { color: "#8fd0ea", gloss: 1, glow: 0.3 }, { at: [0, 0.086, 0], size: [0.034, 0.002, 0.034] })] },
   trap: { name: "Finger trap", make: () => [
     ...[0, 1, 2, 3, 4, 5].map((n) => piece(rod, { color: n % 2 ? "#ffd84d" : "#1aa595", on: "weave", tile: [4, 1] }, { at: [-0.0875 + n * 0.035, 0.034, 0], size: [0.03, 0.035, 0.03], turn: [0, 0, Math.PI / 2] })),
     ...both((s) => piece(ring, { color: "#c23c1c" }, { at: [s * 0.108, 0.034, 0], size: [0.027, 0.027, 0.03], turn: [0, Math.PI / 2, 0] })),
@@ -52,6 +59,8 @@ const TREATS = {
 } satisfies Record<string, { name: string; make: () => Piece[] }>;
 type Treat = keyof typeof TREATS;
 const ALL = Object.keys(TREATS) as Treat[];
+/** Water comes from the cooler. */
+const ON_CART = ALL.filter((treat) => treat !== "water");
 
 const TOP = 0.9;
 /** Along the cart, from its west end. */
@@ -69,7 +78,7 @@ export function cart(): Piece[] {
       piece(rod, steel, { at: [s * (w / 2 - 0.04), 0.5, t * (d / 2 - 0.04)], size: [0.017, 0.82, 0.017] }),
       piece(rod, { color: "#26302f" }, { at: [s * (w / 2 - 0.04), 0.055, t * (d / 2 - 0.04)], size: [0.055, 0.035, 0.055], turn: [0, 0, Math.PI / 2] }),
     ])),
-    ...ALL.map((treat, n) => placed(merge(TREATS[treat].make()), [placeOn(n), TOP, -0.08], 0, 1.15)),
+    ...ON_CART.map((treat, n) => placed(merge(TREATS[treat].make()), [placeOn(n), TOP, -0.08], 0, 1.15)),
     // More balloons, so you see it from anywhere.
     ...balloon("#ffd84d", -0.86, TOP + 0.98, 0.12), ...balloon("#1aa595", -0.6, TOP + 0.86, 0.17), ...balloon("#3f7fb8", -0.98, TOP + 0.72, 0.05),
     ...[[-0.86, 0.82], [-0.6, 0.7], [-0.98, 0.56]].map(([x, long]) => piece(rod, { color: "#f8fbf9" }, { at: [(x! - 0.8) / 2, TOP + long! / 2, 0.14], size: [0.004, long!, 0.004], turn: [0, 0, (-0.8 - x!) / long!] })),
@@ -86,8 +95,19 @@ export function cart(): Piece[] {
   ]), [CART.x, 0, CART.z])];
 }
 
+/** Your own paw round a cup: the thumb is on your side, and the tips of the others come round from behind. */
+export const pawRound = (): Piece[] => [
+  piece(ball, { color: "#d3a46f", on: "fur" }, { at: [-0.052, 0.042, 0.004], size: [0.03, 0.044, 0.042] }),
+  piece(capsule, { color: "#deb380", on: "fur" }, { at: [-0.018, 0.062, 0.043], size: [0.0135, 0.026, 0.0135], turn: [0, 0.35, -1.35] }),
+  ...[0.022, 0.046, 0.07].map((y) => piece(capsule, { color: "#deb380", on: "fur" }, { at: [0.0375, y, -0.0375], size: [0.0125, 0.018, 0.0125], turn: [0, -0.8, Math.PI / 2] })),
+  piece(rod, { color: "#e9efec", on: "weave", tile: 2 }, { at: [-0.086, 0.008, 0.032], size: [0.042, 0.026, 0.04], turn: [0.75, 0, -0.75] }),
+  piece(capsule, { color: ["#3f5a78", "#5f7f9f"], on: "weave", tile: 2 }, { at: [-0.19, -0.1, 0.135], size: [0.043, 0.2, 0.041], turn: [0.75, 0, -0.75] }),
+];
+/** Where you hold what's in your paw, from your eyes. The clipboard goes on the right. */
+export const HOLD: Vec = [-0.085, -0.15, -0.32];
+
 /** Your own paw, palm up, with what's on it. */
-const carried = (treat: Treat) => () => merge([
+const carried = (treat: Treat) => () => merge(treat === "water" ? [...TREATS.water.make(), ...pawRound()] : [
   ...TREATS[treat].make(),
   piece(ball, { color: "#d3a46f", on: "fur" }, { at: [0, -0.03, 0], size: [0.075, 0.032, 0.085] }),
   ...[-0.045, 0, 0.045].map((x) => piece(capsule, { color: "#deb380", on: "fur" }, { at: [x, -0.02, -0.085], size: [0.018, 0.03, 0.018], turn: [-1.35, 0, 0] })),
@@ -111,7 +131,7 @@ export class Gifts {
   constructor(private readonly cast: Cast, private readonly scene: THREE.Object3D, treatAll: () => void) {
     const at = (x: number, up: number) => new THREE.Vector3(CART.x + x, TOP + up, CART.z - 0.08);
     this.gadgets = [
-      ...ALL.map((treat, n): Gadget => ({
+      ...ON_CART.map((treat, n): Gadget => ({
         at: at(placeOn(n), treat === "balloon" ? 0.6 : 0.07), size: 0.17, reach: 2.6, wall: true,
         word: () => (this.carrying === treat ? "Put back" : `Take ${TREATS[treat].name.toLowerCase()}`),
         use: () => { this.carrying = this.carrying === treat ? null : treat; sounds.pop(); },
@@ -125,7 +145,7 @@ export class Gifts {
   }
 
   /** What you're carrying, or for everyone at once, whatever comes to hand. */
-  give(paneId: string, treat: Treat = ALL[Math.floor(Math.random() * ALL.length)]!) {
+  give(paneId: string, treat: Treat = ON_CART[Math.floor(Math.random() * ON_CART.length)]!) {
     this.given[paneId] = [...(this.given[paneId] ?? []), treat].slice(-SPOTS.length);
     localStorage.setItem(KEY, JSON.stringify(this.given));
   }
@@ -150,7 +170,7 @@ export class Gifts {
     }
   }
 
-  /** In front of you, on the left: the clipboard goes on the right. */
+  /** In front of you, on the left. */
   hold(camera: THREE.Camera, visible: boolean) {
     const { carrying } = this;
     if (carrying) this.held[carrying] ??= this.cast.add(`carried-${carrying}`, carried(carrying), this.scene);
@@ -159,9 +179,9 @@ export class Gifts {
       if (!part) continue;
       part.show(visible && treat === carrying);
       if (treat !== carrying) continue;
-      part.node.position.set(-0.085, treat === "balloon" ? -0.16 : -0.125, -0.34).applyMatrix4(camera.matrixWorld);
+      part.node.position.set(...(treat === "water" ? HOLD : [-0.085, treat === "balloon" ? -0.16 : -0.125, -0.34] as Vec)).applyMatrix4(camera.matrixWorld);
       part.node.quaternion.copy(camera.quaternion);
-      part.node.scale.setScalar(treat === "balloon" ? 0.36 : 0.6);
+      part.node.scale.setScalar(treat === "water" ? 1 : treat === "balloon" ? 0.36 : 0.6);
     }
   }
 }
