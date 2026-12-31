@@ -229,8 +229,8 @@ async function react(reaction: Reaction) {
   if (!worker) return;
   try {
     await post(...carry(reaction, worker)!.send);
-    // Asked to show something, they answer themselves, right where this would be. A menu can't.
-    if (reaction.id === "show" && !worker.prompt) chatter.think([worker.paneId], true);
+    // They answer themselves, right where this would be. A menu can't.
+    if (!worker.prompt) chatter.think([worker.paneId], true);
     else say(`${reaction.label}: they got it`);
   } catch (error) {
     say(`Not sent: ${(error as Error).message}`);

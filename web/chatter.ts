@@ -30,7 +30,7 @@ function hug(bubble: HTMLElement) {
   text.style.width = `${Math.max(...words.map((word) => word.offsetLeft + word.offsetWidth)) - left + 1}px`;
 }
 
-/** What agents do once you've spoken to them: think about it, and then say one sentence back in a speech bubble. */
+/** What agents do once you've spoken to them or reacted: think about it, and then say one sentence back in a speech bubble, or just nod. */
 export class Chatter {
   private readonly talks = new Map<string, Talk>();
   /** The last thing everyone has said, so only what's new pops up. */
@@ -66,7 +66,8 @@ export class Chatter {
       const id = spoken?.id ?? null;
       const news = this.said.has(paneId) && this.said.get(paneId) !== id;
       this.said.set(paneId, id);
-      if (news && spoken) this.start(paneId, "saying", (STAYS + spoken.text.length * PER_LETTER) * (this.wanted() / USUAL), spoken.text);
+      if (news && spoken && !spoken.text) this.nod([paneId]);
+      else if (news && spoken) this.start(paneId, "saying", (STAYS + spoken.text.length * PER_LETTER) * (this.wanted() / USUAL), spoken.text);
     }
     for (const paneId of this.said.keys()) {
       if (workers.some((worker) => worker.paneId === paneId)) continue;

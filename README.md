@@ -79,7 +79,7 @@ This browser remembers the lights and the treats. Nobody else sees them.
 
 ## Reactions
 
-Your paws make the gesture, and the agent you're with or looking at gets the message.
+Your paws make the gesture, and the agent you're with or looking at gets the message. They say one sentence back in a speech bubble, or just nod if they have nothing to say.
 
 | Gesture | Tells them |
 |---|---|

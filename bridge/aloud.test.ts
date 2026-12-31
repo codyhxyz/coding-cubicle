@@ -11,6 +11,7 @@ test("what you said comes back without the request", () => {
   expect(unasked(aloud("make it blue"))).toEqual({ text: "make it blue", owed: true });
   expect(unasked(worded("Show me", { show: true }, "bun /a (b)/show.ts http://localhost:1"))).toEqual({ text: "Show me", owed: true });
   expect(unasked(worded("Hello all", { aloud: true, podium: true }, ""))).toEqual({ text: "Hello all", owed: true });
+  expect(unasked(worded("👏 Nice work!", { reacted: true }, ""))).toEqual({ text: "👏 Nice work!", owed: true });
   expect(unasked('<pasted_content id="1">\nmake it blue\n</pasted_content id="1">')).toEqual({ text: "make it blue", owed: false });
   expect(unasked("make it blue")).toEqual({ text: "make it blue", owed: false });
 });
@@ -18,6 +19,7 @@ test("what you said comes back without the request", () => {
 test("one sentence, whatever they write", () => {
   expect(sentenceOf("Sure, **blue** it is. I'll start with `app.css`.\n\nMore.")).toBe("Sure, blue it is.");
   expect(sentenceOf("On it")).toBe("On it");
+  expect(["…", "...", " … \n"].map(sentenceOf)).toEqual(["", "", ""]);
   expect(sentenceOf("word ".repeat(60)).length).toBeLessThanOrEqual(141);
 });
 
@@ -55,10 +57,16 @@ test("only the first thing they say after you spoke is said back to you", async 
   expect(transcript.spoken).toEqual({ id: "i", text: "Green, got it." });
   expect(transcript.last("user")).toBe("no, green");
 
+  // They may also say nothing. That's news, but not the last thing they said.
+  await write(human("m", worded("👏 Nice work!", { reacted: true }, "")), agent("n", text("…")));
+  await transcript.poll();
+  expect(transcript.spoken).toEqual({ id: "n", text: "" });
+  expect(transcript.last("agent")).toBe("Green, got it.");
+
   // An office that opens later reads all of it, and has nothing new to tell you.
   await write(human("k", aloud("and red?")), { ...agent("l", text("Red it is.")), timestamp: new Date(Date.now() - 3_600_000).toISOString() });
   await transcript.poll();
-  expect(transcript.spoken?.id).toBe("i");
+  expect(transcript.spoken?.id).toBe("n");
   expect(transcript.last("agent")).toBe("Red it is.");
   await rm(dir, { recursive: true });
 });
