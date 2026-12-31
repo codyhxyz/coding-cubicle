@@ -11,6 +11,8 @@ export type HerdrAgent = {
   name?: string | null;
   cwd: string;
   agent_status: HerdrStatus;
+  /** Goes up with everything anyone finishes. Not there while they're at it. */
+  completion_seq?: number;
   agent_session?: { kind: "id" | "path"; value: string };
   pane_id: string;
   tab_id: string;

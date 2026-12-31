@@ -72,7 +72,6 @@ To talk with `V`, run `brew install whisper-cpp` and `bun run voice` once. The s
 | The brass chime | Everyone has a stretch |
 | The edge of the roof | It's a long way down. Get up on the wall with `Space`, or take a run at it. You'll be back at the elevator in no time. |
 | The cart by the podium | Take a treat, and give it to an agent with `E`. The bell on it gives everyone one. It's only a treat: agents never get a message about it. |
-| A present next to someone's chair | Work they've finished and you haven't checked. Open it with `E`, and you see what it is. It's gone once you've had a look. |
 | A treat on someone's desk | Take it off again with `E`. It's in your paw then, so give it to someone else, or press `E` once more to toss it. A balloon goes up to the ceiling and stays there. |
 | The bin next to the cart | Clears every desk of treats. `E` again puts them all back. |
 | Any water cooler | Fills a paper cup. Drink it with `E`, wherever you are, or give it to an agent like a treat. |
@@ -106,7 +105,7 @@ If an agent is stopped at an approval, a thumb picks its plain "Yes" or its "No"
 |---|---|
 | Hand up with a letter, red monitor | Asking you something |
 | Stop sign, red monitor | Stopped at a question, approval or plan. Talk to them to answer it. |
-| Parcel by the chair, teal monitor | Finished, and you haven't looked yet |
+| Present by the chair, teal monitor | Finished, and you haven't looked yet. Open it with `E`, or talk to them. |
 | A page or picture on the monitor | Something they want you to see. It makes way when they get back to work. |
 | Hands down, grey monitor | Just stopped. The office is still reading whether they need you. |
 | Hammer, book, spyglass, megaphone, thought bubbles | Editing or running, reading, browsing, delegating, thinking |

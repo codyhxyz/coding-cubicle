@@ -5,8 +5,8 @@ import { illustrated, worded, type Manner } from "./aloud.ts";
 import { digestKey, writeDigest } from "./digest.ts";
 import { Exhibits } from "./exhibits.ts";
 import { herdr, nameOf, snapshot, type HerdrAgent } from "./herdr.ts";
+import { Looked } from "./looked.ts";
 import { Pasted } from "./pasted.ts";
-import { Presents } from "./presents.ts";
 import { answer, promptOf, type Answer } from "./prompt.ts";
 import type { Place } from "./layout.ts";
 import { Seating } from "./seating.ts";
@@ -50,8 +50,8 @@ const savedDigests: Record<string, { key: string; digest: Digest }> = Object.fro
   Object.entries<{ key: string; digest: Digest }>(await load(DIGEST_FILE)).filter(([, { digest }]) => digest.facts));
 
 const exhibits = await Exhibits.open(join(DATA, "shown"));
+const looked = await Looked.open(join(DATA, "looked.json"));
 const pasted = new Pasted(join(DATA, "pasted"));
-const presents = await Presents.open(join(DATA, "presents.json"));
 
 const desks = new Map<string, Desk>();
 type Listeners = Set<ReadableStreamDefaultController<string>>;
@@ -125,12 +125,12 @@ function startDigest(desk: Desk, agent: HerdrAgent, { key, working, prompt }: { 
     });
 }
 
-function moodOf(status: HerdrAgent["agent_status"], digest: Digest | null, reading: boolean, showing: boolean, unwrapped: boolean): Mood {
+function moodOf(status: HerdrAgent["agent_status"], digest: Digest | null, reading: boolean, showing: boolean): Mood {
   if (status === "blocked" || status === "working" || status === "unknown") return status;
   if (reading) return "reading"; // or they'd still look the way they did before
   if (digest?.needs === "answer") return "asking";
   if (showing) return "finished";
-  if (status === "done" && digest?.needs !== "nothing" && !unwrapped) return "finished";
+  if (status === "done" && digest?.needs !== "nothing") return "finished";
   return "resting";
 }
 
@@ -156,7 +156,6 @@ async function workerFor(agent: HerdrAgent, prompt: Prompt | null): Promise<Work
   // herdr has nothing to go on for the first seconds after a hire.
   const settlingIn = agent.agent_status === "unknown" && agent.name && !transcript?.turns.length;
   const shown = exhibits.of(agent.pane_id);
-  const lastSaid = transcript?.last("agent") ?? "";
   return {
     paneId: agent.pane_id,
     sectionId: sectionOf(agent),
@@ -166,14 +165,14 @@ async function workerFor(agent: HerdrAgent, prompt: Prompt | null): Promise<Work
     desk: seat.desk,
     look: seat.look,
     agent: agent.agent,
-    mood: settlingIn ? "resting" : moodOf(agent.agent_status, desk?.digest ?? null, reading, shown?.seen === false, presents.unwrapped(agent.pane_id, lastSaid)),
+    mood: settlingIn ? "resting" : moodOf(agent.agent_status === "done" && looked.at(agent) ? "idle" : agent.agent_status, desk?.digest ?? null, reading, shown?.seen === false),
     activity: transcript?.activity ?? "think",
     prompt,
     digest: desk?.digest ?? null,
     digestError: desk?.digestError ?? null,
     reading,
     lastPrompt: transcript?.last("user") ?? "",
-    lastSaid,
+    lastSaid: transcript?.last("agent") ?? "",
     spoken: transcript?.spoken ?? null,
     shown,
     since: transcript?.since ?? null,
@@ -186,7 +185,6 @@ async function look(): Promise<Town> {
   const prompts = await findPrompts(agents);
   await deliverMail(agents);
   await exhibits.keep(agents.map((agent) => agent.pane_id));
-  await presents.keep(agents.filter((agent) => agent.agent_status !== "working").map((agent) => agent.pane_id));
   const sections = [
     ...workspaces.map((w) => ({ id: w.workspace_id, name: nameOf(w) })),
     { id: OFFICE, name: "General office" },
@@ -382,7 +380,7 @@ Bun.serve({
     "/shown/:id": async (request) => guard(request) ?? exhibits.reply(request.params.id),
     "/shown/:id/still": async (request) => guard(request) ?? exhibits.reply(request.params.id, true),
     "/seen": { POST: act(({ id }: { id: string }) => exhibits.see(id)) },
-    "/unwrap": { POST: act(({ paneId, said }: Who & { said: string }) => presents.unwrap(paneId, said)) },
+    "/looked": { POST: act(async ({ paneId }: Who) => looked.note(paneId, (await snapshot()).agents)) },
     "/address": { POST: act(address) },
     "/hire": { POST: act((opening: Opening) => hire(opening, HOME)) },
     "/place": {

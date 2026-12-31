@@ -19,9 +19,9 @@ export const SEAT: Vec = [0.4, 0.2, 0];
 /** Top of the head, where the goal floats. */
 export const TALL = 2.12;
 const JOB: Vec = [0.52, DESK_TOP, 0.98];
-export const PARCEL: Vec = [1.02, 0, -0.12];
-/** Around it, bow included. */
-export const PRESENT = new THREE.Box3(new THREE.Vector3(-0.28, 0, -0.25), new THREE.Vector3(0.28, 0.5, 0.25));
+const PARCEL: Vec = [1.02, 0, -0.12];
+/** All of it, from the floor up, with room to miss it by a little. */
+export const PRESENT = new THREE.Box3(new THREE.Vector3(-0.32, 0, -0.3), new THREE.Vector3(0.32, 0.62, 0.3));
 /** Seconds the lid is in the air, how high it goes, and how far in front of the box it lands. */
 const FLIGHT = 0.55, TOSS = 0.7, LANDS = 0.6;
 const MOST_HELPERS = 6;
@@ -153,7 +153,7 @@ export class Villager {
   private dancing = false;
   /** Something nice, for a few seconds. */
   private treat: { how: "cheer" | "stretch"; left: number } | null = null;
-  /** How far off the lid of their present is, from 0 to 1, or null while it's wrapped. */
+  /** How far off the lid of what they left for you is, from 0 to 1, or null while it's wrapped. The box stays until the office says you've looked. */
   private unwrapped: number | null = null;
   private hat: Part | null = null;
   /** You've fired them, and any moment now they'll be gone. */
@@ -237,6 +237,19 @@ export class Villager {
     this.dress();
   }
 
+  /** What stands by their chair when they've finished something, until you've opened it. */
+  get present() {
+    return this.mood === "finished" && this.unwrapped === null && !this.leaving ? this.props.parcel.node : null;
+  }
+  /** They've been looking forward to this. */
+  open() {
+    this.unwrapped = 0;
+    this.enjoy("cheer", 3);
+  }
+  wrap() {
+    this.unwrapped = null;
+  }
+
   /** Be there, or with null, back in their chair. */
   go(to: Stand | null) {
     if (to === this.bound) return;
@@ -287,17 +300,6 @@ export class Villager {
   enjoy(how: "cheer" | "stretch", seconds: number) {
     this.treat = { how, left: seconds };
     this.dress();
-  }
-
-  /** The box you can still open. */
-  get present() {
-    return this.mood === "finished" && !this.leaving && this.unwrapped === null ? this.props.parcel.node : null;
-  }
-
-  /** They've been looking forward to this. */
-  unwrap() {
-    this.unwrapped = 0;
-    this.enjoy("cheer", 3);
   }
 
   /** What they hold. Tools go down while they talk to you, and stay behind when they go somewhere. */

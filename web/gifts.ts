@@ -136,8 +136,9 @@ const palm = (treat: Treat): { at: Vec; size: number } =>
 /** On the desk in front of the monitor, in the frame of their chair. After that a new one takes the oldest's place. */
 const SPOTS: Vec[] = [[-0.28, DESK_TOP, 0.15 + CHAIR], [-0.54, DESK_TOP, 0.13 + CHAIR], [-0.79, DESK_TOP, 0.15 + CHAIR]];
 const KEY = "treats";
-/** How far beside something on a desk you may point, and how far away you may stand: as far as for furniture. */
+/** How far beside something on a desk you may point. */
 const SLACK = 0.03;
+/** As far as you can be from furniture, or anything on it or next to it, and still take hold of it. You step up to it first. */
 export const REACH = 4.2;
 
 /** How far along this ray something is, if it hits the box around it. */

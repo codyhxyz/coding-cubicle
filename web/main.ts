@@ -73,7 +73,7 @@ let picked: string | null = null;
 let aimed: string | null = null;
 let arrived = false;
 
-const world = new World(canvas, { ridden: (z) => player.carry(z), partied: (on) => muzak.party(on), unwrapped: unwrap });
+const world = new World(canvas, { ridden: (z) => player.carry(z), partied: (on) => muzak.party(on), opened: open });
 const labels = new Labels($("labels"));
 const chatter = new Chatter($("chatter"), (paneId) => world.faceOf(town.workers.find((w) => w.paneId === paneId)!.look), () => settings.reply);
 const spectrum = new Spectrum();
@@ -183,13 +183,36 @@ const wheel = new Wheel($("wheel"), {
   pick: react,
 });
 
+/** Whoever has finished something that you're looking at. It's still new until you're done with it, or what they ask would be gone while you read it. */
+let reading: string | null = null;
+function read(paneId: string | null) {
+  const before = reading;
+  reading = paneId;
+  if (paneId) world.unwrap(paneId);
+  if (!before || before === paneId || town.workers.find((w) => w.paneId === before)?.mood !== "finished") return;
+  post("/looked", { paneId: before }).catch((error: Error) => {
+    world.wrap(before);
+    say(`It still says you haven't looked: ${error.message}`);
+  });
+}
+/** Long enough to see the lid come off. */
+const UNWRAP_MS = 750;
+/** The present by someone's chair, and then what was in it: what they've put on their monitor for you, or else what they say. */
+function open(paneId: string) {
+  read(paneId);
+  setTimeout(() => {
+    const worker = town.workers.find((w) => w.paneId === paneId);
+    if (worker && onFoot()) (worker.shown?.seen === false ? look : visit)(paneId);
+  }, UNWRAP_MS);
+}
+
 function enter(next: Mode) {
   mode = next;
+  if (next !== "talking" && next !== "show" && next !== "people") read(null);
   if (next !== "walking") grab.drop();
   wheel.hide();
   document.body.dataset.mode = next;
   if (next !== "talking") picked = null;
-  if (next !== "talking" && next !== "show") clearAway();
   if (next !== "show") viewer.hide();
   if (next !== "people") people.hide();
   if (next !== "map") fastTravel.hide();
@@ -211,27 +234,11 @@ const DOUBLE_CLICK_MS = 500;
 
 function visit(paneId: string) {
   player.stop();
+  read(paneId);
   picked = paneId;
   metAt = performance.now();
   enter("talking");
   travel(world.meet(paneId, panel.box));
-}
-
-/** The present you've opened, and what they had said by then. It's gone once you're done looking at what was in it. */
-let unwrapped: { paneId: string; said: string } | null = null;
-/** Long enough to see the lid come off. */
-const UNWRAP_MS = 750;
-/** What was in it: whatever they've put on their monitor, or else what they have to say about it. */
-function unwrap(paneId: string) {
-  unwrapped = { paneId, said: town.workers.find((w) => w.paneId === paneId)!.lastSaid };
-  setTimeout(() => {
-    const worker = town.workers.find((w) => w.paneId === paneId);
-    if (worker && onFoot()) (worker.shown?.seen === false ? look : visit)(paneId);
-  }, UNWRAP_MS);
-}
-function clearAway() {
-  if (unwrapped) post("/unwrap", unwrapped).catch((error: Error) => say(`The present is still there: ${error.message}`));
-  unwrapped = null;
 }
 
 /** What they say takes more room, or less, so look up or down a little. */
@@ -298,6 +305,7 @@ function look(paneId: string) {
   const from = world.monitorOf(paneId, player.camera);
   chatting = picked !== null;
   player.stop();
+  read(paneId);
   enter("show");
   viewer.start(worker, from);
   drawBar();
@@ -830,7 +838,7 @@ function frame(ms: number) {
   mic = mode === "walking" && !fingers && !dial && !wheel.open && world.micAt(player.camera);
   gadget = mode === "walking" && !fingers && !dial && !mic && !grab.busy && !wheel.open ? world.gadgetAt(player.camera) : null;
   // Whoever you opened the wheel at stays the one it's for.
-  if (!wheel.open) aimed = mode === "walking" && !fingers && !dial && !mic && !gadget && !grab.busy ? world.aimedAt(player.camera, seen, labels.bubbles(seen), aimed) : null;
+  if (!wheel.open) aimed = mode === "walking" && !fingers && !dial && !mic && !grab.busy ? (gadget ? (gadget.from ?? null) : world.aimedAt(player.camera, seen, labels.bubbles(seen), aimed)) : null;
   monitor = mode === "walking" && !fingers && !dial && !mic && !gadget && !aimed && !grab.busy && !wheel.open ? world.monitorAt(player.camera) : null;
   const nearest = picked ?? viewer.paneId ?? (onFoot() ? (aimed ?? earshot()[0] ?? null) : null);
   if (nearest !== near) {
@@ -860,7 +868,7 @@ function frame(ms: number) {
   labels.frame(dt, shown, town, target && shown.includes(target) ? { paneId: target.paneId, full: target.area === here || player.camera.zoom > 1, passing: !labelled(target) } : null, hears, canvas.clientWidth, clipboard, answers);
   // Under someone's bubble, over their head and never over their face. Under where you look for anything else.
   const theirs = labels.bubbles(shown).find(({ paneId }) => paneId === aimed);
-  const bubble = theirs?.open ?? theirs?.small;
+  const bubble = gadget ? null : (theirs?.open ?? theirs?.small);
   keys.style.left = bubble ? `${Math.round(bubble.x + bubble.w / 2)}px` : "";
   keys.style.top = mic ? "50%" : `${Math.round(bubble ? Math.max(8, bubble.y + bubble.h + 6) : canvas.clientHeight / 2 + 26)}px`;
   spectrum.draw(dt);

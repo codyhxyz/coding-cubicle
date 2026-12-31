@@ -107,8 +107,9 @@ export function invent(changed: () => void) {
       changed();
       return {};
     },
-    "/unwrap": ({ paneId }) => {
-      town.workers.find((w) => w.paneId === paneId)!.mood = "resting";
+    "/looked": ({ paneId }) => {
+      const worker = town.workers.find((w) => w.paneId === paneId)!;
+      if (worker.mood === "finished" && worker.shown?.seen !== false) worker.mood = "resting";
       changed();
       return {};
     },
