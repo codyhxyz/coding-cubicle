@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Worker } from "../bridge/types.ts";
-import { audience, briefOf, comingOf, failureOf, goalOf, lineFor, needsYou, post, stateOf, taskOf, waitOf } from "./words.ts";
+import { audience, briefOf, comingOf, failureOf, glanceOf, goalOf, lineFor, needsYou, post, stateOf, taskOf, waitOf } from "./words.ts";
 
 const worker = (paneId: string, prompt: object | null = null) => ({ paneId, prompt }) as Worker;
 const everyone = [worker("cat"), worker("dog"), worker("frog", { text: "Run it?", options: [] }), worker("bear")];
@@ -101,4 +101,13 @@ test("a web page where the office's answer should be is told in plain words, and
   expect(await why("/door")).toBe("this browser isn't let in any more. Reload the page");
   expect(await why("/full")).toBe("There's a manager there already");
   expect(await post(`${server.url.origin}/fine`, {})).toEqual({ paneId: "cat" });
+});
+
+test("a look at someone gives one sentence: what they ask of you, or else what they're on", () => {
+  const line = (facts: object) => glanceOf({ ...worker("cat"), digestError: null, reading: false, shown: null, since: null, lastPrompt: "Go", lastSaid: "", digest: { ...digest, tasks: [{ text: "Step 1", state: "doing" }] }, ...facts } as unknown as Worker).line;
+  expect(line({ mood: "finished" })).toBe("An old question");
+  expect(line({ mood: "asking" })).toBe("An old question");
+  expect(line({ mood: "working" })).toBe("Ship it");
+  expect(line({ mood: "resting" })).toBe("Ship it");
+  expect(line({ mood: "resting", digest: null, lastPrompt: "" })).toBe(""); // "Needs a first task" says it all
 });

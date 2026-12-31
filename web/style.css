@@ -91,12 +91,10 @@ i { flex: none; display: block; width: 14px; height: 14px; border-radius: 50%; b
 .label p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
 .label.open { max-width: 290px; }
 
-/* What they need from you, over their goal once you look at them. */
-.label .need { grid-column: 2; }
-.label .need strong { font-weight: 750; font-size: 16px; line-height: 1.2; color: var(--mood-ink); }
-.label .need p { margin-top: 2px; font-size: 14px; font-weight: 600; }
-.label[data-mood="working"] .need p { font-size: 13px; font-weight: 500; }
-.label .need ~ b { grid-column: 2; margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); font-weight: 500; color: var(--quiet); }
+/* Look at them: how it is with them, small, and then the one thing to read. */
+.label.open { max-width: 300px; padding: 8px 13px 10px 10px; column-gap: 7px; }
+.label .state { margin: 0; font-size: 13px; font-weight: 650; line-height: 16px; color: var(--mood-ink); }
+.label .state ~ b { grid-column: 2; margin-top: 3px; font-size: 16px; font-weight: 700; line-height: 1.22; }
 
 .label .load { grid-column: 2; display: flex; gap: 5px; margin-top: 3px; font-size: 12px; line-height: 1.25; font-variant-numeric: tabular-nums; color: var(--quiet); }
 .label .load + .load { margin-top: 1px; }
@@ -113,7 +111,7 @@ i { flex: none; display: block; width: 14px; height: 14px; border-radius: 50%; b
 
 /* They hear what you're saying. */
 .label.hears { background: var(--ink); color: #fff; box-shadow: 0 0 0 3px #ffd84d; }
-.label.hears :is(small, .load, .load em, .need strong, .need ~ b) { color: inherit; }
+.label.hears :is(small, .load, .load em, .state) { color: inherit; }
 
 /* What someone says back to you. Rounder and bigger than a goal, with a tail to their mouth. */
 #chatter { position: fixed; z-index: 1; inset: 0; overflow: hidden; pointer-events: none; user-select: none; }

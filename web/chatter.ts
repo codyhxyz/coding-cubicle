@@ -1,5 +1,5 @@
 import type { Worker } from "../bridge/types.ts";
-import type { Box, Sighting } from "./labels.ts";
+import { stack, type Box, type Sighting } from "./labels.ts";
 import type { Manner } from "./villager.ts";
 import { el } from "./words.ts";
 
@@ -101,8 +101,9 @@ export class Chatter {
     return el("div", { className: `speech ${phase}` }, el("div", {}, ...inside));
   }
 
-  /** `space` is what's left of the screen. Someone you can't see speaks up at the top of it, if it was only them you spoke to. */
-  frame(dt: number, seen: Sighting[], space: Box) {
+  /** `space` is what's left of the screen. Someone you can't see speaks up at the top of it, if it was only them you spoke to. Returns where all the bubbles are. */
+  frame(dt: number, seen: Sighting[], space: Box): Box[] {
+    const taken: Box[] = [];
     let top = space.y + EDGE;
     for (const [paneId, talk] of [...this.talks]) {
       const sighting = seen.find((one) => one.paneId === paneId && !one.behind);
@@ -130,8 +131,9 @@ export class Chatter {
         const { x, y, metre } = sighting;
         const over = y - GAP - h;
         if (over >= EDGE) {
-          const left = across(x - w / 2);
-          place = { side: "over", x: left, y: over, tail: Math.min(w - 26, Math.max(26, x - left)) };
+          // Whoever spoke first keeps their place.
+          const { x: left, y: top } = stack([{ x: across(x - w / 2), y: over, w, h }], space.w, taken)[0]!;
+          place = { side: "over", x: left, y: top, tail: Math.min(w - 26, Math.max(26, x - left)) };
         } else {
           // No room over their head, so next to it.
           const right = x + CHEEK * metre + GAP + w <= space.w - EDGE;
@@ -143,6 +145,8 @@ export class Chatter {
       talk.el.dataset.side = place.side;
       talk.el.style.setProperty("--tail", `${Math.round(place.tail)}px`);
       talk.el.style.transform = `translate(${Math.round(place.x)}px, ${Math.round(place.y)}px)`;
+      taken.push({ x: place.x, y: place.y, w, h });
     }
+    return taken;
   }
 }

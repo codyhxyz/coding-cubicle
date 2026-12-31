@@ -113,6 +113,13 @@ export function waitOf(worker: Worker) {
   return needsYou(worker) ? `waiting ${span(worker.since)}` : goneQuiet(worker) ? `quiet for ${span(worker.since)}` : "";
 }
 
+/** All that's over someone's head once you look at them: how it is with them, and one sentence. That's what they ask of you, or else what they're on. */
+export const glanceOf = (worker: Worker) => ({
+  state: stateOf(worker),
+  wait: waitOf(worker),
+  line: briefOf(worker).ask || (worker.digest || comingOf(worker).goal ? goalOf(worker) : ""),
+});
+
 /** How far along they are: a little bar for every step. */
 export function steps({ digest }: Worker) {
   const tasks = digest?.tasks ?? [];
