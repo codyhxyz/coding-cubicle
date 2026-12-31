@@ -54,7 +54,7 @@ To talk with `V`, run `brew install whisper-cpp` and `bun run voice` once. The s
 
 | Where | What it does |
 |---|---|
-| Next to the elevator | Opens its doors. Walk in and point at a floor: the roof, the office or the meadow. The map and `Tab` still take you straight back to the office. |
+| Next to the elevator | Opens its doors. Walk in and point at a floor: the roof, the office, the meadow or the basement, which is a long way down. The map and `Tab` still take you straight back to the office. |
 | The switches next to it | The lights of the front half of the office, and of the back half. Nobody has told us what the taped-over one is for. |
 | The brass chime | Everyone has a stretch |
 | The edge of the roof | It's a long way down. Get up on the wall with `Space`, or take a run at it. You'll be back at the elevator in no time. |

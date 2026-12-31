@@ -42,9 +42,9 @@ export const COLUMN = { x: 9.6, z: 8.6, w: 0.5, d: 0.5 };
  * The other floors are this far south of the office, so far that nothing here can see, hear or bump into anything there. Each has the elevator in the same
  * place, and riding it is only being moved from one car to the next while the doors are shut.
  */
-export const LEVELS = { roof: { name: "Roof", number: 3, z: 400 }, office: { name: "Office", number: 2, z: 0 }, meadow: { name: "Meadow", number: 1, z: 800 } } as const;
+export const LEVELS = { roof: { name: "Roof", number: 3, z: 400 }, office: { name: "Office", number: 2, z: 0 }, meadow: { name: "Meadow", number: 1, z: 800 }, basement: { name: "Basement", number: -99, z: 1200 } } as const;
 export type Level = keyof typeof LEVELS;
-export const levelAt = (z: number): Level => (z < 200 ? "office" : z < 600 ? "roof" : "meadow");
+export const levelAt = (z: number): Level => (z < 200 ? "office" : z < 600 ? "roof" : z < 1000 ? "meadow" : "basement");
 
 /** The hole in the wall for the elevator, and the car behind it. */
 export const DOORWAY = { w: 2.24, h: 2.2 };
@@ -64,6 +64,16 @@ export const MEADOW = { x0: -13, x1: 13, z0: -14, z1: ELEVATOR.z, grass: 8.8 };
 export function hillAt(x: number, z: number) {
   const t = Math.max(0, Math.min(1, (MEADOW.grass - z) / 6));
   return t * t * (3 - 2 * t) * Math.max(0, 0.45 + 0.3 * Math.sin(x * 0.42 + 0.8) * Math.cos(z * 0.36) + 0.22 * Math.sin(x * 0.19 - z * 0.27 + 2));
+}
+
+/** The basement's: a cave, flat by the elevator, with a lake in it that you can wade into. */
+export const CAVE: Rect = { x0: -12.6, x1: 12.6, z0: -17.4, z1: ELEVATOR.z };
+export const LAKE = { x: -6.6, z: -6, w: 4.6, d: 4.4, y: -0.12 };
+export function caveAt(x: number, z: number) {
+  const t = Math.max(0, Math.min(1, (8 - z) / 4));
+  const deep = Math.max(0, 1.35 - Math.hypot((x - LAKE.x) / LAKE.w, (z - LAKE.z) / LAKE.d)); // 0.35 at the water's edge
+  const bumps = 0.16 + 0.1 * Math.sin(x * 0.9 + 1) * Math.cos(z * 0.75) + 0.05 * Math.sin(x * 2.1 - z * 1.7);
+  return t * t * (3 - 2 * t) * bumps * Math.max(0, 1 - deep / 0.3) - Math.min(0.62, Math.max(0, deep - 0.2) * 0.8);
 }
 
 /** The roof's, measured from the same place too: the wall round it that you can get up on, and the street, this far below it. */
@@ -100,6 +110,7 @@ export const STEPS = [PODIUM.rim, 0].map((by) => grow(around(PODIUM.x, PODIUM.z,
 export function groundAt(x: number, z: number) {
   const level = levelAt(z);
   if (level === "meadow") return hillAt(x, z - LEVELS.meadow.z);
+  if (level === "basement") return caveAt(x, z - LEVELS.basement.z);
   if (level === "roof") return inside(TOWER, x, z) ? 0 : STREET;
   return STEPS.filter((step) => inside(step, x, z)).length * PODIUM.step;
 }

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { bake, basement, Depths } from "./basement.ts";
 import { around, CEILING, doorsOf, DOORWAY, ELEVATOR, grow, hillAt, LEVELS, MEADOW, PARAPET, ROOF, shaftOf, STREET, WALL, type Level, type Rect, type Solid } from "../bridge/floor.ts";
 import { BUTTON, pedestal } from "./fixtures.ts";
 import type { Gadget } from "./gadget.ts";
@@ -7,6 +8,7 @@ import { elevator } from "./lift.ts";
 import { corner } from "./office.ts";
 import type { Poofs } from "./poof.ts";
 import { sounds } from "./sounds.ts";
+import { dice, flat, jambs, slab, type Plan } from "./storey.ts";
 
 /**
  * The floors above and below the office. Each is made the first time you go there, and it's so far off that nothing of it is drawn from anywhere else.
@@ -20,20 +22,10 @@ const LIGHTS: Record<Level, Light> = {
   /** Always about half an hour before sunset. */
   roof: { haze: "#a5748c", sunlight: "#6b4526", above: "#e6c6bb", below: "#a58a9f" },
   meadow: { haze: "#eef3ea", sunlight: "#3e4034", above: "#dfe3da", below: "#bccdb6" },
+  /** Next to nothing. The rest is baked in. */
+  basement: { haze: "#141a33", sunlight: "#1c1e30", above: "#5a628c", below: "#3c4570" },
 };
 export const lightOf = (level: Level) => LIGHTS[level];
-
-/** The same every time. */
-function dice(seed: number) {
-  return (from = 0, to = 1) => from + ((seed = (seed * 16807) % 2147483647) / 2147483647) * (to - from);
-}
-const slab = ({ x0, z0, x1, z1 }: Rect, from: number, to: number, paint: Paint): Piece =>
-  piece(box, paint, { at: [(x0 + x1) / 2, (from + to) / 2, (z0 + z1) / 2], size: [x1 - x0, to - from, z1 - z0] });
-const flat = ({ x0, z0, x1, z1 }: Rect, y: number, paint: Paint, texel: number, down = false): Piece =>
-  piece(plane, { ...paint, tile: [(x1 - x0) / texel, (z1 - z0) / texel] }, { at: [(x0 + x1) / 2, y, (z0 + z1) / 2], size: [x1 - x0, z1 - z0, 1], turn: [down ? Math.PI / 2 : -Math.PI / 2, 0, 0] });
-
-/** `solids` come without the elevator, and `z` like everything else here from the office's floor plan. */
-type Plan = { pieces: () => Piece[]; solids: Solid[]; extras?: () => THREE.Object3D[] };
 
 const Z = ELEVATOR.z;
 
@@ -46,8 +38,6 @@ const PLANTS = [[-5.4, 6.4], [5.4, 6.4], [-5.4, -4.4], [5.4, -4.4]] as const;
 const BENCHES = [[-2.2, -2.4], [2.2, -2.4]] as const;
 const OUTER = grow(ROOF, PARAPET.d);
 const parapet: Rect[] = [{ ...OUTER, z1: ROOF.z0 }, { ...OUTER, z0: ROOF.z1 }, { ...ROOF, x0: OUTER.x0, x1: ROOF.x0 }, { ...ROOF, x0: ROOF.x1, x1: OUTER.x1 }];
-/** The little house the elevator comes up in, on both sides of its doors. */
-const jambs = (out: number): Rect[] => [{ x0: -out, x1: -DOORWAY.w / 2, z0: Z, z1: Z + WALL }, { x0: DOORWAY.w / 2, x1: out, z0: Z, z1: Z + WALL }];
 const tank = { x: -8.6, z: 11.5 }, vent = { x: 8, z: 11 };
 
 function city(): Piece[] {
@@ -170,7 +160,7 @@ const roof: Plan = {
     flat(ROOF, 0, { color: "#a39a9c", on: "tiles" }, 1.2),
     flat(DECK, 0.012, { color: "#a8703f", on: "wood" }, 1.6),
     ...parapet.flatMap((wall) => [slab(wall, 0, 1, { color: ["#8d7f86", "#b3a3a6"] }), slab({ x0: wall.x0 - 0.05, x1: wall.x1 + 0.05, z0: wall.z0 - 0.05, z1: wall.z1 + 0.05 }, 1, PARAPET.top, { color: "#d8c9c6" })]),
-    // The elevator's house.
+    // The little house the elevator comes up in.
     ...jambs(1.6).map((r) => slab(r, 0, HOUSE, { color: ["#b9a9a8", "#dccdc8"] })),
     ...shaftOf("office").map((r) => slab(r, 0, HOUSE, { color: ["#b9a9a8", "#dccdc8"] })),
     slab({ x0: -1.8, x1: 1.8, z0: Z - 0.5, z1: Z + 2.9 }, HOUSE - 0.02, HOUSE + 0.14, { color: "#6f5f6b" }),
@@ -251,7 +241,7 @@ const meadow: Plan = {
   },
 };
 
-const PLANS: Record<Exclude<Level, "office">, Plan> = { roof, meadow };
+const PLANS: Record<Exclude<Level, "office">, Plan> = { roof, meadow, basement };
 
 /** They face +z. The head hangs from where the neck starts, so it can go down to the grass. */
 const COATS = [["#e9e2d3", "#fffaf0", "#8b7a68"], ["#8a6a4e", "#c39a72", "#4a3a30"], ["#5a5560", "#8f8a96", "#33303a"]] as const;
@@ -293,6 +283,7 @@ export class Floors {
   private goats: Goat[] = [];
   private fed = 0;
   private hay: Part | null = null;
+  private depths: Depths | null = null;
   private rockets: { in: number; at: THREE.Vector3 }[] = [];
 
   constructor(private readonly cast: Cast, private readonly scene: THREE.Object3D, private readonly poofs: Poofs) {}
@@ -311,8 +302,14 @@ export class Floors {
     const down = LEVELS[level].z;
     const group = new THREE.Group();
     group.position.z = down;
-    group.add(new THREE.Mesh(merge([...pieces(), ...elevator("office")]), solid), ...(extras?.() ?? []));
+    const model = merge([...pieces(), ...elevator("office")]);
+    group.add(new THREE.Mesh(level === "basement" ? bake(model) : model, solid), ...(extras?.() ?? []));
     this.scene.add(group);
+    if (level === "basement") {
+      this.depths = new Depths(this.cast, this.scene, down);
+      this.gadgets.push(...this.depths.gadgets);
+      return;
+    }
     if (level === "roof") {
       this.gadgets.push({ at: new THREE.Vector3(FUSE.x, BUTTON, down + FUSE.z), size: 0.22, reach: 2.4, word: () => (this.rockets.length ? null : "Fireworks"), use: () => this.launch() });
       return;
@@ -348,6 +345,7 @@ export class Floors {
       sounds.boom();
       return false;
     });
+    if (level === "basement") this.depths!.animate(dt, you);
     if (level !== "meadow") return;
     if (this.fed > 0 && (this.fed -= dt) <= 0) this.hay!.show(false);
     const down = LEVELS.meadow.z;

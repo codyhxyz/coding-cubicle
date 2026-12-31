@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { clear, GIRTH, keepClear, standingOn } from "../web/walk.ts";
-import { AREAS, areaAt, areaNear, CART, COLUMN, COOLER, DESKS, doorsOf, ELEVATOR, FRONT_DESK, groundAt, hallFor, inside, MANAGER, MIC, onPodium, PODIUM, PARAPET, ROOF, STREET, wallsOf, around, carOf, ceilingAt, LEVELS, levelAt, shaftOf, STEPS, type Level, type Rect } from "./floor.ts";
+import { CAVE, LAKE, AREAS, areaAt, areaNear, CART, COLUMN, COOLER, DESKS, doorsOf, ELEVATOR, FRONT_DESK, groundAt, hallFor, inside, MANAGER, MIC, onPodium, PODIUM, PARAPET, ROOF, STREET, wallsOf, around, carOf, ceilingAt, LEVELS, levelAt, shaftOf, STEPS, type Level, type Rect } from "./floor.ts";
 import { besides, furniture, roomAround } from "./layout.ts";
 import { COATS, coatOf, LOOKS, SPECIES, speciesOf } from "./looks.ts";
 import { Seating } from "./seating.ts";
@@ -137,7 +137,7 @@ test("what stands in the open floor is on nobody's carpet, and leaves the podium
   for (const { x, z, w, d } of [COOLER, CART, COLUMN]) expect([...all, ...STEPS].some((other) => meet(around(x, z, w, d), other))).toBe(false);
 });
 
-test("every floor has its elevator in the same place, and only the meadow has hills", () => {
+test("every floor has its elevator in the same place, and the meadow and the basement aren't flat", () => {
   for (const level of Object.keys(LEVELS) as Level[]) {
     const car = carOf(level), [x, z] = [(car.x0 + car.x1) / 2, (car.z0 + car.z1) / 2];
     expect(levelAt(z)).toBe(level);
@@ -147,6 +147,12 @@ test("every floor has its elevator in the same place, and only the meadow has hi
     expect(roomAround([...shaftOf(level), doorsOf(level)], GIRTH, { x, z })).toBe(true);
   }
   expect(groundAt(0, LEVELS.meadow.z)).toBeGreaterThan(0.1);
+  const down = LEVELS.basement.z;
+  expect(groundAt(LAKE.x, down + LAKE.z)).toBeLessThan(LAKE.y - 0.2);
+  // Above the water everywhere else, or the lake would be bigger than it looks.
+  for (let x = CAVE.x0; x <= CAVE.x1; x += 0.3) for (let z = CAVE.z0; z <= CAVE.z1; z += 0.3) {
+    if (Math.hypot((x - LAKE.x) / LAKE.w, (z - LAKE.z) / LAKE.d) > 1.02) expect(groundAt(x, down + z)).toBeGreaterThan(LAKE.y);
+  }
 });
 
 test("you can get up on the wall round the roof, and past it there's nothing until the street", () => {

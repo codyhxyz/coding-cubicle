@@ -23,6 +23,13 @@ const FLOORS: Partial<Record<Level, { rushes: Rush[]; calls: Call[] }>> = {
     ],
     calls: [{ every: [1.5, 5], make: sounds.chirp }, { every: [5, 13], make: sounds.warble }, { every: [18, 40], make: sounds.bleatFarOff }],
   },
+  basement: {
+    rushes: [
+      { type: "lowpass", frequency: 140, level: 0.3, gusts: 0.35 },
+      { type: "bandpass", frequency: 420, Q: 3, level: 0.035, gusts: 0.9 },
+    ],
+    calls: [{ every: [0.7, 3.6], make: sounds.drip }, { every: [5, 5.1], make: sounds.snore }, { every: [16, 40], make: sounds.creak }],
+  },
 };
 /** Seconds it takes to follow you from one place to another, more or less. */
 const EASE = 0.5;

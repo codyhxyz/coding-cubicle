@@ -11,12 +11,14 @@ const STEEL: Paint = { color: ["#9aa6a4", "#c8d1ce"], gloss: 0.5 };
 const FRAME: Paint = { color: "#6f7f7b" };
 /** Seconds: for the doors, to wait for you before they shut again, and from one floor to the next. */
 const SLIDE = 0.8, LINGER = 4, RIDE = 2.2;
+/** Past this many floors it only goes faster. */
+const FAR = 3.5;
 /** Where the call button is, and the panel in the car, from the elevator's place on its floor. */
 const CALL = { x: 1.6, y: 1.18, z: -0.05 };
-const PANEL = { w: 0.72, h: 1.06, y: 1.42, z: WALL + CAR.d - 0.012 };
+const PANEL = { w: 0.72, h: 1.32, y: 1.29, z: WALL + CAR.d - 0.012 };
 /** Top to bottom, as they are in the building. */
 const FLOORS = (Object.keys(LEVELS) as Level[]).sort((a, b) => LEVELS[b].number - LEVELS[a].number);
-const rowOf = (level: Level) => PANEL.y + 0.15 - FLOORS.indexOf(level) * 0.26;
+const rowOf = (level: Level) => PANEL.y + 0.28 - FLOORS.indexOf(level) * 0.26;
 
 /** All of it that holds still. Every floor builds it into its own walls. */
 export function elevator(level: Level): Piece[] {
@@ -54,7 +56,7 @@ export class Lift {
   private gap = 0;
   private open = false;
   private waited = 0;
-  private trip: { to: Level; from: Level; t: number } | null = null;
+  private trip: { to: Level; from: Level; t: number; under?: boolean } | null = null;
   private inCar = false;
   private readonly doors: Part[];
   private readonly panel: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
@@ -64,7 +66,7 @@ export class Lift {
   /** `moved` is called when the car, and you in it, should be this much further south. `changed` when you can go through the doors, or can't any more. */
   constructor(cast: Cast, scene: THREE.Object3D, private readonly on: { moved: (z: number) => void; changed: () => void }) {
     this.doors = [-1, 1].map(() => cast.add("liftDoor", () => piece(box, STEEL, { at: [0, DOORWAY.h / 2, 0], size: [DOORWAY.w / 2, DOORWAY.h, 0.06] }), scene));
-    [this.canvas.width, this.canvas.height] = [288, 424];
+    [this.canvas.width, this.canvas.height] = [288, 528];
     this.panel = new THREE.Mesh(new THREE.PlaneGeometry(PANEL.w, PANEL.h), picture(this.canvas, { glow: 1 }));
     this.panel.rotation.y = Math.PI;
     scene.add(this.panel);
@@ -141,8 +143,12 @@ export class Lift {
   private ride(dt: number) {
     const trip = this.trip!;
     const { from, to } = trip;
-    const seconds = RIDE * Math.abs(LEVELS[to].number - LEVELS[from].number);
+    const seconds = RIDE * Math.min(FAR, Math.abs(LEVELS[to].number - LEVELS[from].number));
     trip.t += dt / seconds;
+    if (!trip.under) {
+      trip.under = true;
+      if (seconds === RIDE * FAR) sounds.descend(seconds);
+    }
     if (trip.t >= 0.5 && this.level !== to) {
       this.level = to;
       this.arrive();
@@ -160,7 +166,8 @@ export class Lift {
   private paint() {
     const { trip, level } = this;
     const [from, to] = trip ? [LEVELS[trip.from].number, LEVELS[trip.to].number] : [LEVELS[level].number, LEVELS[level].number];
-    const now = Math.round(from + (to - from) * Math.min(1, trip?.t ?? 1));
+    const t = Math.min(1, trip?.t ?? 1), eased = Math.abs(to - from) > FAR ? t * t * (3 - 2 * t) : t;
+    const now = Math.round(from + (to - from) * eased);
     const key = [now, from, to, trip?.to ?? level].join();
     if (key === this.painted) return;
     this.painted = key;
@@ -198,8 +205,8 @@ export class Lift {
       g.beginPath();
       g.arc(64, y, 33, 0, 7);
       g.fill();
-      write(String(LEVELS[floor].number), 64, y + 2, 40, "#17302f", "center");
-      write(LEVELS[floor].name, 120, y + 2, 38, "#17302f", "left");
+      write(String(LEVELS[floor].number), 64, y + 2, LEVELS[floor].number < 0 ? 32 : 40, "#17302f", "center");
+      write(LEVELS[floor].name, 118, y + 2, 30, "#17302f", "left");
     }
     this.panel.material.uniforms.map!.value.needsUpdate = true;
   }

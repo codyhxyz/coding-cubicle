@@ -56,7 +56,7 @@ Asked to stop with `SIGTERM`, which is how `ship.sh` restarts it, the office wai
 
 ## The radio
 
-`web/muzak.ts` has the channels and plays them the same everywhere, through a filter that makes them sound like ceiling speakers. It starts once you walk in, because browsers allow no sound before that, and goes silent while the microphone is on. In the elevator it gets muffled and fades, and on the other floors you hear `web/ambience.ts` instead: wind and the city on the roof, birds and a breeze in the meadow. `web/radio.ts` is the radio. The channel is kept in the browser.
+`web/muzak.ts` has the channels and plays them the same everywhere, through a filter that makes them sound like ceiling speakers. It starts once you walk in, because browsers allow no sound before that, and goes silent while the microphone is on. In the elevator it gets muffled and fades, and on the other floors you hear `web/ambience.ts` instead: wind and the city on the roof, birds and a breeze in the meadow, and drips and a snore in the basement. `web/radio.ts` is the radio. The channel is kept in the browser.
 
 ## The podium
 
