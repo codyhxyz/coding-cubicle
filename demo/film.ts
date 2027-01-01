@@ -1,5 +1,5 @@
 // Films the demo, one picture per frame, so nothing ever drops: bun film
-// Writes docs/demo.gif and docs/social.png for the repo, and promo/ for posting. Needs ffmpeg, and Chromium from `bunx playwright install chromium`.
+// Writes docs/demo.gif and docs/social.png for the repo, and promo/ for posting, which share.sh puts in Google Drive. Needs ffmpeg, and Chromium from `bunx playwright install chromium`.
 
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -146,3 +146,4 @@ async function social() {
 const shots = { film, stills, social };
 const wanted = process.argv.slice(2) as (keyof typeof shots)[];
 await Promise.all((wanted.length ? wanted : (Object.keys(shots) as (keyof typeof shots)[])).map((name) => shots[name]()));
+await $`${join(root, "share.sh")}`;

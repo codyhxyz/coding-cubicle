@@ -9,6 +9,7 @@
     "film": "bun demo/film.ts",
     "site": "rm -rf site/dist && bun build site/index.html --outdir site/dist --minify && cp site/public/* site/dist && cp docs/social.png site/dist/og.png",
     "check": "tsc --noEmit",
+    "share": "./share.sh",
     "ship": "./ship.sh",
     "test": "bun test"
   },

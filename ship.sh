@@ -1,5 +1,5 @@
 #!/bin/bash
-# Puts a finished branch live: merge, check, main, GitHub, office. One branch at a time, the rest wait their turn.
+# Puts a finished branch live: merge, check, main, GitHub, office, Google Drive. One branch at a time, the rest wait their turn.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -42,6 +42,6 @@ kill -TERM "$before"
 for _ in $(seq 300); do
   sleep 1
   now=$(office)
-  if [ -n "$now" ] && [ "$now" != "$before" ]; then echo "Live in the office"; exit 0; fi
+  if [ -n "$now" ] && [ "$now" != "$before" ]; then echo "Live in the office"; exec ./share.sh; fi
 done
 stop "it's on main and GitHub, but the office didn't come back within 5 minutes"

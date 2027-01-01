@@ -97,3 +97,5 @@ The frame is another origin, so the page around it can't read or press anything 
 ## The demo and the film
 
 `demo/office.ts` is the invented office, and `demo/town.ts` is what happens in it. `bun demo` serves it. `bun film` walks through it with a clock of its own, one picture per frame, and writes `docs/demo.gif`, `docs/social.png` and a `promo/` folder. It needs ffmpeg and `bunx playwright install chromium`.
+
+`promo/` isn't in git. Its home is a Google Drive folder that the owner's other assistants can read too. `share.sh` copies new promo there and brings back what others added, and puts a copy of the source next to it. It runs after every film and every ship. `docs/promo.md` is the page in that folder that says what's what.
